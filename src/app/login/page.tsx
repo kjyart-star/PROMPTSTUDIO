@@ -133,66 +133,82 @@ function LoginContent() {
   const isSignup = mode === 'signup'
 
   return (
-    <div className="min-h-screen bg-[#0d0d0d] flex font-sans selection:bg-[#8251f6] selection:text-white">
+    <div className="min-h-screen bg-[#0d0d0d] flex flex-col lg:flex-row font-sans selection:bg-[var(--suite-primary)] selection:text-[var(--suite-primary-foreground)]">
 
-      {/* 왼쪽 — 쿠키플레이 브랜드 패널 */}
+      {/* 왼쪽 — 쿠키플레이 브랜드 패널. 캐릭터는 쿠키플레이 메인 히어로 첫 장의 3D 쿠키 그대로
+          (COOKIELAB public/landing/hero-play-cookie-3d.jpg 를 webp 로만 옮김 — 새로 만들지 않았다). */}
       {/* 표시용 브랜드 패널 — I빔·드래그 선택이 뜨면 제품스럽지 않다(대표 2026-08-28, 윈도우 실측) */}
-      <div className="hidden lg:flex flex-col w-1/2 p-12 lg:p-16 justify-between relative overflow-hidden select-none cursor-default">
+      <div className="hidden lg:flex flex-col w-1/2 p-12 xl:p-16 justify-between relative overflow-hidden select-none cursor-default">
 
         <div className="absolute inset-0 z-0">
           <Image
-            src={withBase('/images/auth-cookie-dj.webp')}
+            src={withBase('/images/auth-cookie-3d.webp')}
             alt=""
             aria-hidden="true"
             fill
-            className="object-cover object-center"
+            className="object-cover [object-position:70%_30%]"
             priority
             unoptimized={true}
           />
-          {/* 위아래를 눌러 글자가 읽히게 한다 — 캐릭터가 있는 가운데는 살린다 */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0d0d0d] via-[#0d0d0d]/25 to-[#0d0d0d]" />
+          {/* 위는 로고만 읽히게 살짝, 아래 절반은 글자 자리라 바탕색까지 눌러 덮는다 — 캐릭터 얼굴(위·가운데)은 살린다 */}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#0d0d0d]/80 via-[#0d0d0d]/10 via-35% to-transparent to-50%" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0d0d0d] from-35% via-[#0d0d0d]/85 via-50% to-transparent to-70%" />
         </div>
 
         <div className="relative z-10">
-          <Wordmark className="mb-14" />
+          <Wordmark />
+        </div>
 
+        <div className="relative z-10">
           <h1 className="text-4xl xl:text-5xl font-black text-white leading-[1.15] mb-5 tracking-tight">
             쿠키플레이 계정 하나로<br />
-            <span className="text-primary">만들고, 올리고, 즐깁니다</span>
+            <span className="text-[var(--suite-primary)]">만들고, 올리고, 즐깁니다</span>
           </h1>
 
-          <p className="text-[#dedede] text-sm leading-relaxed max-w-md">
+          <p className="text-[#dedede] text-sm leading-relaxed max-w-md mb-8">
             하나의 계정으로 쿠키컷 영상 편집부터 쿠키픽스·쿠키일러스트·쿠키뮤직까지
             전부 잇습니다. 편집 도구는 계정 없이도 무료입니다.
           </p>
-        </div>
 
-        <ul className="relative z-10 space-y-3">
-          {[
-            '쿠키컷 — 영상 편집, 설치 없이 무료',
-            '쿠키픽스 · 쿠키일러스트 — 사진 보정과 벡터 드로잉',
-            '쿠키뮤직 — 업로드 · 내 채널 · 좋아요 · 플레이리스트',
-            '쿠키플레이 서비스 어디서나 같은 계정',
-          ].map((item) => (
-            <li key={item} className="flex items-center gap-3 text-sm text-[#dedede]">
-              <span className="w-5 h-5 rounded-full bg-[#8251f6] flex items-center justify-center shrink-0">
-                <Check className="w-3 h-3 text-white" strokeWidth={3} />
-              </span>
-              {item}
-            </li>
-          ))}
-        </ul>
+          <ul className="space-y-3">
+            {[
+              '쿠키컷 — 영상 편집, 설치 없이 무료',
+              '쿠키픽스 · 쿠키일러스트 — 사진 보정과 벡터 드로잉',
+              '쿠키뮤직 — 업로드 · 내 채널 · 좋아요 · 플레이리스트',
+              '쿠키플레이 서비스 어디서나 같은 계정',
+            ].map((item) => (
+              <li key={item} className="flex items-center gap-3 text-sm text-[#dedede]">
+                <span className="w-5 h-5 rounded-full bg-[var(--suite-primary)] flex items-center justify-center shrink-0">
+                  <Check className="w-3 h-3 text-[var(--suite-primary-foreground)]" strokeWidth={3} />
+                </span>
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      {/* 모바일·태블릿 — 같은 캐릭터를 위쪽 작은 배너로 */}
+      <div className="lg:hidden relative h-44 sm:h-56 w-full overflow-hidden select-none cursor-default shrink-0">
+        <Image
+          src={withBase('/images/auth-cookie-3d.webp')}
+          alt=""
+          aria-hidden="true"
+          fill
+          className="object-cover [object-position:60%_35%]"
+          priority
+          unoptimized={true}
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0d0d0d]/75 via-transparent to-[#0d0d0d]" />
+        <div className="absolute top-0 left-0 p-5">
+          <Wordmark compact />
+        </div>
       </div>
 
       {/* 오른쪽 — 폼 */}
-      <div className="w-full lg:w-1/2 flex flex-col items-center justify-center p-8 bg-[#0d0d0d] relative z-10 lg:border-l lg:border-[#292929]">
+      <div className="w-full lg:w-1/2 flex flex-col items-center justify-center px-4 pb-10 pt-2 sm:px-8 lg:p-8 bg-[#0d0d0d] relative z-10 lg:border-l lg:border-[#292929]">
 
-        {/* 모바일에서는 왼쪽 패널이 없으니 워드마크를 여기 둔다 */}
-        <div className="absolute top-0 left-0 p-6 flex lg:hidden">
-          <Wordmark compact />
-        </div>
-
-        <div className="w-full max-w-[360px] flex flex-col items-center">
+        <div className="w-full max-w-[400px] flex flex-col items-center rounded-[10px] border border-[#292929] bg-[#141414] p-6 sm:p-8">
 
           <div className="mb-8 text-center w-full select-none cursor-default">
             <h2 className="text-2xl font-extrabold text-white mb-2">
@@ -213,7 +229,7 @@ function LoginContent() {
           )}
 
           {notice && (
-            <div className="w-full p-3 mb-5 rounded-[8px] bg-[#181233] border border-[#8251f6]/50 text-[#c4b5fd] text-xs flex items-start gap-2 text-left">
+            <div className="w-full p-3 mb-5 rounded-[8px] bg-[var(--suite-secondary)] border border-[var(--suite-secondary-border)] text-[#d9f37a] text-xs flex items-start gap-2 text-left">
               <MailCheck className="w-4 h-4 shrink-0 mt-0.5" />
               <span className="leading-relaxed">{notice}</span>
             </div>
@@ -250,7 +266,7 @@ function LoginContent() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-3.5 rounded-[8px] bg-[#0d0d0d] border border-[#292929] text-white placeholder-[#5a5a5a] focus:outline-none focus:border-[#8251f6] focus:ring-1 focus:ring-[#8251f6]/50 transition-colors text-sm"
+                className="w-full px-4 py-3.5 rounded-[8px] bg-[#0d0d0d] border border-[#333] text-white placeholder-[#6e6e6e] focus:outline-none focus:border-[var(--suite-primary)] focus:ring-1 focus:ring-[var(--suite-primary)]/40 transition-colors text-sm"
                 placeholder="name@example.com"
               />
             </div>
@@ -267,7 +283,7 @@ function LoginContent() {
                 autoComplete={isSignup ? 'new-password' : 'current-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-4 py-3.5 rounded-[8px] bg-[#0d0d0d] border border-[#292929] text-white placeholder-[#5a5a5a] focus:outline-none focus:border-[#8251f6] focus:ring-1 focus:ring-[#8251f6]/50 transition-colors text-sm"
+                className="w-full px-4 py-3.5 rounded-[8px] bg-[#0d0d0d] border border-[#333] text-white placeholder-[#6e6e6e] focus:outline-none focus:border-[var(--suite-primary)] focus:ring-1 focus:ring-[var(--suite-primary)]/40 transition-colors text-sm"
                 placeholder={isSignup ? '10자 이상' : '••••••••'}
               />
             </div>
@@ -276,7 +292,7 @@ function LoginContent() {
               id="btn-login-submit"
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 px-4 mt-4 rounded-[8px] bg-[#8251f6] hover:bg-[#7042e0] text-white font-bold transition-colors disabled:opacity-50 text-sm flex items-center justify-center gap-2 group cursor-pointer disabled:cursor-not-allowed"
+              className="w-full py-3.5 px-4 mt-4 rounded-[8px] bg-[var(--suite-primary)] hover:brightness-95 text-[var(--suite-primary-foreground)] font-bold transition-colors disabled:opacity-50 text-sm flex items-center justify-center gap-2 group cursor-pointer disabled:cursor-not-allowed"
             >
               {loading
                 ? isSignup ? '가입 중...' : '로그인 중...'
@@ -292,7 +308,7 @@ function LoginContent() {
                 <button
                   type="button"
                   onClick={() => switchMode('login')}
-                  className="text-white font-bold hover:text-primary hover:underline transition-colors cursor-pointer"
+                  className="text-white font-bold hover:text-[var(--suite-primary)] hover:underline transition-colors cursor-pointer"
                 >
                   로그인하기
                 </button>
@@ -303,7 +319,7 @@ function LoginContent() {
                 <button
                   type="button"
                   onClick={() => switchMode('signup')}
-                  className="text-white font-bold hover:text-primary hover:underline transition-colors cursor-pointer"
+                  className="text-white font-bold hover:text-[var(--suite-primary)] hover:underline transition-colors cursor-pointer"
                 >
                   무료 가입하기
                 </button>
@@ -311,24 +327,27 @@ function LoginContent() {
             )}
           </div>
 
-          <div className="mt-10 w-full flex justify-center">
-            <p className="text-center text-[#5a5a5a] text-[10px] leading-relaxed">
+          <div className="mt-8 w-full flex justify-center">
+            <p className="text-center text-[#8a8a8a] text-[11px] leading-relaxed">
               계속 진행 시 다음 내용에 동의하게 됩니다.<br />
-              <a href="#" className="underline hover:text-[#a1a1a1] transition-colors">이용약관</a> 및{' '}
-              <a href="#" className="underline hover:text-[#a1a1a1] transition-colors">개인정보처리방침</a>
+              <a href="#" className="underline hover:text-[#dedede] transition-colors">이용약관</a> 및{' '}
+              <a href="#" className="underline hover:text-[#dedede] transition-colors">개인정보처리방침</a>
             </p>
           </div>
+        </div>
+
+        <div className="w-full max-w-[400px] flex flex-col items-center">
 
           <div className="mt-6 w-full flex flex-col items-center gap-1">
             <a
               href="https://cookieplay.app"
               target="_blank"
               rel="noreferrer noopener"
-              className="text-[11px] font-semibold text-[#a1a1a1] hover:text-primary transition-colors"
+              className="text-[11px] font-semibold text-[#a1a1a1] hover:text-[var(--suite-primary)] transition-colors"
             >
               🍪 CookiePlay
             </a>
-            <span className="text-[10px] text-[#5a5a5a]">© 2026 APPLESEED</span>
+            <span className="text-[10px] text-[#8a8a8a]">© 2026 APPLESEED</span>
           </div>
         </div>
       </div>
@@ -359,7 +378,7 @@ export default function LoginPage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-[#0d0d0d] flex items-center justify-center">
-          <div className="w-8 h-8 border-4 border-[#8251f6] border-t-transparent rounded-full animate-spin" />
+          <div className="w-8 h-8 border-4 border-[var(--suite-primary)] border-t-transparent rounded-full animate-spin" />
         </div>
       }
     >
