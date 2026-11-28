@@ -7,6 +7,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CoverImg } from '@/components/common/CoverImg'
 import { Play, Pause, SkipBack, SkipForward, X, Mic2, GalleryHorizontal, HelpCircle, Clock, Shuffle, Repeat, Repeat1 } from 'lucide-react';
 import { usePlayerStore } from '@/stores/playerStore';
 import { buildTimedLyrics, activePartialIndex, lyricState } from '@/lib/player/lyricTiming';
@@ -232,7 +233,7 @@ export function ImmersivePlayer() {
           <section className="imm-left">
             <div className="imm-coverwrap">
               <LpDisc key={currentTrack.id} playing={isPlaying} label={cover} out={0.44} />
-              <img className={`imm-cover imm-breathe${isPlaying ? '' : ' is-paused'}`} src={cover} alt="" />
+              <CoverImg className={`imm-cover imm-breathe${isPlaying ? '' : ' is-paused'}`} src={cover} alt="" />
             </div>
             <p key={`k${currentTrack.id}`} className="imm-kicker imm-swap">{String(pos).padStart(2, '0')} / {String(total).padStart(2, '0')} · {t.playing}</p>
             <h2 key={`t${currentTrack.id}`} className="imm-title imm-swap">{currentTrack.title}</h2>

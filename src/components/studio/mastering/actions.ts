@@ -707,6 +707,11 @@ export async function albumLoudness(mode: 'each' | 'album') {
 
 // ───────────────────────── 보관함 저장 ─────────────────────────
 
+/** blob:·data: 표지는 이 탭이 닫히면 사라지므로 DB 에 넣지 않는다(→ 원곡 표지를 물려받는다). */
+export function persistentCoverUrl(u?: string | null): string | null {
+  return u && /^(https?:\/\/|\/)/.test(u) ? u : null
+}
+
 export async function saveToLibrary() {
   const t = activeTrackNow()
   if (!t) return
@@ -730,7 +735,7 @@ export async function saveToLibrary() {
       body: JSON.stringify({
         title: `${t.meta.title || t.title} (마스터링)`,
         prompt: s?.prompt ?? '', lyrics: lyricsOfItem(s), genre: s?.genre ?? '',
-        image_url: t.meta.coverUrl ?? s?.image_url ?? '',
+        image_url: persistentCoverUrl(t.meta.coverUrl) ?? s?.image_url ?? '',
         audio_url: up.path, status: 'completed', is_published: false,
         notes: `마스터링본 · ${rep.integrated.toFixed(1)} LUFS · ${rep.truePeak.toFixed(1)} dBTP`,
         form: { kind: 'mastering', source_id: s?.id ?? null, target_lufs: st().target.lufs },

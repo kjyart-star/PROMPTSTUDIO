@@ -1,6 +1,7 @@
 'use client'
 
 import { LpDisc } from '@/components/player/LpDisc'
+import { CoverImg } from '@/components/common/CoverImg'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { Music, Check, ArrowRight, Disc, User, Play, Pause, Heart, Globe, FolderPlus, Download, Wand2, ChevronDown, Trash2 } from 'lucide-react'
@@ -998,7 +999,7 @@ export function GenerateClient({
                           <div className="relative isolate w-16 h-16 shrink-0">
                             {currentTrack?.id === track.id && <LpDisc playing={isPlaying} label={track.image_url} out={0.2} size={0.9} />}
                             {track.image_url ? (
-                              <img src={track.image_url} alt="" className="w-16 h-16 rounded-md object-cover" />
+                              <CoverImg src={track.image_url} alt="" className="w-16 h-16 rounded-md object-cover" />
                             ) : (
                               <div className="w-16 h-16 rounded-md bg-zinc-900 flex items-center justify-center border border-zinc-800">
                                 <Music className="w-6 h-6 text-zinc-700" />

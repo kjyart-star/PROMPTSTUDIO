@@ -1,6 +1,7 @@
 'use client';
 
 import { albumLabel } from '@/lib/player/albumLabel';
+import { CoverImg } from '@/components/common/CoverImg'
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { X, Heart, ListMusic, Music, Info, Share2, MoreHorizontal, Plus, Search, Check, Disc3, ChevronLeft, ChevronRight, Play } from 'lucide-react';
@@ -229,7 +230,7 @@ export function NowPlayingPanel() {
                     className="group flex items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-white/[0.05] cursor-pointer"
                   >
                     <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-md bg-surface-container">
-                      <img src={t.album?.cover_url || withBase('/default-album.png')} alt="" className="h-full w-full object-cover" />
+                      <CoverImg src={t.album?.cover_url || withBase('/default-album.png')} alt="" className="h-full w-full object-cover" />
                       <span className="absolute inset-0 hidden items-center justify-center bg-black/50 group-hover:flex">
                         <Play className="w-4 h-4 text-white" />
                       </span>
@@ -632,7 +633,7 @@ export function NowPlayingPanel() {
           
           {/* Full-width Cover Art with Gradient Bottom Overlay */}
           <div className="relative w-full aspect-square bg-surface-container-low shrink-0">
-            <img 
+            <CoverImg 
               src={track.album?.cover_url || withBase('/default-album.png')} 
               alt={track.title}
               className="w-full h-full object-cover"
@@ -649,7 +650,7 @@ export function NowPlayingPanel() {
                 {/* Original Track Thumbnail */}
                 {track.image_url && (
                   <div className="w-12 h-12 rounded-lg overflow-hidden shrink-0 border border-zinc-800 bg-zinc-950 shadow-md">
-                    <img 
+                    <CoverImg 
                       src={track.image_url} 
                       alt="Original Track Cover" 
                       className="w-full h-full object-cover"
@@ -711,7 +712,7 @@ export function NowPlayingPanel() {
               onClick={() => setNowPlayingOpen(false, false)}
               className="h-28 w-full relative overflow-hidden bg-gradient-to-b from-primary/10 to-transparent block hover:opacity-90 transition-opacity"
             >
-              <img 
+              <CoverImg 
                 src={track.album?.cover_url || withBase('/default-album.png')} 
                 alt={track.album?.artist?.name || 'Suno AI'}
                 className="w-full h-full object-cover opacity-20 blur-[6px] scale-110"
@@ -729,7 +730,7 @@ export function NowPlayingPanel() {
                 className="flex items-center gap-3 group/artist hover:opacity-80 transition-opacity"
               >
                 <div className="w-12 h-12 rounded-full overflow-hidden border border-outline-variant/20 shrink-0 bg-surface-container-high">
-                  <img 
+                  <CoverImg 
                     src={track.album?.artist?.avatar_url || track.album?.cover_url || withBase('/default-album.png')} 
                     alt=""
                     className="w-full h-full object-cover"
@@ -842,7 +843,7 @@ export function NowPlayingPanel() {
               
               <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-outline-variant/5 hover:bg-white/[0.04] transition-all">
                 <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 shadow bg-surface-container-low border border-outline-variant/10">
-                  <img 
+                  <CoverImg 
                     src={nextTrack.album?.cover_url || withBase('/default-album.png')} 
                     alt="" 
                     className="w-full h-full object-cover"

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { CoverImg } from '@/components/common/CoverImg'
 import {
   Music, X, ChevronLeft, ChevronRight, Copy, Check, Trash2,
   Play, Pause, Heart, Download, Globe, Wand2
@@ -205,7 +206,7 @@ export function TrackDetailPanel({
         {/* 1. 커버 */}
         <div className="flex justify-center">
           {track.image_url ? (
-            <img
+            <CoverImg
               src={track.image_url}
               alt={track.title || ''}
               className="w-40 h-40 rounded-2xl object-cover shadow-xl"

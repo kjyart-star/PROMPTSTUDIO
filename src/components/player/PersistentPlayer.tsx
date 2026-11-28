@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { CoverImg } from '@/components/common/CoverImg'
 import Link from 'next/link';
 import {
   Play, Pause, SkipBack, SkipForward,
@@ -436,7 +437,7 @@ export function PersistentPlayer({ hasMobileNav = false, hasSidePanel = false }:
             >
               <LpDisc playing={isPlaying} label={displayCoverUrl} out={0.36} />
               <span className="relative z-10 block h-full w-full overflow-hidden rounded-lg border border-outline-variant/10 bg-surface-container shadow-lg transition-opacity group-hover:opacity-90">
-                <img
+                <CoverImg
                   src={displayCoverUrl}
                   alt=""
                   className="h-full w-full object-cover"
@@ -636,7 +637,7 @@ export function PersistentPlayer({ hasMobileNav = false, hasSidePanel = false }:
                         }`}
                       >
                         <div className="w-10 h-10 rounded overflow-hidden bg-[#18181b] shrink-0">
-                          <img src={track.album?.cover_url || track.image_url || withBase('/default-album.png')} alt="" className="w-full h-full object-cover" />
+                          <CoverImg src={track.album?.cover_url || track.image_url || withBase('/default-album.png')} alt="" className="w-full h-full object-cover" />
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className={`text-xs font-bold truncate ${isCurrent ? 'text-primary' : 'text-on-surface'}`}>

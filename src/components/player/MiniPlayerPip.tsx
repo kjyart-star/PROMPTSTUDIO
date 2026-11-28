@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef, useCallback, useId } from 'react';
+import { CoverImg } from '@/components/common/CoverImg'
 import { createPortal } from 'react-dom';
 import { Play, Pause, SkipBack, SkipForward, Shuffle, Repeat, Volume2, VolumeX, Heart, Disc3, FileText, ListMusic, Music } from 'lucide-react';
 import { usePlayerStore } from '@/stores/playerStore';
@@ -314,7 +315,7 @@ function Disc({
             : 'pip-disc-cover pip-disc-cover-exit';
           const coverUrl = l.track.album?.cover_url || l.track.image_url || defaultCover;
           return (
-            <img
+            <CoverImg
               key={l.id}
               src={coverUrl}
               alt={l.track.title}
@@ -756,7 +757,7 @@ export function MiniPlayerPip({ isOpen, onClose }: MiniPlayerPipProps) {
   const pipContent = (
     <div className="pip-player relative">
       {/* Background Ambient Blur */}
-      <img 
+      <CoverImg 
         src={coverUrl} 
         alt="" 
         className="pip-player-bg"
@@ -794,7 +795,7 @@ export function MiniPlayerPip({ isOpen, onClose }: MiniPlayerPipProps) {
                     }`}
                   >
                     <div className="w-10 h-10 rounded overflow-hidden bg-zinc-950 shrink-0 border border-zinc-800">
-                      <img src={cover} alt="" className="w-full h-full object-cover" />
+                      <CoverImg src={cover} alt="" className="w-full h-full object-cover" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className={`text-[11px] truncate ${isCurrent ? 'text-primary' : ''}`}>

@@ -8,6 +8,7 @@
  */
 
 import { useEffect } from 'react';
+import { CoverImg } from '@/components/common/CoverImg'
 import { usePlayerStore } from '@/stores/playerStore';
 import { withBase } from '@/lib/basePath';
 import { ClassicCoverflow } from './ClassicCoverflow';
@@ -95,8 +96,8 @@ function ArcFlow({ reduced, listLabel }: { reduced: boolean; listLabel: string }
               onClick={() => (off === 0 ? togglePlay() : goTo(base + off))}
               data-off={off}
             >
-              <img src={coverOf(track)} alt="" />
-              <img className="pcf-refl" src={coverOf(track)} alt="" aria-hidden="true" />
+              <CoverImg src={coverOf(track)} alt="" />
+              <CoverImg className="pcf-refl" src={coverOf(track)} alt="" aria-hidden="true" />
             </button>
           );
         })}

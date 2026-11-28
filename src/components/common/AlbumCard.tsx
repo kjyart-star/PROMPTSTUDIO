@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { CoverImg } from '@/components/common/CoverImg'
 import Link from 'next/link'
 import { Album } from '@/types/music'
 import { Heart, Library, Music, Play } from 'lucide-react'
@@ -103,7 +104,7 @@ export function AlbumCard({ album, variant = 'grid', rank }: AlbumCardProps) {
             className="block w-full h-full cursor-pointer z-10"
           >
             {album.cover_url ? (
-              <img
+              <CoverImg
                 src={album.cover_url}
                 alt={album.title}
                 className="w-full h-full object-cover group-hover:scale-105 transition-all duration-500"
@@ -223,7 +224,7 @@ export function AlbumCard({ album, variant = 'grid', rank }: AlbumCardProps) {
       >
         <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-surface-container-lowest flex items-center justify-center border border-outline-variant/20">
           {album.cover_url ? (
-            <img
+            <CoverImg
               src={album.cover_url}
               alt={album.title}
               className="w-full h-full object-cover group-hover:scale-105 transition-all duration-500"

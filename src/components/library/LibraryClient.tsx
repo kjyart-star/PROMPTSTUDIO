@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { CoverImg } from '@/components/common/CoverImg'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -803,7 +804,7 @@ export function LibraryClient({
                         <Music className="w-10 h-10 text-primary filter drop-shadow-[0_0_15px_rgba(255,45,143,0.5)] z-20 transform group-hover:scale-110 transition-transform duration-500" />
                       </div>
                     ) : (
-                      <img
+                      <CoverImg
                         src={pl.cover_url}
                         alt={pl.title}
                         onError={(e) => { e.currentTarget.style.display = 'none'; }}
@@ -1009,7 +1010,7 @@ export function LibraryClient({
                     <Heart className="w-16 h-16 md:w-20 md:h-20 text-primary fill-primary filter drop-shadow-[0_0_35px_rgba(255,45,143,0.6)] z-20" />
                   </div>
                 ) : (
-                  <img 
+                  <CoverImg 
                     src={activePlaylist.cover_url || withBase('/default-album.png')} 
                     alt="Album Cover" 
                     className="absolute inset-0 w-full h-full object-cover z-10" 
@@ -1135,7 +1136,7 @@ export function LibraryClient({
                             className="relative w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-white/5 bg-zinc-900 cursor-pointer"
                             onClick={(e) => { e.stopPropagation(); handlePlay(track, activePlaylist.tracks); }}
                           >
-                            <img 
+                            <CoverImg 
                               src={track.image_url || track.album?.cover_url || withBase('/default-album.png')} 
                               alt="Track Cover" 
                               className="w-full h-full object-cover" 
@@ -1562,7 +1563,7 @@ export function LibraryClient({
                 </label>
                 <div className="aspect-square bg-zinc-950 rounded-2xl overflow-hidden border border-zinc-800 relative group shadow-inner">
                   {selectedSong.image_url ? (
-                    <img src={selectedSong.image_url} alt="Cover" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                    <CoverImg src={selectedSong.image_url} alt="Cover" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
                   ) : (
                     <div className="w-full h-full flex flex-col items-center justify-center text-zinc-600 bg-zinc-900/50">
                       <Music className="w-12 h-12 mb-3 opacity-30" />

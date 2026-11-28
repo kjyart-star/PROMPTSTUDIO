@@ -8,6 +8,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CoverImg } from '@/components/common/CoverImg'
 import { Play, Pause, SkipBack, SkipForward, Volume1, Volume2, VolumeX, BatteryFull } from 'lucide-react';
 import { usePlayerStore } from '@/stores/playerStore';
 import { withBase } from '@/lib/basePath';
@@ -189,7 +190,7 @@ export function PocketPlayer({ reduced }: { reduced: boolean }) {
             </header>
             {screen === 'now' ? (
               <div className="pk-now">
-                <div className="pk-art"><img src={cover} alt="" draggable={false} /></div>
+                <div className="pk-art"><CoverImg src={cover} alt="" draggable={false} /></div>
                 <div className="pk-meta">
                   <b title={currentTrack.title}>{currentTrack.title}</b>
                   <span>{artist}</span>

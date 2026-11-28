@@ -8,6 +8,7 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CoverImg } from '@/components/common/CoverImg'
 import { Undo2 } from 'lucide-react';
 import { usePlayerStore } from '@/stores/playerStore';
 import { withBase } from '@/lib/basePath';
@@ -236,8 +237,8 @@ export function ClassicCoverflow({ reduced }: { reduced: boolean }) {
               onClick={(e) => { if (e.detail === 0) activate(i); }}
             >
               <span className={`ccf-art${now ? ' is-now' : ''}${now && !isPlaying ? ' is-paused' : ''}`}>
-                <img src={coverOf(t)} alt="" draggable={false} />
-                <img className="ccf-refl" src={coverOf(t)} alt="" aria-hidden="true" draggable={false} />
+                <CoverImg src={coverOf(t)} alt="" draggable={false} />
+                <CoverImg className="ccf-refl" src={coverOf(t)} alt="" aria-hidden="true" draggable={false} />
               </span>
             </button>
           );
