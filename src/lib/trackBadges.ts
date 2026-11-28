@@ -1,5 +1,5 @@
 /** HOT / NEW 배지 기준 — 한 곳에서만 정한다. 화면은 모두 이 함수를 쓴다. */
-export const NEW_WITHIN_DAYS = 7
+export const NEW_WITHIN_DAYS = 15
 /** 차트(재생+좋아요 합계) 상위 몇 곡까지 HOT 인지 */
 export const HOT_TOP_N = 2
 /** HOT 이 되려면 재생+좋아요 합계가 최소 이만큼은 있어야 한다(0점 곡은 HOT 아님) */
