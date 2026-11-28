@@ -21,6 +21,9 @@ interface PublicLayoutClientProps {
   isAdmin?: boolean
   serverAvatarUrl?: string | null
   initialAnnouncements?: any[]
+  /** 메뉴 배지 — 실제 해당 곡이 있을 때만 켠다 */
+  hasHot?: boolean
+  hasNew?: boolean
 }
 
 export function PublicLayoutClient({
@@ -28,7 +31,9 @@ export function PublicLayoutClient({
   user,
   isAdmin = false,
   serverAvatarUrl = null,
-  initialAnnouncements = []
+  initialAnnouncements = [],
+  hasHot = false,
+  hasNew = false,
 }: PublicLayoutClientProps) {
   const router = useRouter()
   const pathname = usePathname()
@@ -294,9 +299,11 @@ export function PublicLayoutClient({
             >
               <Trophy className="w-5 h-5 text-current shrink-0 stroke-[2.2px]" />
               <span className="leading-none">{uiLanguage === 'KO' ? '실시간 차트' : uiLanguage === 'JA' ? 'ライブチャート' : 'Live Charts'}</span>
-              <span className="ml-auto text-[10px] font-black italic px-2 py-0.5 rounded-[5px] bg-[#0284c7] text-white leading-none shadow-sm">
-                HOT
-              </span>
+              {hasHot && (
+                <span className="ml-auto text-[10px] font-black italic px-2 py-0.5 rounded-[5px] bg-[#0284c7] text-white leading-none shadow-sm">
+                  HOT
+                </span>
+              )}
             </Link>
 
             {/* 최신 음원 (NEW 배지) */}
@@ -312,9 +319,11 @@ export function PublicLayoutClient({
             >
               <Sparkles className="w-5 h-5 text-current shrink-0 stroke-[2.2px]" />
               <span className="leading-none">{uiLanguage === 'KO' ? '최신 음원' : uiLanguage === 'JA' ? '最新のトラック' : 'Latest Tracks'}</span>
-              <span className="ml-auto text-[10px] font-black italic px-2 py-0.5 rounded-[5px] bg-[#a3e635] text-black leading-none shadow-sm">
-                NEW
-              </span>
+              {hasNew && (
+                <span className="ml-auto text-[10px] font-black italic px-2 py-0.5 rounded-[5px] bg-[#a3e635] text-black leading-none shadow-sm">
+                  NEW
+                </span>
+              )}
             </Link>
 
             {/* 카테고리 */}

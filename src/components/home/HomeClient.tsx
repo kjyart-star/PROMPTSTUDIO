@@ -1,6 +1,7 @@
 'use client'
 
 import { LpDisc } from '@/components/player/LpDisc'
+import { hotIds, isNewTrack } from '@/lib/trackBadges'
 import TrackBadges from '@/components/common/TrackBadges'
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
@@ -323,6 +324,7 @@ export function HomeClient({
     return scoreB - scoreA
   })
 
+  const hot = hotIds(sortedTracks.slice(0, 10))
   const [artists, setArtists] = useState<Artist[]>(initialMergedArtists)
   const [userLikes, setUserLikes] = useState<string[]>(initialUserLikes)
   const [uiLanguage, setUiLanguage] = useState('KO')
@@ -642,12 +644,12 @@ export function HomeClient({
                       >
                         {idx + 1}
                       </span>
-                      {idx < 2 && (
+                      {hot.has(track.id) && (
                         <span className="text-[10px] leading-none font-black italic px-2 py-1 rounded-[6px] bg-[#0284c7] text-white tracking-wider shadow-md">
                           HOT
                         </span>
                       )}
-                      {idx >= 2 && idx < 4 && (
+                      {isNewTrack(track.created_at) && (
                         <span className="text-[10px] leading-none font-black italic px-2 py-1 rounded-[6px] bg-[#a3e635] text-black tracking-wider shadow-md">
                           NEW
                         </span>

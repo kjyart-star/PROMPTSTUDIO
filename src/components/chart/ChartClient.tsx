@@ -1,6 +1,7 @@
 'use client'
 
 import { LpDisc } from '@/components/player/LpDisc'
+import { isNewTrack } from '@/lib/trackBadges'
 import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -318,7 +319,7 @@ export function ChartClient({
   // 순위 변동폭 렌더러
   const renderRankChange = (change: number | null, createdAt?: string) => {
     // 1주일 내 등록된 신곡인 경우에만 NEW 배지 표시
-    const isNew = createdAt && (new Date().getTime() - new Date(createdAt).getTime() < 7 * 24 * 60 * 60 * 1000)
+    const isNew = isNewTrack(createdAt)
 
     if (change === null) {
       if (isNew) {

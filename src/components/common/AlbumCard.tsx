@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { isNewTrack } from '@/lib/trackBadges'
 import { CoverImg } from '@/components/common/CoverImg'
 import Link from 'next/link'
 import { Album } from '@/types/music'
@@ -123,9 +124,9 @@ export function AlbumCard({ album, variant = 'grid', rank }: AlbumCardProps) {
               >
                 {rank}위
               </span>
-              {rank <= 2 && (
-                <span className="text-[9px] leading-none font-black italic px-1.5 py-1 rounded-[5px] bg-[#0284c7] text-white shadow-md">
-                  HOT
+              {isNewTrack(album.created_at) && (
+                <span className="text-[9px] leading-none font-black italic px-1.5 py-1 rounded-[5px] bg-[#a3e635] text-black shadow-md">
+                  NEW
                 </span>
               )}
             </div>
