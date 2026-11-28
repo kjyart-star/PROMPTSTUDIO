@@ -42,3 +42,8 @@ export const FREE_PRODUCT_IDS: ReadonlySet<string> = new Set([
 ])
 
 export const isFreeProduct = (id: string): boolean => FREE_PRODUCT_IDS.has(id)
+
+/** 일부만 유료 — COOKIELAB `PARTIAL_PAID_PRODUCT_IDS`(3a680f00f) 와 같은 값. 층 라벨엔 붙이지 않는다 */
+export const PARTIAL_PAID_PRODUCT_IDS: ReadonlySet<string> = new Set(['cookiedebut'])
+
+export const isPartialPaidProduct = (id: string): boolean => PARTIAL_PAID_PRODUCT_IDS.has(id)

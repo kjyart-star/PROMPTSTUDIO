@@ -15,3 +15,18 @@ export function FreeBadge({ className = '' }: { className?: string }) {
     </span>
   )
 }
+
+/** 「일부 유료」 배지 — 무료 배지와 같은 크기·모양, 중립색(COOKIELAB `PartialPaidBadge` 와 같은 문구) */
+export function PartialPaidBadge({ className = '' }: { className?: string }) {
+  return (
+    <span
+      data-partial-paid-badge
+      className={
+        'inline-flex shrink-0 items-center rounded-sm border border-[#292929] bg-[#212121] px-1.5 text-[10px] leading-4 font-semibold whitespace-nowrap text-[#a1a1a1] ' +
+        className
+      }
+    >
+      일부 유료
+    </span>
+  )
+}

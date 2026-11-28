@@ -5,6 +5,8 @@ import { SUITE_STATUS_LABEL } from '@/lib/suite/services'
 import { useSuiteMenu } from '@/lib/suite/menu'
 import { SuiteCreditPill } from './SuiteCreditPill'
 import { SuiteFloorMenu } from './SuiteFloorMenu'
+import { FreeBadge, PartialPaidBadge } from '@/components/common/FreeBadge'
+import { isFreeProduct, isPartialPaidProduct } from '@/lib/freeLabel'
 import { SuiteNoticeBell } from './SuiteNoticeBell'
 import { SuiteAccountBadge } from './SuiteAccountBadge'
 
@@ -127,6 +129,8 @@ export function SuiteBar({ active }: { active?: SuiteServiceId }) {
             >
               {f.short && <span className="mr-1.5 text-[11px] text-[#a1a1a1]">{f.short}</span>}
               {f.name}
+              {isFreeProduct(s.id) && <FreeBadge className="ml-1.5" />}
+              {isPartialPaidProduct(s.id) && <PartialPaidBadge className="ml-1.5" />}
             </a>
           )
         })}
