@@ -1,6 +1,7 @@
 import { lyricsOfItem, lrcOfItem } from '@/lib/studio/lyricsOf'
 import { createClient } from '@/lib/supabase/server'
 import { ChartClient } from '@/components/chart/ChartClient'
+import { realFirst } from '@/lib/dummyTracks'
 import { withBase } from '@/lib/basePath'
 
 interface PageProps {
@@ -118,7 +119,7 @@ export default async function PublicChartPage({ searchParams }: PageProps) {
     const channelsData: any[] = channelsRes.data || []
     const playlistsData: any[] = playlistsRes.data || []
 
-    const mappedRealSongs = (realSongs || []).map((song: any, idx: number) => {
+    const mappedRealSongs = realFirst(realSongs || []).map((song: any, idx: number) => {
       const formGenre = song.genre || song.form?.genre || 'Pop'
       const dbLikeCount = Number(song.form?.like_count || (song.liked ? 1 : 0))
       const dbPlayCount = Number(song.form?.play_count || 0)

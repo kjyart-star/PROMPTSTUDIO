@@ -353,7 +353,6 @@ export function HomeClient({
   const [heroImageIndex, setHeroImageIndex] = useState(0)
 
   const heroImages = [
-    "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=1400&h=500&q=80",
     withBase("/images/hero-bg-2.png"),
     withBase("/images/hero-bg-3.png")
   ]
@@ -815,8 +814,8 @@ export function HomeClient({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pb-4">
           {displayRecommendedTracks.slice(0, 6).map((track) => {
             const isCurrent = currentTrack?.id === track.id
-            const playCount = track.play_count || (track.id.startsWith('dummy-') ? (track.title.length * 900 + 1500) : 0)
-            const likeCount = track.like_count || (track.id.startsWith('dummy-') ? (track.title.length * 40 + 90) : 0)
+            const playCount = track.play_count || 0
+            const likeCount = track.like_count || 0
 
             return (
               <div
@@ -991,8 +990,8 @@ export function HomeClient({
           containerClassName={TEN_ITEM_SHELF}
           renderItem={(track) => {
             const isCurrent = currentTrack?.id === track.id
-            const playCount = track.play_count || (track.id.startsWith('dummy-') ? (track.title.length * 800 + 1100) : 0)
-            const likeCount = track.like_count || (track.id.startsWith('dummy-') ? (track.title.length * 35 + 75) : 0)
+            const playCount = track.play_count || 0
+            const likeCount = track.like_count || 0
 
             return (
               <div

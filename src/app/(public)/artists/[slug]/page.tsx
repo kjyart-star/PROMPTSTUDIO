@@ -85,6 +85,7 @@ export default async function PublicArtistDetailPage({ params }: PageProps) {
       .select('*')
       .eq('user_id', artist.id)
       .eq('status', 'completed')
+      .eq('is_published', true)
       .order('created_at', { ascending: false })
 
     const playlistIds = Array.from(new Set(userSongs?.map((song: any) => song.playlist_id).filter(Boolean) || []))

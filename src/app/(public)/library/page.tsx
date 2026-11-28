@@ -37,6 +37,7 @@ export default async function LibraryPage() {
         .from('song_history')
         .select('*')
         .eq('status', 'completed')
+        .eq('is_published', true)
         .in('id', externalIds)
       externalLiked = data || []
     }

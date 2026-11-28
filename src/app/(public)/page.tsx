@@ -4,6 +4,7 @@ import { HomeClient } from '@/components/home/HomeClient'
 import { Track, Album, Artist } from '@/types/music'
 import { parsePlaylistDescription } from '@/lib/utils'
 import { withBase } from '@/lib/basePath'
+import { realFirst } from '@/lib/dummyTracks'
 
 export const revalidate = 0
 export const dynamic = 'force-dynamic'
@@ -56,7 +57,7 @@ export default async function PublicHomePage() {
   ])
 
   const user = userRes.data.user
-  const realSongs = realSongsRes.data || []
+  const realSongs = realFirst(realSongsRes.data || [])
   const latestSnapshot = latestSnapshotRes.data
   const dbRecommended = recommendedRes.data || []
   const dbLatest = latestTracksRes.data || []

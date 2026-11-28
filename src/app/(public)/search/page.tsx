@@ -1,3 +1,4 @@
+import { realFirst } from '@/lib/dummyTracks'
 import { lyricsOfItem, lrcOfItem } from '@/lib/studio/lyricsOf'
 import { createClient } from '@/lib/supabase/server'
 import { SearchClient } from '@/components/search/SearchClient'
@@ -28,14 +29,14 @@ export default async function PublicSearchPage({ searchParams }: PageProps) {
     { data: userPlaylistsData },
     { data: songHistoryData }
   ] = await Promise.all([
-    supabase.from('tracks').select('*, album:albums(*, artist:artists(*))').order('created_at', { ascending: false }).limit(300),
+    supabase.from('tracks').select('*, album:albums(*, artist:artists(*))').eq('status', 'published').order('created_at', { ascending: false }).limit(300),
     supabase.from('artists').select('*').order('created_at', { ascending: false }).limit(200),
     supabase.from('user_playlists').select('*').eq('is_published', true).order('created_at', { ascending: false }).limit(200),
-    supabase.from('song_history').select('*').eq('status', 'completed').order('created_at', { ascending: false }).limit(300)
+    supabase.from('song_history').select('*').eq('status', 'completed').eq('is_published', true).order('created_at', { ascending: false }).limit(300)
   ])
 
   // 3. song_history 작성자 프로필 + 플레이리스트 병렬 로드
-  const songHistory = songHistoryData || []
+  const songHistory = realFirst(songHistoryData || [])
   const userIds = Array.from(new Set(songHistory.map((song: any) => song.user_id).filter(Boolean)))
   const playlistIds = Array.from(new Set(songHistory.map((song: any) => song.playlist_id).filter(Boolean)))
 
