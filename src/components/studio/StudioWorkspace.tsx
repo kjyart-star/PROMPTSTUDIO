@@ -2,6 +2,8 @@
 
 import FolderSidebar, { type FolderItem } from './FolderSidebar'
 import { useState } from 'react'
+import { FreeBadge } from '@/components/common/FreeBadge'
+import { isFreeStudioTab } from '@/lib/freeLabel'
 import { 
   Play, Pause, SkipBack, SkipForward, Volume2, Maximize2, 
   RotateCcw, Undo2, Redo2, Scissors, Trash2, Plus, Magnet, 
@@ -131,6 +133,7 @@ export function StudioWorkspace({
           >
             <FolderOpen className="w-4 h-4 shrink-0" />
             <span className="truncate">보관함</span>
+            {isFreeStudioTab('library') && <FreeBadge />}
             <span className="ml-auto text-[10px] font-mono text-zinc-500">{history.length}</span>
           </button>
           {/* 폴더(재생목록) — 새로 만들기·이름 바꾸기·삭제·곡 끌어 넣기, 곡 수 */}
@@ -189,6 +192,7 @@ export function StudioWorkspace({
           >
             <Sliders className="w-4 h-4 shrink-0" />
             <span className="truncate">마스터링</span>
+            {isFreeStudioTab('mastering') && <FreeBadge />}
           </button>
 
           {/* 6. 플레이리스트 영상 */}
@@ -204,6 +208,7 @@ export function StudioWorkspace({
           >
             <Clapperboard className="w-4 h-4 shrink-0" />
             <span className="truncate">플레이리스트 영상</span>
+            {isFreeStudioTab('cinema') && <FreeBadge />}
             <span className="ml-auto text-[9px] font-black italic px-1.5 py-0.5 rounded-[4px] bg-[#a3e635] text-black shadow-sm leading-none">
               NEW
             </span>

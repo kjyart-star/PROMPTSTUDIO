@@ -10,6 +10,8 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown } from 'lucide-react'
+import { FreeBadge } from '@/components/common/FreeBadge'
+import { isFreeProduct } from '@/lib/freeLabel'
 import { SUITE_STATUS_LABEL, type SuiteService } from '@/lib/suite/services'
 
 // 상단 바의 접힌 층 메뉴 — 「4F AI작업실 ▾」을 누르거나 마우스를 올리면 그 층의
@@ -263,6 +265,7 @@ export function SuiteFloorMenu({
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2 text-[14px] font-semibold leading-[1.3] text-[#dedede]">
                       {it.name}
+                      {isFreeProduct(it.id) && <FreeBadge />}
                       {it.status !== 'stable' && (
                         <span className="shrink-0 rounded-[6px] border border-[#14ad82]/30 px-1.5 py-0.5 text-[10px] leading-none text-[#14ad82]">
                           {SUITE_STATUS_LABEL[it.status]}
