@@ -5,14 +5,22 @@ export function validTrackKey(key: unknown): key is string {
 
 type Db = { from: (t: string) => any }
 
+/** 표지 키(`covers/…`) — 음원과 달리 곡의 audio_url 이 아니라 image_url 에 들어 있다. */
+export function isCoverKey(key: string): boolean {
+  return key.startsWith('covers/')
+}
+
 export async function isPublicTrackKey(db: Db, key: string): Promise<boolean> {
-  const { data: rows } = await db
-    .from('song_history')
-    .select('user_id')
-    .eq('audio_url', key)
-    .eq('is_published', true)
-    .is('trashed_at', null)
-    .limit(5)
+  // 표지는 비공개 곡의 것도 주인의 보관함·재생 화면에 나와야 하므로, 휴지통에 없고 주인이 정지되지 않은 곡이 쓰고 있으면 내준다
+  // (음원과 달리 표지 키는 곡 id 가 든 추측 불가 경로). 예전엔 audio_url 로만 찾아 표지가 전부 404 였다.
+  const q = db.from('song_history').select('user_id')
+  const { data: rows } = isCoverKey(key)
+    ? await q.like('image_url', `%/${key.replace(/[\\%_]/g, (c) => '\\' + c)}`).is('trashed_at', null).limit(5)
+    : await q
+        .eq('audio_url', key)
+        .eq('is_published', true)
+        .is('trashed_at', null)
+        .limit(5)
   const owners: string[] = Array.from(new Set(((rows ?? []) as { user_id: string }[]).map((r) => r.user_id)))
   if (owners.length === 0) return false
   const { data: banned } = await db.from('profiles').select('id').in('id', owners).eq('is_banned', true)

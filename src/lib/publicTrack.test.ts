@@ -25,6 +25,14 @@ describe('공개 음원 판정 (M-7)', () => {
   })
 })
 
+describe('표지 키 판정', () => {
+  it('표지를 쓰는 곡이 있으면(비공개여도) true, 없으면 false, 주인 정지면 false', async () => {
+    expect(await isPublicTrackKey(fakeDb([{ user_id: 'u1' }], []), 'covers/a.jpeg')).toBe(true)
+    expect(await isPublicTrackKey(fakeDb([], []), 'covers/a.jpeg')).toBe(false)
+    expect(await isPublicTrackKey(fakeDb([{ user_id: 'u1' }], ['u1']), 'covers/a.jpeg')).toBe(false)
+  })
+})
+
 describe('CDN 퍼지 훅', () => {
   it('자격이 없으면 조용히 건너뛴다', async () => {
     expect(await purgeTrackCache(['audio/a.mp3'], {})).toBe('skipped')
