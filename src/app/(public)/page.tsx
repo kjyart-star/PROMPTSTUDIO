@@ -5,6 +5,8 @@ import { Track, Album, Artist } from '@/types/music'
 import { parsePlaylistDescription } from '@/lib/utils'
 import { withBase } from '@/lib/basePath'
 import { realFirst } from '@/lib/dummyTracks'
+import { getWindowCounts } from '@/lib/charts/cachedCounts'
+import { buildHomeStrips } from '@/lib/charts/homeStrips'
 
 export const revalidate = 0
 export const dynamic = 'force-dynamic'
@@ -194,6 +196,22 @@ export default async function PublicHomePage() {
     }
   }) as unknown as Track[]
 
+  // 첫 화면 띠(급상승·상황별) — 집계는 5분 캐시, 데이터가 없으면 빈 배열이라 띠가 그려지지 않는다
+  const [dayCur, dayPrev] = await Promise.all([
+    getWindowCounts(86_400_000).catch(() => ({})),
+    getWindowCounts(86_400_000, 86_400_000).catch(() => ({})),
+  ])
+  const mappedById = new Map((mappedRealSongs as any[]).map((t) => [t.id, t]))
+  const { rising: risingItems, categories: categoryItems } = buildHomeStrips(
+    realSongs.map((s: any) => ({
+      id: s.id, title: s.title, total: Number(s.form?.play_count || 0), createdAt: s.created_at,
+      coverUrl: mappedById.get(s.id)?.album?.cover_url ?? null,
+      artistName: mappedById.get(s.id)?.album?.artist?.name ?? '',
+      categories: s.form?.categories,
+    })),
+    dayCur, dayPrev,
+  )
+
   let initialTracks: Track[] = []
 
   if (chartData.length > 0) {
@@ -352,6 +370,8 @@ export default async function PublicHomePage() {
       initialUserLikes={initialUserLikes}
       initialRecommendedTracks={initialRecommendedTracks}
       initialLatestTracks={initialLatestTracks}
+      risingItems={risingItems}
+      categoryItems={categoryItems}
     />
   )
 }

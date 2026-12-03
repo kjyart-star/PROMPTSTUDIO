@@ -52,6 +52,9 @@ const HOME_CATEGORIES = HOME_CATEGORY_NAMES
   .map((name) => GENRES.find((g) => g.name === name))
   .filter((g): g is (typeof GENRES)[number] => !!g)
 
+import { HomeStrips } from './HomeStrips'
+import type { RisingItem, CategoryItem } from '@/lib/charts/homeStrips'
+
 interface HomeClientProps {
   initialTracks: Track[]
   initialAlbums: Album[]
@@ -60,6 +63,8 @@ interface HomeClientProps {
   initialUserLikes: string[]
   initialRecommendedTracks?: Track[]
   initialLatestTracks?: Track[]
+  risingItems?: RisingItem[]
+  categoryItems?: CategoryItem[]
 }
 
 // 아티스트 구역의 목표 슬롯 수. 실제 아티스트로 먼저 채우고 남는 칸만 자리 표시로 메운다.
@@ -247,7 +252,9 @@ export function HomeClient({
   initialArtists,
   initialUserLikes,
   initialRecommendedTracks = [],
-  initialLatestTracks = []
+  initialLatestTracks = [],
+  risingItems = [],
+  categoryItems = []
 }: HomeClientProps) {
   const displayTracks = initialTracks as Track[]
   const initialMergedArtists = [...(initialArtists || [])].sort((a, b) => {
@@ -762,6 +769,8 @@ export function HomeClient({
         </div>
 
       </div>
+
+      <HomeStrips rising={risingItems} categories={categoryItems} />
 
       {/* 인기 앨범 */}
       <section className="space-y-6 animate-fade-in-up animation-delay-300">
