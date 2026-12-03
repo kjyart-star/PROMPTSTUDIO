@@ -65,7 +65,7 @@ as $$
     and l.played_at >= now() - make_interval(days => least(greatest(coalesce(p_days, 30), 1), 90))
   group by 1, 2
 $$;
-revoke all on function public.creator_valid_stats(integer) from public;
+revoke all on function public.creator_valid_stats(integer) from public, anon;
 grant execute on function public.creator_valid_stats(integer) to authenticated;
 
 -- 6) 같은 기간 전체 유효 재생 수(내 비율 계산용 — 개수 하나만 나간다)
@@ -79,7 +79,7 @@ as $$
   select count(*)::bigint from public.song_play_log l
   where l.valid and l.suspect is null and l.played_at >= now() - make_interval(days => least(greatest(coalesce(p_days, 30), 1), 90))
 $$;
-revoke all on function public.platform_valid_plays(integer) from public;
+revoke all on function public.platform_valid_plays(integer) from public, anon;
 grant execute on function public.platform_valid_plays(integer) to authenticated;
 
 -- ───────────── 부정 재생 표시 ─────────────
