@@ -6,7 +6,8 @@ import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Track, Album, Artist } from '@/types/music'
-import { Play, Pause, Heart, Trophy, ArrowUp, ArrowDown, Minus, RefreshCw, Music, Search, Shuffle } from 'lucide-react'
+import { Play, Pause, Heart, Trophy, ArrowUp, ArrowDown, Minus, RefreshCw, Music, Search, Shuffle, Info } from 'lucide-react'
+import { TrackLevelBadge } from '@/components/track/TrackLevelGauge'
 import { CHART_CATEGORIES } from '@/lib/charts/categories'
 import { TrackDropdown } from '@/components/common/TrackDropdown'
 import { usePlayerStore } from '@/stores/playerStore'
@@ -620,6 +621,14 @@ export function ChartClient({
                             <span className="text-[10px] text-on-surface-variant/80 truncate max-w-sm sm:max-w-md block mt-0.5 font-medium">
                               {artist?.name || 'Unknown Artist'} &bull; {album?.title || 'Single'}
                             </span>
+                            {isRealTrack(item) && (
+                              <span className="mt-1 flex items-center gap-2">
+                                <TrackLevelBadge plays={playCount} likes={track.like_count} />
+                                <Link href={`/tracks/${track.id}`} aria-label={`${track.title} 상세 보기`} className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-on-surface-variant/70 hover:text-primary">
+                                  <Info className="h-3 w-3" />상세
+                                </Link>
+                              </span>
+                            )}
                           </div>
                         </div>
                       </td>

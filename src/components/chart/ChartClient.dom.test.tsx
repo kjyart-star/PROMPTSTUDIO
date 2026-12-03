@@ -86,4 +86,10 @@ describe('ChartClient 상황별 카테고리·급상승·랜덤 듣기', () => {
     expect(['a', 'b', 'c']).toContain(st.currentTrack?.id)
     expect(st.queue.length).toBe(3)
   })
+
+  it('곡마다 상세 페이지 링크가 있고, 점수가 있는 곡엔 레벨 표시가 붙는다', () => {
+    const { getByRole, queryAllByTestId } = render(<ChartClient initialChartItems={items as any} periodType="daily" {...base} />)
+    expect(getByRole('link', { name: '비 노래 상세 보기' }).getAttribute('href')).toBe('/tracks/a')
+    expect(queryAllByTestId('track-level-badge').length).toBeGreaterThan(0)
+  })
 })
