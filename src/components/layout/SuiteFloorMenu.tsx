@@ -229,7 +229,7 @@ export function SuiteFloorMenu({
             ref={panelRef}
             id={panelId}
             role="menu"
-            aria-label={`${short} ${name}`}
+            aria-label={short ? `${short} ${name}` : name}
             style={{ top: pos.top, left: pos.left }}
             onMouseEnter={cancelClose}
             onMouseLeave={scheduleClose}

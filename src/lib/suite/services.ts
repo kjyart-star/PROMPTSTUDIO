@@ -129,6 +129,16 @@ export const SUITE_FLOORS: SuiteFloor[] = [
   { label: '5F · 쿠키영화관', productIds: ['cookiemovie'] },
 ]
 
+/**
+ * 상단 메뉴가 그리는 한 칸(「하려는 일」 구조, 정본은 COOKIELAB `public/suite-menu.json` 의 `nav`).
+ * group.items 가 둘 이상이면 접힌 메뉴, 하나면 바로 링크(표시 이름은 name). `short` 는 옛 층 구조로
+ * 폴백할 때만 채워진다 — 새 메뉴에는 층 번호가 없다.
+ */
+export type SuiteNavEntry =
+  | { kind: 'group'; key: string; name: string; items: SuiteService[]; short?: string }
+  | { kind: 'link'; key: string; name: string; href: string }
+  | { kind: 'sep'; key: string }
+
 /** 상단 메뉴 한 칸 = 층 하나. items 가 둘 이상이면 접힌 메뉴, 하나면 바로 링크. */
 export interface SuiteNavFloor {
   /** '4F' — label 앞부분 */
