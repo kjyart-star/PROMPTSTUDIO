@@ -7,12 +7,12 @@ import { createClient } from '@/lib/supabase/client'
 import { 
   Zap, ArrowLeft, 
   Sparkles, Music, Wand2, Image as ImageIcon, Volume2, 
-  Layers, Check, Clapperboard, User, LogIn, LogOut, Settings, CreditCard, HardDrive
+  Layers, Check, Clapperboard, User, LogIn, LogOut, Settings, CreditCard, HardDrive, Upload, BarChart3
 } from 'lucide-react'
 
 interface StudioHeaderProps {
   currentTab: string
-  setCurrentTab: (tab: 'studio' | 'library' | 'cover' | 'suno' | 'mastering' | 'cinema' | 'easy') => void
+  setCurrentTab: (tab: 'studio' | 'library' | 'cover' | 'suno' | 'mastering' | 'cinema' | 'easy' | 'upload' | 'earnings') => void
   uiLanguage: string
   user?: any
   projectTitle?: string
@@ -35,6 +35,8 @@ export function StudioHeader({
     { id: 'cover' as const, label: 'AI 커버', icon: ImageIcon },
     { id: 'mastering' as const, label: '마스터링', icon: Volume2 },
     { id: 'cinema' as const, label: '플레이리스트 영상', icon: Clapperboard },
+    { id: 'upload' as const, label: '내 곡 올리기', icon: Upload },
+    { id: 'earnings' as const, label: '크리에이터 수익', icon: BarChart3 },
   ]
 
   const [isAuthMenuOpen, setIsAuthMenuOpen] = useState(false)

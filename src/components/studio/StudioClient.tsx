@@ -30,6 +30,8 @@ import { GenreModal } from './GenreModal'
 import { StudioHeader } from './StudioHeader'
 import { StudioHero } from './StudioHero'
 import { parseStudioTab, type StudioTab } from './studioTabs'
+import { CreatorUploadClient } from './CreatorUploadClient'
+import { CreatorEarningsClient } from './CreatorEarningsClient'
 import EasyCreate, { type EasyDraft } from './EasyCreate'
 import { StudioWorkspace } from './StudioWorkspace'
 import { FadeImg } from './FadeImg'
@@ -1880,6 +1882,18 @@ export function StudioClient({ user, canUseAi = false }: StudioClientProps) {
             {currentTab === 'cinema' && (
               <WideFit>
                 <CinemaClient />
+              </WideFit>
+            )}
+
+            {currentTab === 'upload' && (
+              <WideFit>
+                <CreatorUploadClient user={user} />
+              </WideFit>
+            )}
+
+            {currentTab === 'earnings' && (
+              <WideFit>
+                <CreatorEarningsClient user={user} onOpenUpload={() => setCurrentTab('upload')} />
               </WideFit>
             )}
 

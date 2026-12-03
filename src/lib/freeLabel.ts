@@ -27,6 +27,8 @@ export const isFreeNav = (id: string): boolean => FREE_NAV_IDS.has(id)
 export const FREE_STUDIO_TAB_IDS: ReadonlySet<string> = new Set([
   'library', // 보관함 — 보관·정리(스템 분리·앨범 아트만 기능 안에서 ✦N)
   'mastering', // 마스터링 — 이 브라우저 안 처리, 「크레딧도 들지 않아요(무료)」
+  'upload', // 내 곡 올리기 — 이벤트 기간 무료(크레딧 없음), 올리기 원가 0
+  'earnings', // 크리에이터 수익 — 보기만, 크레딧 없음
   'cinema', // 플레이리스트 영상 — WebCodecs, 서버 비용 없음, 「크레딧을 쓰지 않는다」
 ])
 
