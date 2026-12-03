@@ -23,4 +23,11 @@ describe('스튜디오 음원 주소', () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('net') }))
     expect(await resolveStudioAudioUrl('audio/z.mp3')).toBeNull()
   })
+  it('CDN 전체 주소로 저장된 옛 곡은 그대로 두지 않고 서버 라우트에 물어 받는다(비공개 곡은 CDN 이 404)', async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ signedUrl: 'https://s/signed' })))
+    vi.stubGlobal('fetch', f)
+    const u = 'https://cookiemusic-cdn.kjyart.workers.dev/audio/old.mp3'
+    expect(await resolveStudioAudioUrl(u)).toBe('https://s/signed')
+    expect(f).toHaveBeenCalledTimes(1)
+  })
 })

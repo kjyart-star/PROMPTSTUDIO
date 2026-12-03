@@ -1,13 +1,17 @@
 import { createClient as createServerClient } from '@/lib/supabase/server'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
+import { CDN_ORIGINS, audioUrlVariants } from '@/lib/publicTrack'
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url)
-    const filePath = searchParams.get('file_path')
+    const rawPath = searchParams.get('file_path')
+    // 옛 곡 일부는 audio_url 이 CDN 전체 주소다 — 저장소 키로 풀어 같은 곡으로 찾고 서명한다
+    const cdnPrefix = rawPath ? CDN_ORIGINS.find((o) => rawPath.startsWith(`${o}/`)) : undefined
+    const filePath = cdnPrefix ? rawPath!.slice(cdnPrefix.length + 1).split('?')[0] : rawPath
 
-    if (!filePath) {
+    if (!filePath || filePath.includes('..')) {
       return NextResponse.json({ error: 'file_path is required' }, { status: 400 })
     }
 
@@ -22,7 +26,7 @@ export async function GET(request: Request) {
     const { data: trackRows } = await userSupabase
       .from('song_history')
       .select('is_published, user_id')
-      .eq('audio_url', filePath)
+      .in('audio_url', audioUrlVariants(filePath))
       .limit(20)
     const rows = trackRows || []
     // 공개 판정은 「그 경로의 원래 주인」 행이어야 한다: 본인 행이거나, 경로 소유가 행 소유자와 맞는 공개 곡.

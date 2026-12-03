@@ -3,6 +3,10 @@ export function validTrackKey(key: unknown): key is string {
   return typeof key === 'string' && key.length > 0 && key.length <= 500 && !key.includes('..') && !/[\u0000-\u001f\\]/.test(key)
 }
 
+/** audio_url 은 R2 키(`audio/x.mp3`)로 저장되지만 2026-05~08 곡 일부는 CDN 전체 주소로 저장돼 있다 — 둘 다 같은 곡이다 */
+export const CDN_ORIGINS = ['https://cookiemusic-cdn.kjyart.workers.dev', 'https://cookiemusic-media.pages.dev']
+export const audioUrlVariants = (key: string): string[] => [key, ...CDN_ORIGINS.map((o) => `${o}/${key}`)]
+
 type Db = { from: (t: string) => any }
 
 /** 표지 키(`covers/…`) — 음원과 달리 곡의 audio_url 이 아니라 image_url 에 들어 있다. */
@@ -17,7 +21,7 @@ export async function isPublicTrackKey(db: Db, key: string): Promise<boolean> {
   const { data: rows } = isCoverKey(key)
     ? await q.like('image_url', `%/${key.replace(/[\\%_]/g, (c) => '\\' + c)}`).is('trashed_at', null).limit(5)
     : await q
-        .eq('audio_url', key)
+        .in('audio_url', audioUrlVariants(key))
         .eq('is_published', true)
         .is('trashed_at', null)
         .limit(5)

@@ -1,4 +1,5 @@
 import { withBase } from '@/lib/basePath'
+import { CDN_ORIGINS } from '@/lib/publicTrack'
 
 /**
  * 스튜디오 음원(비공개 `tracks` 버킷의 경로)을 재생 가능한 주소로 바꾼다.
@@ -12,8 +13,11 @@ const TTL_MS = 50 * 60_000
 const cache = new Map<string, { url: string; at: number }>()
 const inflight = new Map<string, Promise<string | null>>()
 
+/** 우리 음원 CDN 의 전체 주소(옛 곡 일부가 이렇게 저장돼 있다)는 공개 곡만 내주므로 서버 라우트로 키를 풀어 받는다 */
+const isOwnCdn = (u: string) => CDN_ORIGINS.some((o) => u.startsWith(`${o}/`))
+
 export function cachedAudioUrl(path: string): string | null {
-  if (/^https?:\/\//i.test(path)) return path
+  if (/^https?:\/\//i.test(path) && !isOwnCdn(path)) return path
   const hit = cache.get(path)
   return hit && Date.now() - hit.at < TTL_MS ? hit.url : null
 }
