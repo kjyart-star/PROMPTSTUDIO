@@ -15,7 +15,8 @@ interface PageProps { params: Promise<{ id: string }> }
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params
   const d = await load(id)
-  if (!d) return { title: '곡을 찾을 수 없어요 — 쿠키뮤직', robots: { index: false } }
+  // 검색 크롤러에는 진짜 404 상태로 나가도록 메타 단계에서도 notFound (일반 방문은 스트리밍이라 화면만 404)
+  if (!d) notFound()
   const title = `${d.title} — ${d.artist.name} | 쿠키뮤직`
   const description = `${d.artist.name}의 AI 곡 「${d.title}」${d.tags.length ? ` · ${d.tags.slice(0, 4).join(', ')}` : ''}. 쿠키뮤직에서 바로 들어 보세요.`
   const url = `${ORIGIN}/music/tracks/${d.id}`
