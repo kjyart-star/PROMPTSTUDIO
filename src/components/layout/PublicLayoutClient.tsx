@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { 
   Home, Library, Trophy, Bell, Shield, LogOut, 
   Trash2, Globe, ChevronDown, Check, ChevronLeft, ChevronRight, User,
-  Search, Settings, Heart, ListMusic, Music, Disc, Sparkles, MessagesSquare
+  Search, Settings, Heart, ListMusic, Music, Disc, Sparkles, MessagesSquare, Gift
 } from 'lucide-react'
 import { PersistentPlayer } from '@/components/player/PersistentPlayer'
 import { NowPlayingPanel } from '@/components/player/NowPlayingPanel'
@@ -102,6 +102,7 @@ export function PublicLayoutClient({
         return params.get('tab') === 'private' ? 'audio-management' : 'profile'
       }
       if (pathname === '/community' || pathname.startsWith('/community/')) return 'community'
+      if (pathname === '/membership') return 'membership'
       if (pathname === '/') return 'home'
       return ''
     }
@@ -394,6 +395,21 @@ export function PublicLayoutClient({
               <Music className="w-5 h-5 text-current shrink-0 stroke-[2.2px]" />
               <span className="leading-none">{uiLanguage === 'KO' ? '음원 관리' : uiLanguage === 'JA' ? 'オーディオ管理' : 'Audio Management'}</span>
               {isFreeNav('audio-management') && <FreeBadge className="ml-auto" />}
+            </Link>
+
+            {/* 멤버십·크리에이터 요금제 안내 — 이벤트 기간 무료 */}
+            <Link
+              href="/membership"
+              onClick={() => setActiveTab('membership')}
+              className={`flex items-center gap-[14px] py-[10px] px-[14px] rounded-[10px] transition-all duration-200 font-semibold text-[14px] ${
+                activeTab === 'membership'
+                  ? 'text-white shadow-md border border-white/20'
+                  : 'text-zinc-400 hover:text-white bg-[#14161b]/80 hover:bg-[#1c1f26] border border-white/[0.04]'
+              }`}
+              style={activeTab === 'membership' ? { background: 'linear-gradient(90deg, #14b48b 0%, #289eba 50%, #3688e9 100%)' } : {}}
+            >
+              <Gift className="w-5 h-5 text-current shrink-0 stroke-[2.2px]" />
+              <span className="leading-none">{uiLanguage === 'KO' ? '멤버십·요금제' : uiLanguage === 'JA' ? 'メンバーシップ' : 'Membership'}</span>
             </Link>
 
             {/* Divider */}
