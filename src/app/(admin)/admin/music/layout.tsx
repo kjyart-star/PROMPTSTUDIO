@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { PersistentPlayer } from '@/components/player/PersistentPlayer'
-import { LayoutDashboard, Users, Library, Music, Home, LogOut, FileText, Megaphone, CreditCard } from 'lucide-react'
+import { LayoutDashboard, Users, Library, Music, Home, LogOut, FileText, Megaphone, CreditCard, MessagesSquare } from 'lucide-react'
 import { AdminAuthGuard } from '@/components/admin/AdminAuthGuard'
 
 export default async function AdminLayout({
@@ -35,6 +35,7 @@ export default async function AdminLayout({
     { href: '/admin/music/credits', label: '크레딧 관리', icon: CreditCard },
     { href: '/admin/music/albums', label: '앨범 관리', icon: Library },
     { href: '/admin/music/tracks', label: '트랙 관리', icon: Music },
+    { href: '/admin/music/community', label: '커뮤니티 관리', icon: MessagesSquare },
     { href: '/admin/music/guides', label: '공용 지침서 관리', icon: FileText },
   ]
 

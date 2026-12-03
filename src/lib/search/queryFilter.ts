@@ -5,6 +5,12 @@
 const RESERVED = new Set(['popular-albums', 'latest-albums', 'recommended-tracks', 'latest-tracks'])
 const BAD = ['씨발', '시발', 'ㅅㅂ', '병신', '개새끼', '좆', '지랄', 'fuck', 'shit', 'bitch', 'porn', '야동']
 
+/** 욕설 포함 여부 — 커뮤니티 글·댓글 필터도 같은 목록을 쓴다 */
+export function hasBadWord(text: string): boolean {
+  const t = text.normalize('NFC').toLowerCase()
+  return BAD.some((w) => t.includes(w))
+}
+
 export function normalizeQuery(raw: unknown): string {
   return typeof raw === 'string' ? raw.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase() : ''
 }

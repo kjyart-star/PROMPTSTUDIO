@@ -18,6 +18,7 @@ export const FREE_NAV_IDS: ReadonlySet<string> = new Set([
   'profile', // 내 채널 — 공개·소개
   'audio-management', // 음원 관리 — 올리기·공개·삭제는 크레딧 없음
   'library', // 플레이리스트
+  'community', // 커뮤니티 — 글·댓글에 크레딧이 없다
 ])
 
 export const isFreeNav = (id: string): boolean => FREE_NAV_IDS.has(id)

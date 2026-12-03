@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { 
   Home, Library, Trophy, Bell, Shield, LogOut, 
   Trash2, Globe, ChevronDown, Check, ChevronLeft, ChevronRight, User,
-  Search, Settings, Heart, ListMusic, Music, Disc, Sparkles
+  Search, Settings, Heart, ListMusic, Music, Disc, Sparkles, MessagesSquare
 } from 'lucide-react'
 import { PersistentPlayer } from '@/components/player/PersistentPlayer'
 import { NowPlayingPanel } from '@/components/player/NowPlayingPanel'
@@ -101,6 +101,7 @@ export function PublicLayoutClient({
         const params = new URLSearchParams(window.location.search)
         return params.get('tab') === 'private' ? 'audio-management' : 'profile'
       }
+      if (pathname === '/community' || pathname.startsWith('/community/')) return 'community'
       if (pathname === '/') return 'home'
       return ''
     }
@@ -345,6 +346,22 @@ export function PublicLayoutClient({
               <Search className="w-5 h-5 text-current shrink-0 stroke-[2.2px]" />
               <span className="leading-none">{uiLanguage === 'KO' ? '카테고리' : uiLanguage === 'JA' ? 'カテゴリー' : 'Category'}</span>
               {isFreeNav('search') && <FreeBadge className="ml-auto" />}
+            </Link>
+
+            {/* 커뮤니티 */}
+            <Link
+              href="/community"
+              onClick={() => setActiveTab('community')}
+              className={`flex items-center gap-[14px] py-[10px] px-[14px] rounded-[10px] transition-all duration-200 font-semibold text-[14px] ${
+                activeTab === 'community'
+                  ? 'text-white shadow-md border border-white/20'
+                  : 'text-zinc-400 hover:text-white bg-[#14161b]/80 hover:bg-[#1c1f26] border border-white/[0.04]'
+              }`}
+              style={activeTab === 'community' ? { background: 'linear-gradient(90deg, #14b48b 0%, #289eba 50%, #3688e9 100%)' } : {}}
+            >
+              <MessagesSquare className="w-5 h-5 text-current shrink-0 stroke-[2.2px]" />
+              <span className="leading-none">{uiLanguage === 'KO' ? '커뮤니티' : uiLanguage === 'JA' ? 'コミュニティ' : 'Community'}</span>
+              {isFreeNav('community') && <FreeBadge className="ml-auto" />}
             </Link>
 
             {/* 내 채널 */}
@@ -729,6 +746,15 @@ export function PublicLayoutClient({
         >
           <Library className="w-5 h-5 text-current" />
           <span className="text-[12px] font-medium tracking-[0.02em]">{uiLanguage === 'KO' ? '플레이리스트' : uiLanguage === 'JA' ? 'プレイリスト' : 'Playlist'}</span>
+        </Link>
+        <Link
+          href="/community"
+          className={`flex flex-col items-center gap-[4px] cursor-pointer ${
+            activeTab === 'community' ? 'text-primary' : 'text-on-surface-variant hover:text-on-surface'
+          }`}
+        >
+          <MessagesSquare className="w-5 h-5 text-current" />
+          <span className="text-[12px] font-medium tracking-[0.02em]">{uiLanguage === 'KO' ? '커뮤니티' : uiLanguage === 'JA' ? 'コミュニティ' : 'Community'}</span>
         </Link>
       </nav>
 
