@@ -42,7 +42,7 @@ export function SortAndSearch({ query }: { query: ListQuery }) {
           </Link>
         ))}
       </nav>
-      <Form action="/community" className="flex min-w-0 flex-1 items-center gap-2 sm:max-w-xs" role="search">
+      <Form action="/community" className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:max-w-xs sm:flex-1" role="search">
         {query.category && query.category !== 'all' && <input type="hidden" name="category" value={query.category} />}
         {query.sort && query.sort !== 'new' && <input type="hidden" name="sort" value={query.sort} />}
         <label className="relative min-w-0 flex-1">
