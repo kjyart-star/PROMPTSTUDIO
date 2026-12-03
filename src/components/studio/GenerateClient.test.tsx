@@ -252,3 +252,37 @@ describe('GenerateClient 차트에 올리기 · 간편 만들기 이어받기', 
     expect(f.mock.calls.some((c: any[]) => String(c[0]).includes('/api/music/generate'))).toBe(false)
   })
 })
+
+describe('GenerateClient listOnly (간편 만들기 아래 「내 노래」)', () => {
+  it('입력 패널 없이 곡 목록만, 10곡까지, 안내 문구와 보관함 링크', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ id: `s${i}`, title: `Song ${i}`, status: 'completed', audio_url: `audio/${i}.mp3`, image_url: '', prompt: 'pop', created_at: `2026-10-${String(i + 1).padStart(2, '0')}`, form: {} }))
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => many })))
+    const onLib = vi.fn()
+    const { findByText, container, getByText, queryByTestId, getAllByTestId } = render(
+      <GenerateClient user={{ id: 'u', email: 'u@x.y' }} listOnly onOpenLibrary={onLib} onReuseTrack={vi.fn()} />,
+    )
+    await findByText('Song 11')
+    expect(getByText('내 노래')).toBeTruthy()
+    expect(container.textContent).toContain('창을 닫아도 계속 만들어지고')
+    expect(queryByTestId('gen-input-panel')).toBeNull()
+    expect(getAllByTestId('gen-song-row')).toHaveLength(10)
+    fireEvent.click(getByText(/보관함에서 전체 보기/))
+    expect(onLib).toHaveBeenCalled()
+  })
+
+  it('다시 만들기(지팡이)는 상세로 곡을 넘기고, 재생은 같은 동작이며, 빈 상태 문구가 있다', async () => {
+    const onReuse = vi.fn()
+    const { findByText, getAllByLabelText } = render(
+      <GenerateClient user={{ id: 'u', email: 'u@x.y' }} listOnly onReuseTrack={onReuse} />,
+    )
+    await findByText('Song A')
+    fireEvent.click(getAllByLabelText('이 설정으로 다시 만들기')[0])
+    expect(onReuse).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }))
+    fireEvent.click((await findByText('Song B')).closest('[role=button]') as HTMLElement)
+    await waitFor(() => expect(usePlayerStore.getState().currentTrack?.id).toBe('b'))
+    cleanup()
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => [] })))
+    const r = render(<GenerateClient user={{ id: 'u', email: 'u@x.y' }} listOnly />)
+    await r.findByText(/아직 만든 노래가 없어요/)
+  })
+})

@@ -29,6 +29,7 @@ const CinemaClient = dynamic(() => import('./cinema/CinemaClient'), { ssr: false
 import { GenreModal } from './GenreModal'
 import { StudioHeader } from './StudioHeader'
 import { StudioHero } from './StudioHero'
+import { parseStudioTab, type StudioTab } from './studioTabs'
 import EasyCreate, { type EasyDraft } from './EasyCreate'
 import { StudioWorkspace } from './StudioWorkspace'
 import { FadeImg } from './FadeImg'
@@ -837,33 +838,15 @@ export function StudioClient({ user, canUseAi = false }: StudioClientProps) {
    * 아예 돌지 않아 `?tab=`·`?title=`·`?style=` 이 통째로 무시됐다.
    * 초깃값으로 넣으면 서버 렌더 HTML 자체가 이미 맞는 탭·입력값을 담는다.
    */
-  const [currentTab, setCurrentTab] = useState<'studio' | 'library' | 'cover' | 'suno' | 'mastering' | 'cinema'>(() => {
+  const [currentTab, setCurrentTab] = useState<StudioTab>(() => {
     // title/style/prompt 가 오면 아래 effect 와 같은 규칙으로 음악 프롬프트 탭이 이긴다
     if (searchParams.get('title') || searchParams.get('style') || searchParams.get('prompt')) return 'studio'
-    if (
-      tabParam === 'library' ||
-      tabParam === 'studio' ||
-      tabParam === 'cover' ||
-      tabParam === 'suno' ||
-      tabParam === 'mastering' ||
-      tabParam === 'cinema'
-    ) {
-      return tabParam
-    }
-    return 'studio'
+    return parseStudioTab(tabParam) ?? 'studio'
   })
 
   useEffect(() => {
-    if (
-      tabParam === 'library' ||
-      tabParam === 'studio' ||
-      tabParam === 'cover' ||
-      tabParam === 'suno' ||
-      tabParam === 'mastering' ||
-      tabParam === 'cinema'
-    ) {
-      setCurrentTab(tabParam)
-    }
+    const t = parseStudioTab(tabParam)
+    if (t) setCurrentTab(t)
   }, [tabParam])
 
   /*
@@ -925,26 +908,32 @@ export function StudioClient({ user, canUseAi = false }: StudioClientProps) {
   const [activeGuideIds, setActiveGuideIds] = useState<string[]>(['suno-clear', 'hook-first'])
   const [draftGuide, setDraftGuide] = useState({ title: '', body: '' })
   const [resultParts, setResultParts] = useState(EMPTY_RESULT)
-  /** 음악 생성 탭의 두 모드 — 간편(한 줄 요청) · 상세(기존 화면). 간편에서 확인한 초안은 상세 화면이 받아 곧바로 생성한다 */
-  const [sunoMode, setSunoMode] = useState<'easy' | 'detail'>('easy')
-  // 저장된 선택은 마운트 뒤에 읽는다(서버 렌더와 첫 화면을 맞추려고)
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem('studio-suno-mode')
-      if (saved === 'detail') setSunoMode('detail')
-    } catch { /* private mode */ }
-  }, [])
+  /** 간편 만들기(왼쪽 메뉴 「간편 만들기」)에서 확인한 초안은 음악 생성(상세) 탭이 받아 곧바로 한 번 생성한다 */
   const [easyHandoff, setEasyHandoff] = useState<{ vocalGender: string; autoStart: boolean } | null>(null)
-  const chooseSunoMode = (m: 'easy' | 'detail') => {
-    setSunoMode(m)
-    if (m === 'easy') setEasyHandoff(null)
-    try { window.localStorage.setItem('studio-suno-mode', m) } catch { /* private mode */ }
+  // 예전 버전이 남긴 간편/상세 모드 저장값은 더 쓰지 않는다 — 읽지 않고 지운다
+  useEffect(() => {
+    try { window.localStorage.removeItem('studio-suno-mode') } catch { /* private mode */ }
+  }, [])
+  // 다른 탭으로 나가면 넘겨받은 값을 비운다 — 음악 생성 탭에 다시 들어올 때 또 자동 생성되지 않게
+  useEffect(() => { if (currentTab !== 'suno') setEasyHandoff(null) }, [currentTab])
+  /** 「내 노래」의 다시 만들기 — 그 곡의 가사·스타일을 음악 생성(상세)에 채워 연다(생성은 하지 않는다) */
+  const reuseFromSong = (t: any) => {
+    setResultParts((prev: any) => ({
+      ...prev,
+      title: String(t.title || t.form?.title || '').replace(/\s\(v\d+\)$/, ''),
+      prompt: t.prompt || t.form?.style || '',
+      lyrics: t.lyrics || t.form?.prompt || '',
+      negativePrompt: t.form?.negativePrompt || t.form?.negativeTags || '',
+    }))
+    setCurrentHistoryId(null)
+    setEasyHandoff({ vocalGender: t.form?.vocalGender || '', autoStart: false })
+    setCurrentTab('suno')
   }
   const startFromEasy = (d: EasyDraft) => {
     setResultParts((prev: any) => ({ ...prev, title: d.title, prompt: d.style, lyrics: d.lyrics }))
     setCurrentHistoryId(null)
     setEasyHandoff({ vocalGender: d.vocalGender, autoStart: true })
-    setSunoMode('detail')
+    setCurrentTab('suno')
   }
   const [status, setStatus] = useState('대기 중')
   const [isGenerating, setIsGenerating] = useState(false)
@@ -956,8 +945,6 @@ export function StudioClient({ user, canUseAi = false }: StudioClientProps) {
   
   // Suno API States
   const [currentHistoryId, setCurrentHistoryId] = useState<string | null>(null)
-  // 특정 곡(historyId)으로 들어오면 그 곡의 상세 화면이 먼저다
-  useEffect(() => { if (currentHistoryId) setSunoMode('detail') }, [currentHistoryId])
   const [history, setHistory] = useState<any[]>([])
   const [playlists, setPlaylists] = useState<any[]>([])
   /* 크레딧은 스위트 공용 지갑(워커 원장)에만 있다 — 브라우저는 읽기만 한다 */
@@ -1842,24 +1829,30 @@ export function StudioClient({ user, canUseAi = false }: StudioClientProps) {
         childrenLeft={
           /* 판이 이제 플레이어 위에서 끝나므로 아래를 128px 씩 비워 둘 이유가 없다 */
           <div className={`w-full p-6 pb-8${currentTab === 'suno' || currentTab === 'studio' ? ' flex-1 min-h-0 flex flex-col xl:pb-4' : currentTab === 'mastering' ? ' flex-1 flex flex-col xl:pb-4' : ''}`}>
-            {currentTab === 'suno' && sunoMode === 'easy' && (
+            {currentTab === 'easy' && (
               <EasyCreate
                 user={user}
                 canUseAi={canUseAi}
                 draftPrice={creditPrices['studio.prompt.gpt-4o-mini'] ?? null}
                 musicPrice={creditPrices['music.generate'] ?? null}
                 onCreate={startFromEasy}
-                onSwitchDetail={() => chooseSunoMode('detail')}
+                onSwitchDetail={() => setCurrentTab('suno')}
               />
             )}
-            {currentTab === 'suno' && sunoMode === 'detail' && (
-              <div className="flex justify-end pb-2 shrink-0">
-                <button type="button" onClick={() => chooseSunoMode('easy')} className="text-[12px] font-semibold text-zinc-400 hover:text-zinc-200 underline underline-offset-2 cursor-pointer">
-                  간편 만들기로 돌아가기
-                </button>
+            {currentTab === 'easy' && user && (
+              <div className="w-full max-w-4xl mx-auto mt-6">
+                <GenerateClient
+                  listOnly
+                  user={user}
+                  onReuseTrack={reuseFromSong}
+                  onOpenLibrary={() => setCurrentTab('library')}
+                  renderTrackMenu={buildTrackMenu}
+                  onTrashTrack={(item) => setDeleteConfirmId(item.id)}
+                  historyVersion={historyVersion}
+                />
               </div>
             )}
-            {currentTab === 'suno' && sunoMode === 'detail' && (
+            {currentTab === 'suno' && (
               <WideFit fill>
                 <GenerateClient
                   key={easyHandoff ? 'easy-handoff' : 'detail'}

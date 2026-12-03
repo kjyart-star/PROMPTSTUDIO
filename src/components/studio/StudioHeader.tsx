@@ -12,7 +12,7 @@ import {
 
 interface StudioHeaderProps {
   currentTab: string
-  setCurrentTab: (tab: 'studio' | 'library' | 'cover' | 'suno' | 'mastering' | 'cinema') => void
+  setCurrentTab: (tab: 'studio' | 'library' | 'cover' | 'suno' | 'mastering' | 'cinema' | 'easy') => void
   uiLanguage: string
   user?: any
   projectTitle?: string

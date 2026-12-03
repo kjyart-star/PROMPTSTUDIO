@@ -127,7 +127,7 @@ export default function EasyCreate({ user, canUseAi, draftPrice, musicPrice, onC
 
   if (!user) {
     return (
-      <div className="w-full max-w-2xl mx-auto space-y-4">
+      <div className="w-full max-w-4xl mx-auto space-y-4">
         {header}
         <p className="text-[13px] text-zinc-400">로그인하면 한 줄만 적어도 가사와 노래를 만들 수 있어요.</p>
       </div>
@@ -136,7 +136,7 @@ export default function EasyCreate({ user, canUseAi, draftPrice, musicPrice, onC
 
   if (!canUseAi) {
     return (
-      <div className="w-full max-w-2xl mx-auto space-y-4">
+      <div className="w-full max-w-4xl mx-auto space-y-4">
         {header}
         <p className="text-[13px] text-zinc-400">간편 만들기는 아직 준비 중이에요. 지금은 상세 설정으로 만들 수 있어요.</p>
       </div>
@@ -145,7 +145,7 @@ export default function EasyCreate({ user, canUseAi, draftPrice, musicPrice, onC
 
   if (phase === 'review' && drafts && cur) {
     return (
-      <div className="w-full max-w-2xl mx-auto space-y-4">
+      <div className="w-full max-w-4xl mx-auto space-y-4">
         {header}
         <p className="text-[13px] text-zinc-400">가사와 스타일을 읽어 보고 마음에 안 드는 곳은 고쳐 주세요. 확인한 뒤에만 노래를 만들어요.</p>
 
@@ -200,7 +200,7 @@ export default function EasyCreate({ user, canUseAi, draftPrice, musicPrice, onC
 
   const busy = phase === 'drafting'
   return (
-    <div className="w-full max-w-2xl mx-auto space-y-4">
+    <div className="w-full max-w-4xl mx-auto space-y-4">
       {header}
       <p className="text-[13px] text-zinc-400">어떤 노래가 필요한지 한 줄만 적어 주세요. 제목·스타일·가사 초안을 만들어 드려요.</p>
 

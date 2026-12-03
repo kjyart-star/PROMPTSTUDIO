@@ -14,7 +14,7 @@ import {
 
 interface StudioWorkspaceProps {
   currentTab: string
-  setCurrentTab: (tab: 'studio' | 'library' | 'cover' | 'suno' | 'mastering' | 'cinema') => void
+  setCurrentTab: (tab: 'studio' | 'library' | 'cover' | 'suno' | 'mastering' | 'cinema' | 'easy') => void
   uiLanguage: string
   userCredits?: number
   user?: any
@@ -84,6 +84,24 @@ export function StudioWorkspace({
 
         {/* 1. Left Vertical Icon + Text Sidebar */}
         <aside className="w-52 rounded-lg border border-outline-variant bg-surface-container-low flex flex-col p-3 gap-1.5 shrink-0 z-10 select-none overflow-y-auto custom-scrollbar">
+          {/* 0. 간편 만들기 — 초보자가 먼저 보는 맨 위 */}
+          <button
+            type="button"
+            onClick={() => setCurrentTab('easy')}
+            className={`w-full px-3 py-2.5 rounded-[10px] flex items-center gap-2.5 text-xs font-bold transition-all cursor-pointer ${
+              currentTab === 'easy' 
+                ? 'text-white shadow-md border border-white/20' 
+                : 'text-zinc-400 hover:text-white bg-[#14161b]/80 hover:bg-[#1c1f26] border border-white/[0.04]'
+            }`}
+            style={currentTab === 'easy' ? { background: 'linear-gradient(90deg, #14b48b 0%, #289eba 50%, #3688e9 100%)' } : {}}
+          >
+            <Sparkles className="w-4 h-4 shrink-0" />
+            <span className="truncate">간편 만들기</span>
+            <span className="ml-auto text-[9px] font-black italic px-1.5 py-0.5 rounded-[4px] bg-[#a3e635] text-black shadow-sm leading-none">
+              NEW
+            </span>
+          </button>
+
           {/* 1. 음악 프롬프트 */}
           <button
             type="button"

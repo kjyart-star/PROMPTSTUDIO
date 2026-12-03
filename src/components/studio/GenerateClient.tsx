@@ -50,6 +50,12 @@ interface GenerateClientProps {
   initialVocalGender?: string
   /** 간편 만들기 확인 화면에서 「노래 만들기」를 누른 경우 — 열리자마자 한 번만 생성을 시작한다 */
   autoStart?: boolean
+  /** 간편 만들기 아래 「내 노래」 — 입력 패널 없이 곡 목록(재생·차트에 올리기·메뉴·진행 상태)만 같은 동작으로 보여 준다 */
+  listOnly?: boolean
+  /** listOnly 에서 지팡이(다시 만들기)를 누르면 — 상세 화면으로 설정을 넘긴다 */
+  onReuseTrack?: (track: any) => void
+  /** listOnly 아래 「보관함에서 전체 보기」 */
+  onOpenLibrary?: () => void
   /** 곡 ⋯ 메뉴(간단 마스터링·스템·앨범아트·휴지통 …) — 보관함 카드와 같은 메뉴를 StudioClient 가 만들어 준다 */
   renderTrackMenu?: (item: any, buttonClass: string, iconClass: string) => React.ReactNode
   /** 메뉴 동작으로 곡이 바뀌면 올라가는 번호 — 목록을 다시 읽는다 */
@@ -70,6 +76,9 @@ export function GenerateClient({
   initialNegativePrompt = '',
   initialVocalGender = '',
   autoStart = false,
+  listOnly = false,
+  onReuseTrack,
+  onOpenLibrary,
 }: GenerateClientProps) {
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -479,7 +488,7 @@ export function GenerateClient({
      한 번만 시작하고, 값이 비어 있으면 시작하지 않는다. */
   const autoStarted = useRef(false)
   useEffect(() => {
-    if (!autoStart || autoStarted.current) return
+    if (listOnly || !autoStart || autoStarted.current) return
     if (!generateForm.prompt.trim() || !generateForm.style.trim()) return
     autoStarted.current = true
     handleGenerate()
@@ -512,6 +521,7 @@ export function GenerateClient({
   }
 
   const handleSelectTrack = (track: any) => {
+    if (listOnly) { onReuseTrack?.(track); return }
     setCurrentHistoryId(track.id)
     const url = new URL(window.location.href)
     url.searchParams.set('historyId', track.id)
@@ -694,7 +704,7 @@ export function GenerateClient({
   const completedSongs = historyList
     .filter((item: any) => item.status === 'completed' && item.audio_url && item.form?.source !== 'upload')
     .sort((a: any, b: any) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())
-  const topCompletedSongs = completedSongs.slice(0, 30)
+  const topCompletedSongs = completedSongs.slice(0, listOnly ? 10 : 30)
   const failedRows = historyList
     .filter((item: any) => item.status === 'failed' && !item.audio_url && Date.now() - new Date(item.created_at || 0).getTime() < 3 * 86_400_000)
     .sort((a: any, b: any) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())
@@ -748,14 +758,14 @@ export function GenerateClient({
     <div className="w-full pb-10 xl:pb-0 flex items-start gap-4 xl:flex-1 xl:min-h-0 xl:h-full">
       <div className="flex-1 min-w-0 space-y-3 xl:flex xl:flex-col xl:space-y-0 xl:gap-3 xl:h-full xl:min-h-0">
       {/* 큰 배너 대신 한 줄 제목 */}
-      <div className="flex items-center justify-between gap-3 shrink-0">
+      {!listOnly && <div className="flex items-center justify-between gap-3 shrink-0">
         <h1 className="text-lg font-bold text-white">{L('음악 만들기', '音楽を作る', 'Create music')}</h1>
         <span className="text-[12px] text-primary bg-primary/10 border border-primary/30 px-2.5 py-0.5 rounded-full font-semibold truncate max-w-[60%]">{status}</span>
-      </div>
+      </div>}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[340px_minmax(0,1fr)] min-[1440px]:grid-cols-[380px_minmax(0,1fr)] min-[2000px]:grid-cols-[420px_minmax(0,1fr)] gap-3 items-start xl:items-stretch xl:flex-1 xl:min-h-0">
+      <div className={listOnly ? 'grid grid-cols-1 gap-3' : "grid grid-cols-1 lg:grid-cols-[340px_minmax(0,1fr)] min-[1440px]:grid-cols-[380px_minmax(0,1fr)] min-[2000px]:grid-cols-[420px_minmax(0,1fr)] gap-3 items-start xl:items-stretch xl:flex-1 xl:min-h-0"}>
         {/* 왼쪽: 입력 패널 */}
-        <div data-testid="gen-input-panel" className="cm-panel-console bg-[#111111] rounded-xl border border-[#1e1e1e] flex flex-col lg:sticky lg:top-0 lg:max-h-[calc(100vh-10rem)] xl:static xl:max-h-none xl:min-h-0">
+        {!listOnly && <div data-testid="gen-input-panel" className="cm-panel-console bg-[#111111] rounded-xl border border-[#1e1e1e] flex flex-col lg:sticky lg:top-0 lg:max-h-[calc(100vh-10rem)] xl:static xl:max-h-none xl:min-h-0">
           {/* 간단/상세 + 모델 */}
           <div className="flex items-center justify-between gap-2 p-3 border-b border-[#1e1e1e] shrink-0">
             <div role="radiogroup" aria-label={L('입력 방식', '入力方式', 'Input mode')} className="flex p-0.5 rounded-lg bg-[#0a0a0a] border border-[#1f1f1f]">
@@ -968,16 +978,18 @@ export function GenerateClient({
               생성하기{costSuffix}
             </button>
           </div>
-        </div>
+        </div>}
 
         {/* 오른쪽: 진행 중 작업 + 날짜별 곡 목록 */}
         <div data-testid="gen-song-list" className="min-w-0 cm-panel-console bg-[#111111] rounded-xl border border-[#1e1e1e] flex flex-col xl:min-h-0 xl:overflow-y-auto custom-scrollbar">
           <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#1e1e1e] shrink-0">
             <h2 className="text-[14px] font-semibold text-zinc-200">
-              {L('내 곡', 'マイトラック', 'My songs')}
+              {listOnly ? '내 노래' : L('내 곡', 'マイトラック', 'My songs')}
               {topCompletedSongs.length > 0 && <span className="ml-1.5 text-zinc-500 font-normal">{topCompletedSongs.length}</span>}
             </h2>
-            {topCompletedSongs.length > 0 && (
+            {listOnly ? (
+              <span className="text-[12px] text-zinc-500 hidden sm:inline">창을 닫아도 계속 만들어지고, 다음에 다시 오면 여기서 들을 수 있어요.</span>
+            ) : topCompletedSongs.length > 0 && (
               <span className="text-[12px] text-zinc-500 hidden sm:inline">{L('누르면 재생 · 지팡이는 설정 불러오기', 'クリックで再生 · 杖で設定をロード', 'Click to play · wand loads settings')}</span>
             )}
           </div>
@@ -1074,8 +1086,8 @@ export function GenerateClient({
                               <button
                                 onClick={() => handleSelectTrack(track)}
                                 className={iconBtn}
-                                aria-label={L('옵션/가사 불러오기', 'オプション/歌詞をロード', 'Load options/lyrics')}
-                                title={L('옵션/가사 불러오기', 'オプション/歌詞をロード', 'Load options/lyrics')}
+                                aria-label={listOnly ? '이 설정으로 다시 만들기' : L('옵션/가사 불러오기', 'オプション/歌詞をロード', 'Load options/lyrics')}
+                                title={listOnly ? '이 설정으로 다시 만들기' : L('옵션/가사 불러오기', 'オプション/歌詞をロード', 'Load options/lyrics')}
                               >
                                 <Wand2 className={`w-3.5 h-3.5 ${isSelected ? 'text-primary' : 'text-zinc-500 hover:text-primary'}`} />
                               </button>
@@ -1259,9 +1271,9 @@ export function GenerateClient({
                 <div className="flex-1 flex flex-col items-center justify-center p-8 text-center gap-3 min-h-[280px]">
                   <Music className="w-8 h-8 text-zinc-600" />
                   <p className="text-[13px] text-zinc-400 max-w-xs leading-relaxed">
-                    {L('왼쪽에 가사나 곡 설명을 넣고 만들면 여기에 곡이 쌓여요.', '左に歌詞や説明を入れて作成すると、ここに曲が並びます。', 'Fill in the left panel and create — your songs show up here.')}
+                    {listOnly ? '아직 만든 노래가 없어요. 위에 한 줄을 적어 첫 노래를 만들어 보세요.' : L('왼쪽에 가사나 곡 설명을 넣고 만들면 여기에 곡이 쌓여요.', '左に歌詞や説明を入れて作成すると、ここに曲が並びます。', 'Fill in the left panel and create — your songs show up here.')}
                   </p>
-                  <button
+                  {!listOnly && (                  <button
                     type="button"
                     onClick={handleGenerate}
                     disabled={isMusicGenerating}
@@ -1269,16 +1281,21 @@ export function GenerateClient({
                   >
                     <Disc className="w-4 h-4" />
                     {L('음악 만들기', '音楽を作る', 'Create music')}{costSuffix}
-                  </button>
+                  </button>)}
                 </div>
               )
+            )}
+            {listOnly && onOpenLibrary && completedSongs.length > 0 && (
+              <button type="button" onClick={onOpenLibrary} className="mx-2 mb-1 self-start text-[12px] font-semibold text-primary hover:underline cursor-pointer">
+                보관함에서 전체 보기 →
+              </button>
             )}
           </div>
         </div>
       </div>
       </div>
 
-      <TrackDetailPanel
+      {!listOnly && <TrackDetailPanel
         track={detailTrack}
         collapsed={detailCollapsed}
         onToggleCollapse={toggleDetailCollapsed}
@@ -1290,7 +1307,7 @@ export function GenerateClient({
         onDownload={() => detailTrack && handleDownloadTrack(detailTrack.audio_url, detailTrack.title, detailTrack.image_url)}
         onLoadIntoForm={() => detailTrack && handleSelectTrack(detailTrack)}
         durationSlot={detailTrack?.audio_url ? <AudioDuration url={detailTrack.audio_url} /> : null}
-      />
+      />}
 
       {publishConfirmItem && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
