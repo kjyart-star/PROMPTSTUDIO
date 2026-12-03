@@ -92,4 +92,11 @@ describe('ChartClient 상황별 카테고리·급상승·랜덤 듣기', () => {
     expect(getByRole('link', { name: '비 노래 상세 보기' }).getAttribute('href')).toBe('/tracks/a')
     expect(queryAllByTestId('track-level-badge').length).toBeGreaterThan(0)
   })
+
+  it('실시간 탭이 있고, 누르면 주소에 type=realtime 이 실린다. 비어 있으면 안내 문구', () => {
+    const { getByRole, getByText } = render(<ChartClient initialChartItems={[]} periodType="realtime" {...base} />)
+    expect(getByText(/아직 실시간 차트에 오른 곡이 없어요/)).toBeTruthy()
+    fireEvent.click(getByRole('button', { name: '실시간' }))
+    expect(push.mock.calls.at(-1)![0]).toContain('type=realtime')
+  })
 })

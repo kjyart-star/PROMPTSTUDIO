@@ -45,9 +45,11 @@ interface ChartItem {
   }
 }
 
+type ChartTab = 'daily' | 'weekly' | 'monthly' | 'rising' | 'realtime'
+
 interface ChartClientProps {
   initialChartItems: ChartItem[]
-  periodType: 'daily' | 'weekly' | 'monthly' | 'rising'
+  periodType: ChartTab
   periodDate: string | null
   initialUserLikes: string[]
   isAdmin: boolean
@@ -176,7 +178,7 @@ export function ChartClient({
   const totalPages = Math.ceil(sortedItems.length / itemsPerPage)
 
   // 탭 이동
-  const handleTabChange = (type: 'daily' | 'weekly' | 'monthly' | 'rising') => {
+  const handleTabChange = (type: ChartTab) => {
     setCurrentPage(1)
     const params = new URLSearchParams(searchParams.toString())
     params.set('type', type)
@@ -421,7 +423,7 @@ export function ChartClient({
 
           {/* 탭 컨트롤 */}
           <div className="flex bg-surface-container-low border border-outline-variant/20 p-1 rounded-xl shrink-0">
-            {(['daily', 'weekly', 'monthly', 'rising'] as const).map((tab) => (
+            {(['realtime', 'daily', 'weekly', 'monthly', 'rising'] as const).map((tab) => (
               <button
                 key={tab}
                 onClick={() => handleTabChange(tab)}
@@ -432,8 +434,8 @@ export function ChartClient({
                 }`}
               >
                 {uiLanguage === 'KO' 
-                  ? (tab === 'daily' ? '일간' : tab === 'weekly' ? '주간' : tab === 'monthly' ? '월간' : '급상승')
-                  : (tab === 'daily' ? 'Daily' : tab === 'weekly' ? 'Weekly' : tab === 'monthly' ? 'Monthly' : 'Rising')}
+                  ? (tab === 'realtime' ? '실시간' : tab === 'daily' ? '일간' : tab === 'weekly' ? '주간' : tab === 'monthly' ? '월간' : '급상승')
+                  : (tab === 'realtime' ? 'Realtime' : tab === 'daily' ? 'Daily' : tab === 'weekly' ? 'Weekly' : tab === 'monthly' ? 'Monthly' : 'Rising')}
               </button>
             ))}
           </div>
@@ -687,12 +689,14 @@ export function ChartClient({
                         ? '이 상황에 맞는 곡이 아직 없어요.'
                         : periodType === 'rising'
                         ? '아직 급상승한 곡이 없어요. 곡이 더 들리면 여기에 나타나요.'
+                        : periodType === 'realtime'
+                        ? '아직 실시간 차트에 오른 곡이 없어요. 곡이 들리면 정각마다 여기에 쌓여요.'
                         : (uiLanguage === 'KO' ? '집계된 차트 데이터가 없습니다.' : uiLanguage === 'JA' ? 'チャートデータがありません。' : 'No chart data available.')}
                     </p>
                     {category && (
                       <p className="text-xs text-on-surface-variant/70 mt-1">내 곡을 차트에 올릴 때 상황 카테고리를 골라 보세요.</p>
                     )}
-                    {!category && isAdmin && periodType !== 'rising' && (
+                    {!category && isAdmin && periodType !== 'rising' && periodType !== 'realtime' && (
                       <p className="text-xs text-zinc-650 mt-1">{uiLanguage === 'KO' ? '상단의 \'차트 집계 갱신\' 버튼을 눌러 실시간으로 차트를 만들어보세요.' : uiLanguage === 'JA' ? 'クリック ' : 'Click "Refresh Chart" above to generate chart in real-time.'}</p>
                     )}
                   </td>

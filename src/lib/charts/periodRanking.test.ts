@@ -31,3 +31,17 @@ describe('rankPeriod', () => {
     expect(rankPeriod(songs, {}, {}, 'rising')).toEqual([])
   })
 })
+
+import { rankRealtime } from './periodRanking'
+describe('rankRealtime', () => {
+  const songs = [{ id: 'a', total: 1 }, { id: 'b', total: 9 }, { id: 'c', total: 5 }]
+  it('24시간 청취자 + 최근 1시간 청취자×3 점수 순, 점수 0 은 제외, 직전 정각 대비 등락', () => {
+    const r = rankRealtime(songs, { h24: { a: 2, b: 4 }, h1: { a: 2 } }, { h24: { a: 1, b: 4 }, h1: {} })
+    expect(r.map((x) => [x.id, x.rank, x.score])).toEqual([['a', 1, 8], ['b', 2, 4]])
+    expect(r[0].change).toBe(1) // 직전 2위 → 1위
+    expect(r[1].change).toBe(-1)
+  })
+  it('기록이 없으면 빈 차트', () => {
+    expect(rankRealtime(songs, { h24: {}, h1: {} }, { h24: {}, h1: {} })).toEqual([])
+  })
+})

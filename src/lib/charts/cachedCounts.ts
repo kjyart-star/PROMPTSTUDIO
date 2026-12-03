@@ -30,3 +30,12 @@ export function getWindowCounts(windowMs: number, offsetMs = 0, now = Date.now()
   const to = floorTo(now - offsetMs) + BUCKET_MS
   return cached(new Date(to - windowMs).toISOString(), new Date(to).toISOString())
 }
+
+/** 실시간 차트용 정시 집계 — 지난 정각까지를 한 시간 동안 같은 값으로 나눠 쓴다(1시간 단위 갱신). */
+export const HOUR_MS = 3_600_000
+const cachedHourly = unstable_cache(fetchCounts, ['chart-window-counts-hourly-v1'], { revalidate: 3600 })
+
+export function getHourlyCounts(windowMs: number, offsetMs = 0, now = Date.now()): Promise<WindowCounts> {
+  const to = floorTo(now, HOUR_MS) - offsetMs
+  return cachedHourly(new Date(to - windowMs).toISOString(), new Date(to).toISOString())
+}

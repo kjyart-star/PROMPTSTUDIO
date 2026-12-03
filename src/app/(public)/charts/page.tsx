@@ -3,7 +3,8 @@ import { createClient } from '@/lib/supabase/server'
 import { ChartClient } from '@/components/chart/ChartClient'
 import { realFirst } from '@/lib/dummyTracks'
 import { withBase } from '@/lib/basePath'
-import { rankPeriod, WINDOW_DAYS, type PeriodType } from '@/lib/charts/periodRanking'
+import { rankPeriod, rankRealtime, WINDOW_DAYS, type PeriodType } from '@/lib/charts/periodRanking'
+import { getWindowCounts, getHourlyCounts, HOUR_MS } from '@/lib/charts/cachedCounts'
 import { sanitizeCategories } from '@/lib/charts/categories'
 
 interface PageProps {
@@ -17,7 +18,7 @@ export const revalidate = 0
 
 export default async function PublicChartPage({ searchParams }: PageProps) {
   const { type = 'daily', genre = 'All' } = await searchParams
-  const periodType: PeriodType = (type === 'daily' || type === 'weekly' || type === 'monthly' || type === 'rising') ? type : 'daily'
+  const periodType: PeriodType | 'realtime' = (type === 'daily' || type === 'weekly' || type === 'monthly' || type === 'rising' || type === 'realtime') ? type : 'daily'
 
   const supabase = await createClient()
 
@@ -42,7 +43,7 @@ export default async function PublicChartPage({ searchParams }: PageProps) {
 
   // 2. 해당 period_type에서 가장 최신의 period_date를 찾음
   // 급상승은 스냅샷이 없는 실시간 계산 차트라 건너뛴다
-  const { data: latestSnapshot } = periodType === 'rising' ? { data: null } : await supabase
+  const { data: latestSnapshot } = (periodType === 'rising' || periodType === 'realtime') ? { data: null } : await supabase
     .from('chart_snapshots')
     .select('period_date')
     .eq('period_type', periodType)
@@ -53,6 +54,7 @@ export default async function PublicChartPage({ searchParams }: PageProps) {
   const latestDateStr = latestSnapshot?.period_date || null
 
   let chartItems: any[] = []
+  let realtimeLabel = ''
 
   // 3. 최신 날짜가 있다면 해당 날짜의 랭킹 스냅샷 100위까지 로드
   if (latestDateStr) {
@@ -199,29 +201,30 @@ export default async function PublicChartPage({ searchParams }: PageProps) {
 
     // 기간별 순위 — 최근 N일(일간 1·주간 7·월간 30)에 30초 이상 들은 서로 다른 사람 수 순.
     // 직전 같은 길이 기간과 비교해 등락을 내고, 급상승은 늘어난 곡만 보여 준다. 기록이 없는 곡은 누적 재생수 순으로 뒤에 붙는다.
-    const days = WINDOW_DAYS[periodType]
-    const nowMs = Date.now()
     const dayMs = 86_400_000
-    const iso = (ms: number) => new Date(ms).toISOString()
-    const toMap = (rows: any[] | null) => Object.fromEntries((rows || []).map((r: any) => [r.song_id, Number(r.listeners)]))
-    const [curRes, prevRes] = await Promise.all([
-      supabase.rpc('chart_window_counts', { p_from: iso(nowMs - days * dayMs), p_to: iso(nowMs + 60_000) }),
-      supabase.rpc('chart_window_counts', { p_from: iso(nowMs - 2 * days * dayMs), p_to: iso(nowMs - days * dayMs) }),
-    ])
-    const cur = toMap(curRes.data as any[] | null)
-    const prev = toMap(prevRes.data as any[] | null)
+    const songsForRank = mappedRealSongs.map((m: any) => ({ id: m.track_id, total: m.play_count, createdAt: m.track.created_at }))
     const byId = new Map(mappedRealSongs.map((m: any) => [m.track_id, m]))
-    const ranked = rankPeriod(
-      mappedRealSongs.map((m: any) => ({ id: m.track_id, total: m.play_count, createdAt: m.track.created_at })),
-      cur, prev, periodType,
-    )
-    chartItems = ranked.map((r) => ({
-      ...byId.get(r.id),
-      rank: r.rank,
-      rank_change: r.change,
-      period_listeners: r.listeners,
-      rising_gain: periodType === 'rising' ? r.listeners - (prev[r.id] ?? 0) : undefined,
-    }))
+    // 집계는 서버 캐시(요청마다 DB 를 훑지 않는다): 일간·주간·월간·급상승 5분, 실시간 1시간(정각 기준)
+    if (periodType === 'realtime') {
+      const [h24, h1, p24, p1] = await Promise.all([
+        getHourlyCounts(dayMs), getHourlyCounts(HOUR_MS), getHourlyCounts(dayMs, HOUR_MS), getHourlyCounts(HOUR_MS, HOUR_MS),
+      ])
+      chartItems = rankRealtime(songsForRank, { h24, h1 }, { h24: p24, h1: p1 }).map((r) => ({
+        ...byId.get(r.id), rank: r.rank, rank_change: r.change, period_listeners: r.listeners,
+      }))
+      realtimeLabel = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', hour12: false }).format(new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS)) + '시 기준'
+    } else {
+      const days = WINDOW_DAYS[periodType]
+      const [cur, prev] = await Promise.all([getWindowCounts(days * dayMs), getWindowCounts(days * dayMs, days * dayMs)])
+      const ranked = rankPeriod(songsForRank, cur, prev, periodType)
+      chartItems = ranked.map((r) => ({
+        ...byId.get(r.id),
+        rank: r.rank,
+        rank_change: r.change,
+        period_listeners: r.listeners,
+        rising_gain: periodType === 'rising' ? r.listeners - (prev[r.id] ?? 0) : undefined,
+      }))
+    }
 
   }
 
@@ -240,7 +243,7 @@ export default async function PublicChartPage({ searchParams }: PageProps) {
     <ChartClient
       initialChartItems={chartItems}
       periodType={periodType}
-      periodDate={latestDateStr || new Date().toISOString().split('T')[0]}
+      periodDate={realtimeLabel || latestDateStr || new Date().toISOString().split('T')[0]}
       initialUserLikes={initialUserLikes}
       isAdmin={isAdmin}
     />
