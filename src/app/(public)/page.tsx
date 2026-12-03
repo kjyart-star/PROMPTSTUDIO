@@ -9,6 +9,9 @@ import { getWindowCounts } from '@/lib/charts/cachedCounts'
 import { buildHomeStrips } from '@/lib/charts/homeStrips'
 
 export const revalidate = 0
+
+// 홈의 정식 주소는 끝 슬래시 없는 /music
+export const metadata = { alternates: { canonical: 'https://cookieplay.app/music' } }
 export const dynamic = 'force-dynamic'
 export const fetchCache = 'force-no-store'
 

@@ -17,6 +17,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title: `#${tag} 곡 모음 | 쿠키뮤직`,
     description: `「${tag}」 스타일로 만든 AI 곡을 쿠키뮤직에서 들어 보세요.`,
+    alternates: { canonical: `https://cookieplay.app/music/tags/${encodeURIComponent(tag)}` },
   }
 }
 

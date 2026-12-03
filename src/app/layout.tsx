@@ -19,11 +19,15 @@ const DESCRIPTION =
   "AI로 만든 음원을 듣고, 차트에서 순위를 보고, 내 채널에 올립니다. 쿠키플레이의 음악 서비스입니다."
 
 export const metadata: Metadata = {
+  // 정식 주소는 https://cookieplay.app/music — 배포 원본(music.cookieplay.app)으로 열려도 canonical·og:url 은 정식 주소를 가리킨다.
+  metadataBase: new URL("https://cookieplay.app/music/"),
+  alternates: { canonical: "./" },
   title: "쿠키뮤직 — AI 음원 차트",
   description: DESCRIPTION,
   applicationName: "쿠키뮤직",
   openGraph: {
     type: "website",
+    url: "./",
     siteName: "쿠키뮤직",
     locale: "ko_KR",
     title: "쿠키뮤직 — AI 음원 차트",
