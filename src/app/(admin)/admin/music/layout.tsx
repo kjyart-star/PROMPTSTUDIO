@@ -37,6 +37,7 @@ export default async function AdminLayout({
     { href: '/admin/music/tracks', label: '트랙 관리', icon: Music },
     { href: '/admin/music/community', label: '커뮤니티 관리', icon: MessagesSquare },
     { href: '/admin/music/guides', label: '공용 지침서 관리', icon: FileText },
+    { href: '/admin/music/monetization', label: '수익 운영', icon: CreditCard },
   ]
 
   return (

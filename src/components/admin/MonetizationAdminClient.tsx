@@ -1,0 +1,130 @@
+'use client'
+
+/** 관리자 「수익 운영」 — 심사 보류 목록(통과·반려), 신고, 정산 회차, 설정값. 모든 쓰기는 서버가 관리자 권한을 다시 확인한다. */
+import { useCallback, useEffect, useState } from 'react'
+import { withBase } from '@/lib/basePath'
+
+type Held = { id: string; user_id: string; title: string; created_at: string; reasons: { code: string; message: string }[]; ai_tools: string[]; appeal_note: string | null; audio: string | null }
+type Reported = { song_id: string; title: string; count: number; reasons: Record<string, number>; last: string; is_published: boolean; review: string | null }
+type Log = { id: number; user_id: string; title: string; verdict: string; reasons: { message: string }[]; appealed: boolean; created_at: string }
+type Run = { id: number; month: string; pool_krw: number | null; rate: number | null; total_valid: number; mode: string; anomalies: { code: string; creator_id: string; detail: string }[]; created_at: string }
+type Settings = { eventActive: boolean; eventEndsOn: string | null; prices: { listenerSupport: number | null; creatorPlus: number | null }; settlement: { revenueShareRate: number | null; monthlyPoolKrw: number | null; carryoverMinKrw: number | null } }
+
+const card = 'rounded-2xl border border-[#232323] bg-[#161616] p-5'
+const input = 'rounded-lg border border-[#262626] bg-[#0f0f0f] px-3 py-2 text-sm text-white w-full'
+const TABS = [['held', '심사 보류'], ['reports', '신고'], ['runs', '정산 회차'], ['settings', '설정값'], ['log', '심사 기록']] as const
+const MODE: Record<string, string> = { ratio_only: '비율만(풀 미정)', event_record: '이벤트 기록만', mock_pay: '모의 지급' }
+const VERDICT: Record<string, string> = { pass: '통과', reject: '반려', hold: '보류', hidden: '신고 숨김', appeal: '이의 제기', admin_approve: '관리자 통과', admin_reject: '관리자 반려', restore: '복구' }
+
+async function api(path: string, init?: RequestInit) {
+  const r = await fetch(withBase(path), { cache: 'no-store', ...init })
+  const d = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(d.error || `오류 ${r.status}`)
+  return d
+}
+
+export function MonetizationAdminClient() {
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>('held')
+  const [ov, setOv] = useState<{ held: Held[]; reported: Reported[]; log: Log[] } | null>(null)
+  const [runs, setRuns] = useState<Run[]>([])
+  const [settings, setSettings] = useState<Settings | null>(null)
+  const [month, setMonth] = useState(() => new Date(Date.now() + 9 * 3600_000 - 20 * 86400_000).toISOString().slice(0, 7))
+  const [msg, setMsg] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    try {
+      const [o, r, s] = await Promise.all([api('/api/admin/monetization/overview'), api('/api/admin/monetization/settlement'), api('/api/admin/monetization/settings')])
+      setOv(o); setRuns(r.runs ?? []); setSettings(s)
+    } catch (e: any) { setMsg(e.message) }
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const act = async (fn: () => Promise<any>, ok: string) => {
+    setBusy(true); setMsg(null)
+    try { await fn(); setMsg(ok); await load() } catch (e: any) { setMsg(e.message) } finally { setBusy(false) }
+  }
+  const decide = (songId: string, action: 'approve' | 'reject') => {
+    const note = action === 'reject' ? window.prompt('반려 사유(사용자에게 보여요).') : ''
+    if (action === 'reject' && note === null) return
+    return act(() => api('/api/admin/monetization/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ songId, action, note }) }), action === 'approve' ? '통과 처리했어요.' : '반려 처리했어요.')
+  }
+
+  const num = (v: string): number | null => (v.trim() === '' ? null : Number(v))
+  const saveSettings = (s: Settings) => act(() => api('/api/admin/monetization/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s) }), '설정을 저장했어요.')
+
+  return (
+    <div className="p-6 space-y-5 max-w-5xl">
+      <div><h1 className="text-xl font-black text-white">수익 운영</h1><p className="text-xs text-zinc-400 mt-1">업로드 심사·신고·정산 회차·설정값. 정산은 모의 실행이며 돈은 움직이지 않아요.</p></div>
+      <div className="flex flex-wrap gap-2" role="tablist">{TABS.map(([id, label]) => (
+        <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer ${tab === id ? 'bg-primary/15 border-primary text-primary' : 'border-[#262626] text-zinc-400 hover:text-white'}`}>
+          {label}{id === 'held' && ov ? ` ${ov.held.length}` : ''}{id === 'reports' && ov ? ` ${ov.reported.length}` : ''}
+        </button>))}</div>
+      {msg && <p role="status" className="text-xs font-bold text-zinc-200 rounded-lg border border-[#262626] px-3 py-2">{msg}</p>}
+
+      {tab === 'held' && (
+        <div className="space-y-3">{ov?.held.length === 0 && <p className="text-xs text-zinc-500">보류 중인 곡이 없어요.</p>}
+          {ov?.held.map((h) => (
+            <div key={h.id} className={`${card} space-y-2`}>
+              <p className="text-sm font-black text-white">{h.title} <span className="text-[11px] text-zinc-500 font-normal">· 올린 사람 {h.user_id.slice(0, 8)} · {h.created_at.slice(0, 16).replace('T', ' ')}</span></p>
+              <ul className="text-xs text-amber-300 list-disc pl-5">{h.reasons.map((r, i) => <li key={i}>{r.message}</li>)}</ul>
+              {h.appeal_note && <p className="text-xs text-zinc-300">이의 제기: {h.appeal_note}</p>}
+              {h.ai_tools.length > 0 && <p className="text-[11px] text-zinc-500">AI 도구: {h.ai_tools.join(', ')}</p>}
+              {h.audio && <audio src={h.audio} controls className="w-full" />}
+              <div className="flex gap-2"><button disabled={busy} onClick={() => decide(h.id, 'approve')} className="px-3 py-1.5 rounded-lg bg-primary text-black text-xs font-black cursor-pointer disabled:opacity-40">통과</button><button disabled={busy} onClick={() => decide(h.id, 'reject')} className="px-3 py-1.5 rounded-lg border border-rose-500/50 text-rose-400 text-xs font-black cursor-pointer disabled:opacity-40">반려</button></div>
+            </div>))}</div>)}
+
+      {tab === 'reports' && (
+        <div className={card}>{ov?.reported.length === 0 ? <p className="text-xs text-zinc-500">신고된 곡이 없어요.</p> : (
+          <table className="w-full text-xs"><thead><tr className="text-zinc-500 text-left"><th className="py-1">곡</th><th>신고 수</th><th>사유</th><th>상태</th></tr></thead>
+            <tbody>{ov?.reported.map((r) => <tr key={r.song_id} className="border-t border-[#232323] text-zinc-200"><td className="py-2">{r.title}</td><td>{r.count}</td><td>{Object.entries(r.reasons).map(([k, v]) => `${k} ${v}`).join(', ')}</td><td>{r.review === 'hidden' ? '숨김' : r.is_published ? '공개' : '비공개'}</td></tr>)}</tbody></table>)}</div>)}
+
+      {tab === 'runs' && (
+        <div className="space-y-4">
+          <div className={`${card} flex flex-wrap items-end gap-3`}>
+            <div><label className="block text-[11px] font-bold text-zinc-400 mb-1" htmlFor="run-month">정산 월</label><input id="run-month" type="month" className={input} value={month} onChange={(e) => setMonth(e.target.value)} /></div>
+            <button disabled={busy} onClick={() => act(() => api('/api/admin/monetization/settlement', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ month }) }), '새 회차로 계산했어요. (원장은 고칠 수 없고, 다시 계산하면 또 새 회차가 생겨요)')} className="px-4 py-2 rounded-lg bg-primary text-black text-xs font-black cursor-pointer disabled:opacity-40">모의 정산 계산</button>
+            <p className="text-[11px] text-zinc-500 basis-full">이벤트 기간이거나 정산 풀·배분율이 비어 있으면 금액 0, 비율만 기록돼요. 지급 실행은 연결되어 있지 않아요(지급 대기까지만).</p>
+          </div>
+          {runs.map((r) => (
+            <div key={r.id} className={`${card} space-y-1.5`}>
+              <p className="text-sm font-black text-white">회차 #{r.id} · {r.month.slice(0, 7)} · {MODE[r.mode] ?? r.mode}</p>
+              <p className="text-xs text-zinc-400">전체 유효 재생 {r.total_valid.toLocaleString('ko-KR')}회 · 풀 {r.pool_krw === null ? '미정' : `${r.pool_krw.toLocaleString('ko-KR')}원`} · 창작자 몫 {r.rate === null ? '미정' : `${Math.round(r.rate * 100)}%`} · {r.created_at.slice(0, 16).replace('T', ' ')}</p>
+              {r.anomalies.length > 0 ? <ul className="text-xs text-amber-300 list-disc pl-5">{r.anomalies.map((a, i) => <li key={i}>[{a.code}] {a.creator_id.slice(0, 8)} — {a.detail}</li>)}</ul> : <p className="text-[11px] text-emerald-400">이상치 없음</p>}
+            </div>))}
+          {runs.length === 0 && <p className="text-xs text-zinc-500">아직 정산 회차가 없어요.</p>}
+        </div>)}
+
+      {tab === 'settings' && settings && <SettingsForm s={settings} busy={busy} onSave={saveSettings} num={num} />}
+
+      {tab === 'log' && (
+        <div className={card}><table className="w-full text-xs"><thead><tr className="text-zinc-500 text-left"><th className="py-1">시각</th><th>곡</th><th>판정</th><th>사유</th></tr></thead>
+          <tbody>{ov?.log.map((l) => <tr key={l.id} className="border-t border-[#232323] text-zinc-200 align-top"><td className="py-2 pr-2 whitespace-nowrap">{l.created_at.slice(5, 16).replace('T', ' ')}</td><td className="pr-2">{l.title}</td><td className="pr-2">{VERDICT[l.verdict] ?? l.verdict}{l.appealed ? ' (이의)' : ''}</td><td>{l.reasons.map((r) => r.message).join(' / ')}</td></tr>)}</tbody></table></div>)}
+    </div>
+  )
+}
+
+function SettingsForm({ s, busy, onSave, num }: { s: Settings; busy: boolean; onSave: (s: Settings) => void; num: (v: string) => number | null }) {
+  const [f, setF] = useState({
+    eventActive: s.eventActive, eventEndsOn: s.eventEndsOn ?? '',
+    listenerSupport: s.prices.listenerSupport?.toString() ?? '', creatorPlus: s.prices.creatorPlus?.toString() ?? '',
+    rate: s.settlement.revenueShareRate?.toString() ?? '', pool: s.settlement.monthlyPoolKrw?.toString() ?? '', carry: s.settlement.carryoverMinKrw?.toString() ?? '',
+  })
+  const field = (label: string, k: keyof typeof f, hint: string) => (
+    <div><label className="block text-[11px] font-bold text-zinc-400 mb-1" htmlFor={`set-${k}`}>{label}</label><input id={`set-${k}`} className={input} value={String(f[k])} onChange={(e) => setF({ ...f, [k]: e.target.value })} /><p className="text-[10px] text-zinc-600 mt-0.5">{hint}</p></div>
+  )
+  return (
+    <div className={`${card} space-y-4`}>
+      <label className="flex items-center gap-2 text-sm font-bold text-white cursor-pointer"><input type="checkbox" checked={f.eventActive} onChange={(e) => setF({ ...f, eventActive: e.target.checked })} />오픈 기념 무료 이벤트 켜짐</label>
+      <div className="grid sm:grid-cols-2 gap-4">
+        {field('이벤트 종료일 (YYYY-MM-DD)', 'eventEndsOn', '비우면 「이벤트 기간 동안」으로만 표시')}
+        {field('리스너 멤버십 월 가격(원)', 'listenerSupport', '비우면 「준비 중」')}
+        {field('크리에이터 상위 요금제 월 가격(원)', 'creatorPlus', '비우면 「준비 중」')}
+        {field('창작자 몫 비율 (0~1, 예: 0.7)', 'rate', '비우면 「오픈 때 공개」·정산은 비율만')}
+        {field('이번 달 정산 풀 — 멤버십 순매출(원)', 'pool', '비우면 금액 없이 비율만 기록')}
+        {field('이월 기준 금액(원)', 'carry', '이 금액 미만이면 다음 달로 이월')}
+      </div>
+      <button disabled={busy} onClick={() => onSave({ eventActive: f.eventActive, eventEndsOn: f.eventEndsOn.trim() || null, prices: { listenerSupport: num(f.listenerSupport), creatorPlus: num(f.creatorPlus) }, settlement: { revenueShareRate: num(f.rate), monthlyPoolKrw: num(f.pool), carryoverMinKrw: num(f.carry) } })} className="px-4 py-2 rounded-lg bg-primary text-black text-xs font-black cursor-pointer disabled:opacity-40">저장</button>
+    </div>
+  )
+}

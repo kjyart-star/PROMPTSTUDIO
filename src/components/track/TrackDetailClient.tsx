@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { ReportSongButton } from './ReportSongButton'
 import { Play, Pause, Share2, Check, Music, Heart, Headphones, Trophy } from 'lucide-react'
 import { usePlayerStore } from '@/stores/playerStore'
 import { createClient } from '@/lib/supabase/client'
@@ -131,6 +132,7 @@ export function TrackDetailClient({ detail }: { detail: TrackDetail }) {
               {copied ? <Check className="h-3.5 w-3.5 text-primary" /> : <Share2 className="h-3.5 w-3.5" />}
               {copied ? '링크를 복사했어요' : '공유 링크 복사'}
             </button>
+            <ReportSongButton songId={detail.id} />
           </div>
 
           {(detail.tags.length > 0 || detail.categories.length > 0) && (
