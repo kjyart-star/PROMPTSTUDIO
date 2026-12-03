@@ -25,6 +25,20 @@ import { normalizeSunoModelVersion, SUNO_DEFAULT_MODEL_VERSION, SUNO_MODEL_VERSI
 /** 스타일 칸 아래 빠른 추가 칩 — 영문 태그가 모델에 가장 잘 먹힌다 */
 const STYLE_CHIPS = ['K-Pop', 'City Pop', 'R&B', 'Hip Hop', 'Ballad', 'Lo-fi', 'Acoustic', 'EDM', 'Rock', 'Jazz']
 
+/** 스타일 문장에서 공개 장르를 추정한다 — 공개 창에서 미리 골라 두어 단계를 줄인다(사용자가 바꿀 수 있다) */
+const GENRE_ALIASES: Array<[string, string]> = [
+  ['ballad', 'Pop'], ['edm', 'Electronic'], ['acoustic', 'Folk'], ['lo-fi', 'Chill'], ['lofi', 'Chill'], ['dance', 'Dance'],
+]
+export function inferPublishGenre(track: any): string {
+  const text = `${track?.prompt || ''} ${track?.form?.style || ''}`.toLowerCase()
+  if (!text.trim()) return ''
+  // 「city pop」이 「pop」으로 잡히지 않게 가장 긴 이름부터 맞춘다
+  const hit = [...GENRES].sort((a, b) => b.q.length - a.q.length).find((g) => text.includes(g.q))
+  if (hit) return hit.name
+  const alias = GENRE_ALIASES.find(([k]) => text.includes(k))
+  return alias ? alias[1] : ''
+}
+
 interface GenerateClientProps {
   user: any
   historyId?: string | null
@@ -32,6 +46,10 @@ interface GenerateClientProps {
   initialStyle?: string
   initialTitle?: string
   initialNegativePrompt?: string
+  /** 간편 만들기에서 넘어온 보컬 성별(Female · Male). 비면 기본값 */
+  initialVocalGender?: string
+  /** 간편 만들기 확인 화면에서 「노래 만들기」를 누른 경우 — 열리자마자 한 번만 생성을 시작한다 */
+  autoStart?: boolean
   /** 곡 ⋯ 메뉴(간단 마스터링·스템·앨범아트·휴지통 …) — 보관함 카드와 같은 메뉴를 StudioClient 가 만들어 준다 */
   renderTrackMenu?: (item: any, buttonClass: string, iconClass: string) => React.ReactNode
   /** 메뉴 동작으로 곡이 바뀌면 올라가는 번호 — 목록을 다시 읽는다 */
@@ -49,7 +67,9 @@ export function GenerateClient({
   initialPrompt = '',
   initialStyle = '',
   initialTitle = '',
-  initialNegativePrompt = ''
+  initialNegativePrompt = '',
+  initialVocalGender = '',
+  autoStart = false,
 }: GenerateClientProps) {
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -108,7 +128,7 @@ export function GenerateClient({
     prompt: initialPrompt || '',
     style: initialStyle || '',
     title: initialTitle || '',
-    vocalGender: 'Female',
+    vocalGender: initialVocalGender === 'Male' || initialVocalGender === 'Female' ? initialVocalGender : 'Female',
     negativeTags: initialNegativePrompt || '',
     styleWeight: 0.5,
     weirdness: 0.3,
@@ -455,6 +475,17 @@ export function GenerateClient({
     }
   }
 
+  /* 간편 만들기에서 넘어온 경우: 확인 화면의 「노래 만들기」가 곧 실행 동의다(금액이 버튼에 적혀 있었다).
+     한 번만 시작하고, 값이 비어 있으면 시작하지 않는다. */
+  const autoStarted = useRef(false)
+  useEffect(() => {
+    if (!autoStart || autoStarted.current) return
+    if (!generateForm.prompt.trim() || !generateForm.style.trim()) return
+    autoStarted.current = true
+    handleGenerate()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart])
+
   // 행 전체 클릭·원형 버튼이 함께 쓰는 재생 동작
   const playListTrack = async (track: any) => {
     if (!track?.audio_url) return
@@ -601,7 +632,7 @@ export function GenerateClient({
         console.error(err)
       }
     } else {
-      setSelectedPublishGenre(track.genre || '')
+      setSelectedPublishGenre(track.genre || inferPublishGenre(track))
       // 내 채널이 하나뿐이면 기본 선택해 둔다(아무것도 안 골라도 되게).
       setSelectedPublishChannelId(track.channel_id || (myChannels.length === 1 ? myChannels[0].id : ''))
       setPublishError('')
@@ -1056,6 +1087,15 @@ export function GenerateClient({
                               >
                                 <Globe className={`w-3.5 h-3.5 ${track.is_published ? 'text-emerald-400' : 'text-zinc-500 hover:text-zinc-300'}`} />
                               </button>
+                              {!track.is_published && (
+                                <button
+                                  type="button"
+                                  onClick={() => handlePublishToggle(track)}
+                                  className="ml-1 px-2 py-0.5 rounded-full border border-primary/40 text-[11px] font-semibold text-primary hover:bg-primary/10 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary/60"
+                                >
+                                  {L('차트에 올리기', '公開する', 'Add to charts')}
+                                </button>
+                              )}
                           {/* 플레이리스트 등록 */}
                           <div className="relative">
                             <button
@@ -1257,12 +1297,12 @@ export function GenerateClient({
           <div className="bg-[#18181c] border border-zinc-800 rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl animate-in zoom-in-95 duration-200">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <Globe className="w-4 h-4 text-primary" />
-              {uiLanguage === 'KO' ? '음원 퍼블리싱 (공개)' : uiLanguage === 'JA' ? 'トラックを公開' : 'Publish Track (Public)'}
+              {uiLanguage === 'KO' ? '차트에 올리기 (공개)' : uiLanguage === 'JA' ? 'トラックを公開' : 'Publish Track (Public)'}
             </h3>
             
             <p className="text-[11px] text-zinc-400 leading-relaxed">
               {uiLanguage === 'KO' 
-                ? `'${publishConfirmItem.title || 'Untitled'}' 곡을 퍼블리싱하여 내 채널에 공개하시겠습니까?`
+                ? `'${publishConfirmItem.title || 'Untitled'}' 곡을 공개하면 쿠키뮤직 차트에 오를 수 있어요. 장르는 곡 스타일을 보고 미리 골라 두었으니 맞는지 확인만 해 주세요.`
                 : uiLanguage === 'JA' ? `本当に公開しますか: ` : `Are you sure you want to publish '${publishConfirmItem.title || 'Untitled'}'?`}
             </p>
 
@@ -1343,7 +1383,7 @@ export function GenerateClient({
                 disabled={!selectedPublishGenre || syncPct !== null}
                 className="flex-1 py-2 bg-primary hover:bg-primary text-black disabled:opacity-50 rounded-lg text-xs font-bold transition-colors cursor-pointer"
               >
-                {publishNeedsSyncStep(publishConfirmItem, historyList) ? (uiLanguage === 'KO' ? '다음: 가사 싱크 확인' : 'Next: check lyric sync') : '퍼블리싱하기'}
+                {publishNeedsSyncStep(publishConfirmItem, historyList) ? (uiLanguage === 'KO' ? '다음: 가사 싱크 확인' : 'Next: check lyric sync') : (uiLanguage === 'KO' ? '차트에 올리기' : 'Publish')}
               </button>
             </div>
           </div>
