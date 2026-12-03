@@ -18,6 +18,8 @@ interface SearchClientProps {
   initialArtists: Artist[]
   initialAlbums: Album[]
   initialUserLikes: string[]
+  /** 인기 검색어(없으면 빈 배열 — 구역을 그리지 않는다) */
+  popularQueries?: string[]
 }
 
 import { GENRES } from '@/lib/constants'
@@ -27,7 +29,8 @@ export function SearchClient({
   initialTracks,
   initialArtists,
   initialAlbums,
-  initialUserLikes
+  initialUserLikes,
+  popularQueries = []
 }: SearchClientProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -69,6 +72,12 @@ export function SearchClient({
     window.addEventListener('languageChange', handleLangChange)
     return () => window.removeEventListener('languageChange', handleLangChange)
   }, [])
+
+  // 인기 검색어 집계용 기록 — 검색어만 보낸다(실패해도 화면에는 영향 없음). 같은 검색어는 한 번만.
+  useEffect(() => {
+    if (!query.trim()) return
+    fetch('/api/search/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: query }) }).catch(() => {})
+  }, [query])
 
   const { currentTrack, isPlaying, playTrack, togglePlay, setNowPlayingOpen } = usePlayerStore()
   const supabase = createClient()
@@ -227,7 +236,21 @@ export function SearchClient({
       {!query ? (
         // Initial state: Recent Searches + Browse All
         <div className="space-y-10">
-          
+          {popularQueries.length > 0 && (
+            <section aria-label="인기 검색어" className="space-y-3">
+              <h2 className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-on-surface-variant">
+                <TrendingUp className="h-3.5 w-3.5 text-primary" />
+                {uiLanguage === 'KO' ? '인기 검색어' : uiLanguage === 'JA' ? '人気の検索ワード' : 'Trending searches'}
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                {popularQueries.map((w, i) => (
+                  <Link key={w} href={`/search?q=${encodeURIComponent(w)}`} className="rounded-full border border-outline-variant/10 bg-surface-container-low px-3.5 py-1.5 text-xs font-semibold text-on-surface-variant transition-colors hover:border-primary/40 hover:text-on-surface">
+                    <span className="mr-1.5 font-mono text-primary">{i + 1}</span>{w}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Browse All */}
           <div className="space-y-6">

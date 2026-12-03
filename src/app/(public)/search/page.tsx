@@ -5,6 +5,7 @@ import { SearchClient } from '@/components/search/SearchClient'
 import { parsePlaylistDescription } from '@/lib/utils'
 import { Track, Album } from '@/types/music'
 import { withBase } from '@/lib/basePath'
+import { getPopularSearches } from '@/lib/search/popular'
 
 interface PageProps {
   searchParams: Promise<{
@@ -226,6 +227,7 @@ export default async function PublicSearchPage({ searchParams }: PageProps) {
       initialArtists={initialArtists as any[]}
       initialAlbums={initialAlbums as any[]}
       initialUserLikes={initialUserLikes}
+      popularQueries={q ? [] : await getPopularSearches().catch(() => [])}
     />
   )
 }
