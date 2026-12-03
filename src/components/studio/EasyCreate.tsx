@@ -1,9 +1,10 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Sparkles, RefreshCw, ArrowRight } from 'lucide-react'
 import { withBase } from '@/lib/basePath'
 import { formatPriceCredits } from '@/lib/credits/format'
+import { pickEasyPrompts } from '@/lib/studio/easyPrompts'
 
 /** 장르 칩 — 고르지 않아도 된다. label 은 화면, en 은 스타일 문장에 들어가는 영어 */
 export const EASY_GENRES = [
@@ -28,13 +29,6 @@ export const EASY_VOCALS = [
   { label: '랩 + 보컬', en: 'rap verses with sung hook', gender: '' },
   { label: '듀엣', en: 'male and female duet', gender: '' },
 ] as const
-
-const EXAMPLES = [
-  '비 오는 날 헤어진 연인을 그리워하는 노래',
-  '퇴근길에 듣고 싶은 신나는 노래',
-  '엄마에게 전하는 고마운 마음',
-  '친구들과 떠나는 여름 바다 여행',
-]
 
 export interface EasyDraft {
   title: string
@@ -67,6 +61,9 @@ function chipClass(on: boolean) {
 export default function EasyCreate({ user, canUseAi, draftPrice, musicPrice, onCreate, onSwitchDetail }: Props) {
   const [phase, setPhase] = useState<'write' | 'drafting' | 'review'>('write')
   const [request, setRequest] = useState('')
+  // 서버 렌더와 날짜가 어긋나지 않도록 마운트 뒤에 오늘 날짜로 고른다
+  const [examples, setExamples] = useState<string[]>([])
+  useEffect(() => { setExamples(pickEasyPrompts()) }, [])
   const [genre, setGenre] = useState<string>('')
   const [vocal, setVocal] = useState<string>('')
   const [error, setError] = useState('')
@@ -219,7 +216,7 @@ export default function EasyCreate({ user, canUseAi, draftPrice, musicPrice, onC
             onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) writeDraft() }}
           />
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            {EXAMPLES.map((ex) => (
+            {examples.map((ex) => (
               <button key={ex} type="button" disabled={busy} onClick={() => setRequest(ex)} className="px-2.5 py-1 rounded-full border border-[#232323] bg-[#161616] text-[12px] text-zinc-400 hover:text-zinc-200 hover:border-zinc-600 cursor-pointer">
                 {ex}
               </button>
