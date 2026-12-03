@@ -3,13 +3,14 @@ import { createClient } from '@/lib/supabase/server'
 import crypto from 'crypto'
 import { hit } from '@/lib/rateLimit'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
+import { judgeValidPlay, kstDayStartIso } from '@/lib/monetization/validPlay'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export async function POST(req: Request) {
   try {
     const body = await req.json()
-    const { track_id, duration_played } = body
+    const { track_id, duration_played, qualify, track_duration } = body
 
     if (typeof track_id !== 'string' || !UUID_RE.test(track_id) || typeof duration_played !== 'number' || !Number.isFinite(duration_played) || duration_played < 0 || duration_played > 86400) {
       return NextResponse.json({ error: 'invalid track_id or duration_played' }, { status: 400 })
@@ -31,9 +32,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, counted: false })
     }
 
+    // 유효 재생 확인 호출(곡 길이의 절반을 실제로 들은 시점) — 재생 수·play_events 는 올리지 않고 정산 기준 기록만 남긴다
+    const isQualify = qualify === true
+
     // 1. play_events 테이블에 기록 시도 (존재하지 않으면 경고 출력 후 무시)
     try {
-      await supabase.from('play_events').insert({
+      if (!isQualify) await supabase.from('play_events').insert({
         track_id,
         user_id: user?.id ?? null,
         duration_played,
@@ -43,16 +47,58 @@ export async function POST(req: Request) {
       console.warn("play_events table not found, skipping insert")
     }
 
-    // 1-2. 기간별 차트용 재생 기록(곡 id = song_history). 30초 이상만 들어오고, 같은 사람의 반복은 집계에서 한 번으로 센다.
+    // 1-2. 기간별 차트용 재생 기록(곡 id = song_history) + 유효 재생 원장(정산 기준용).
+    //      30초 이상만 들어온다. 차트는 같은 사람의 반복을 한 번으로 세고, 정산은 valid=true 이면서 suspect 가 없는 행만 센다.
     //      서비스 키로만 쓴다(표에 공개 정책이 없다). 실패해도 재생 UI 에는 영향 없다.
     try {
       if (process.env.SUPABASE_SERVICE_ROLE_KEY && duration_played >= 30) {
         const admin = createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY)
-        await admin.from('song_play_log').insert({ song_id: track_id, listener: user?.id ?? `ip:${ip_hash}` })
+        const listener = user?.id ?? `ip:${ip_hash}`
+        let valid = false
+        let suspect: string | null = null
+        try {
+          const { data: song } = await admin.from('song_history').select('user_id, is_published, form').eq('id', track_id).maybeSingle()
+          if (song) {
+            const form = (song.form ?? {}) as Record<string, unknown>
+            const stored = Number(form.duration_sec ?? form.duration) || null
+            const claimed = typeof track_duration === 'number' && track_duration > 0 && track_duration < 7200 ? track_duration : null
+            const dayStart = kstDayStartIso()
+            const hourAgo = new Date(Date.now() - 3600_000).toISOString()
+            const { count: today } = await admin.from('song_play_log').select('id', { count: 'exact', head: true })
+              .eq('song_id', track_id).eq('listener', listener).eq('valid', true).gte('played_at', dayStart)
+            const { count: lastHour } = await admin.from('song_play_log').select('id', { count: 'exact', head: true })
+              .eq('song_id', track_id).eq('listener', listener).eq('valid', true).gte('played_at', hourAgo)
+            let others = 0
+            if (user) {
+              const { data: dev } = await admin.from('song_play_log').select('listener')
+                .eq('song_id', track_id).eq('ip_hash', ip_hash).eq('valid', true).gte('played_at', dayStart).neq('listener', listener).limit(20)
+              others = new Set(((dev ?? []) as { listener: string }[]).map((r) => r.listener).filter((l) => !l.startsWith('ip:'))).size
+            }
+            const r = judgeValidPlay({
+              playedSec: duration_played,
+              durationSec: stored ?? claimed,
+              listenerId: listener,
+              ownerId: song.user_id ?? null,
+              isPublished: song.is_published === true,
+              playsToday: today ?? 0,
+              validWithinHour: (lastHour ?? 0) > 0,
+              otherAccountsSameDevice: others,
+            })
+            valid = r.valid
+            suspect = r.suspect
+          }
+        } catch {
+          valid = false
+        }
+        if (!isQualify || valid || suspect) {
+          await admin.from('song_play_log').insert({ song_id: track_id, listener, valid, suspect, ip_hash, played_sec: Math.floor(duration_played) })
+        }
       }
     } catch {
       console.warn('song_play_log insert skipped')
     }
+
+    if (isQualify) return NextResponse.json({ ok: true })
 
     // 2. song_history 테이블의 form 내 play_count 증가, 또는 tracks 테이블의 play_count 증가
     try {

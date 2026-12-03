@@ -310,6 +310,26 @@ export function PersistentPlayer({ hasMobileNav = false, hasSidePanel = false }:
     };
   }, []);
 
+  // 실제로 들은 시간(건너뛴 구간·음소거·일시정지 제외) — 유효 재생(정산 기준) 확인용
+  const listenedRef = useRef<{ id: string | null; sec: number; sent: boolean; last?: number }>({ id: null, sec: 0, sent: false });
+  const trackListening = (el: HTMLAudioElement, id: string | undefined) => {
+    const L = listenedRef.current;
+    if (L.id !== (id ?? null)) { L.id = id ?? null; L.sec = 0; L.sent = false; L.last = el.currentTime; }
+    const delta = el.currentTime - (L.last ?? el.currentTime);
+    L.last = el.currentTime;
+    // 정상 재생이 만드는 시간 변화(0~1.5초)만 센다 — 건너뛰기·음소거·볼륨 0 은 세지 않는다
+    if (!el.paused && !el.muted && el.volume > 0 && delta > 0 && delta < 1.5) L.sec += delta;
+    const need = Math.max(30, (el.duration || 0) * 0.5);
+    if (id && !L.sent && L.sec >= need && Number.isFinite(need)) {
+      L.sent = true;
+      fetch(withBase('/api/play'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ track_id: id, duration_played: Math.floor(L.sec), qualify: true, track_duration: Math.floor(el.duration || 0) || undefined }),
+      }).catch(() => {});
+    }
+  };
+
   // 30초 이상 재생 시 /api/play 호출
   useEffect(() => {
     if (!currentTrack || hasLoggedPlay) return;
@@ -320,6 +340,7 @@ export function PersistentPlayer({ hasMobileNav = false, hasSidePanel = false }:
         body: JSON.stringify({
           track_id: currentTrack.id,
           duration_played: Math.floor(currentTime),
+          track_duration: Math.floor(duration || 0) || undefined,
         }),
       }).catch(() => {});
       _markPlayLogged();
@@ -383,10 +404,12 @@ export function PersistentPlayer({ hasMobileNav = false, hasSidePanel = false }:
         onTimeUpdate={(e) => {
           const el = e.currentTarget;
           _setProgress(el.currentTime, el.duration || 0);
+          trackListening(el, currentTrack?.id);
         }}
         onEnded={() => {
           const { repeatMode, next, _setIsPlaying } = usePlayerStore.getState();
           if (repeatMode === 'one') {
+            listenedRef.current = { id: listenedRef.current.id, sec: 0, sent: false };
             if (audioRef.current) {
               audioRef.current.currentTime = 0;
               audioRef.current.play().catch(() => _setIsPlaying(false));
