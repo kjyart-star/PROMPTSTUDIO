@@ -1,5 +1,6 @@
 'use client'
 
+import { CHART_CATEGORIES, MAX_CATEGORIES, sanitizeCategories } from '@/lib/charts/categories'
 import { LpDisc } from '@/components/player/LpDisc'
 import { CoverImg } from '@/components/common/CoverImg'
 import { useEffect, useRef, useState } from 'react'
@@ -102,6 +103,7 @@ export function GenerateClient({
   const [activePlaylistMenuId, setActivePlaylistMenuId] = useState<string | null>(null)
   const [publishConfirmItem, setPublishConfirmItem] = useState<any | null>(null)
   const [selectedPublishGenre, setSelectedPublishGenre] = useState<string>('')
+  const [selectedPublishCategories, setSelectedPublishCategories] = useState<string[]>([])
   const [myChannels, setMyChannels] = useState<any[]>([])
   const [selectedPublishChannelId, setSelectedPublishChannelId] = useState<string>('')
   const [publishError, setPublishError] = useState<string>('')
@@ -643,6 +645,7 @@ export function GenerateClient({
       }
     } else {
       setSelectedPublishGenre(track.genre || inferPublishGenre(track))
+      setSelectedPublishCategories(sanitizeCategories(track.form?.categories))
       // 내 채널이 하나뿐이면 기본 선택해 둔다(아무것도 안 골라도 되게).
       setSelectedPublishChannelId(track.channel_id || (myChannels.length === 1 ? myChannels[0].id : ''))
       setPublishError('')
@@ -666,7 +669,7 @@ export function GenerateClient({
   const doPublish = async (track: any) => {
     setPublishError('')
     try {
-      const payload: any = { is_published: true, genre: selectedPublishGenre }
+      const payload: any = { is_published: true, genre: selectedPublishGenre, categories: selectedPublishCategories }
       if (selectedPublishChannelId) payload.channel_id = selectedPublishChannelId
 
       const res = await fetch(`/api/song-history/${track.id}`, {
@@ -686,6 +689,7 @@ export function GenerateClient({
         })
         setPublishConfirmItem(null)
         setSelectedPublishGenre('')
+        setSelectedPublishCategories([])
         setSelectedPublishChannelId('')
       } else {
         const data = await res.json().catch(() => ({}))
@@ -1337,6 +1341,32 @@ export function GenerateClient({
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider block">
+                어떤 때 듣기 좋은 곡인가요? <span className="normal-case font-normal text-zinc-600">(선택 · 최대 {MAX_CATEGORIES}개)</span>
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {CHART_CATEGORIES.map((c) => {
+                  const on = selectedPublishCategories.includes(c.id)
+                  const full = !on && selectedPublishCategories.length >= MAX_CATEGORIES
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      aria-pressed={on}
+                      disabled={full}
+                      onClick={() => setSelectedPublishCategories((prev) => on ? prev.filter((x) => x !== c.id) : [...prev, c.id])}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                        on ? 'bg-primary/15 border-primary/40 text-primary' : 'bg-[#242429] border-zinc-800 text-zinc-400 hover:text-white disabled:opacity-40 disabled:hover:text-zinc-400'
+                      }`}
+                    >
+                      {c.ko}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
 
             <div className="space-y-1.5">

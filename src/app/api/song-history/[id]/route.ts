@@ -7,6 +7,7 @@ import { gpuDone } from '@/lib/player/lrcWorkerJobs'
 import { clientInfoOf, modelTagOf } from '@/lib/lyricsSync/submission'
 import { releaseIfSynced } from '@/lib/lyricsSync/publishGate'
 import { kickFreeQueue } from '@/lib/lyricsSync/kick'
+import { sanitizeCategories } from '@/lib/charts/categories'
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -19,7 +20,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
     const { id } = await params
     const body = await request.json()
-    const { is_published, playlist_id, liked, image_url, video_url, genre, channel_id, trashed, title, lyrics, lrc, lrc_auto, lrc_auto_v, playlist_order } = body
+    const { is_published, playlist_id, liked, image_url, video_url, genre, channel_id, trashed, title, lyrics, lrc, lrc_auto, lrc_auto_v, playlist_order, categories } = body
 
     // 1. 소유권 확인
     const { data: songCheck } = await supabase
@@ -90,6 +91,12 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
           else delete base.lrc_review
           updateData.form = base
         }
+      }
+      // 상황별 카테고리(차트 칩) — form.categories. 알 수 없는 값은 버리고 최대 2개
+      if (categories !== undefined && (sanitizeCategories(categories).length > 0 || Array.isArray((songCheck as any).form?.categories))) {
+        const base = updateData.form ?? ((songCheck as any).form && typeof (songCheck as any).form === 'object' ? { ...(songCheck as any).form } : {})
+        base.categories = sanitizeCategories(categories)
+        updateData.form = base
       }
       // 비공개로 돌리면 공개 대기도 끝낸다
       const curForm = (songCheck as any).form

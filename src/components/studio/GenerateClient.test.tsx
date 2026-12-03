@@ -230,6 +230,26 @@ describe('GenerateClient 차트에 올리기 · 간편 만들기 이어받기', 
     expect(select.value).toBe('City Pop')
   })
 
+  it('공개 창에서 상황 카테고리를 최대 2개까지 고르고, 공개 요청에 categories 로 보낸다', async () => {
+    const calls: any[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: any) => {
+      if (init?.method === 'PUT') { calls.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ is_published: true, form: {} }) } }
+      return { ok: true, json: async () => [{ ...rows[1], prompt: 'korean city pop' }, rows[0]] }
+    }))
+    const { findByText, getAllByTestId, getByText } = render(<GenerateClient user={{ id: 'u', email: 'u@x.y' }} />)
+    await findByText('Song B')
+    const rowBtn = Array.from(getAllByTestId('gen-song-row')).find((r) => r.textContent?.includes('Song B'))!.querySelector('button.rounded-full') as HTMLElement
+    fireEvent.click(rowBtn)
+    await findByText('차트에 올리기 (공개)')
+    fireEvent.click(getByText('드라이브'))
+    fireEvent.click(getByText('비 오는 날'))
+    const third = getByText('여행') as HTMLButtonElement
+    expect(third.disabled).toBe(true)
+    fireEvent.click(Array.from(document.querySelectorAll('button')).find((b) => b.textContent === '차트에 올리기' && !b.className.includes('rounded-full')) as HTMLElement)
+    await waitFor(() => expect(calls.length).toBe(1))
+    expect(calls[0].categories).toEqual(['drive', 'rain'])
+  })
+
   it('autoStart 이면 열리자마자 한 번만 생성 요청을 보낸다(내 곡 목록 읽기와 별개로 history·generate 호출)', async () => {
     const calls: string[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: any) => {

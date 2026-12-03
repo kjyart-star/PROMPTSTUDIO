@@ -3,6 +3,8 @@ import { createClient } from '@/lib/supabase/server'
 import { ChartClient } from '@/components/chart/ChartClient'
 import { realFirst } from '@/lib/dummyTracks'
 import { withBase } from '@/lib/basePath'
+import { rankPeriod, WINDOW_DAYS, type PeriodType } from '@/lib/charts/periodRanking'
+import { sanitizeCategories } from '@/lib/charts/categories'
 
 interface PageProps {
   searchParams: Promise<{
@@ -15,7 +17,7 @@ export const revalidate = 0
 
 export default async function PublicChartPage({ searchParams }: PageProps) {
   const { type = 'daily', genre = 'All' } = await searchParams
-  const periodType = (type === 'daily' || type === 'weekly' || type === 'monthly') ? type : 'daily'
+  const periodType: PeriodType = (type === 'daily' || type === 'weekly' || type === 'monthly' || type === 'rising') ? type : 'daily'
 
   const supabase = await createClient()
 
@@ -39,7 +41,8 @@ export default async function PublicChartPage({ searchParams }: PageProps) {
   }
 
   // 2. 해당 period_type에서 가장 최신의 period_date를 찾음
-  const { data: latestSnapshot } = await supabase
+  // 급상승은 스냅샷이 없는 실시간 계산 차트라 건너뛴다
+  const { data: latestSnapshot } = periodType === 'rising' ? { data: null } : await supabase
     .from('chart_snapshots')
     .select('period_date')
     .eq('period_type', periodType)
@@ -150,6 +153,7 @@ export default async function PublicChartPage({ searchParams }: PageProps) {
           play_count: dbPlayCount,
           album_id: song.playlist_id || 'loose',
           created_at: song.created_at,
+          categories: sanitizeCategories(song.form?.categories),
           lyricist: song.form?.lyricist || '',
           composer: song.form?.composer || '',
           arranger: song.form?.arranger || '',
@@ -193,19 +197,32 @@ export default async function PublicChartPage({ searchParams }: PageProps) {
       }
     })
 
-    // Skip genre filtering on server to allow instant client-side filtering
-    let combinedList = [...mappedRealSongs]
-    
-    // Sort combined list by play_count descending
-    combinedList.sort((a, b) => b.play_count - a.play_count)
-    
-    // Re-index ranks
-    combinedList = combinedList.map((item, index) => ({
-      ...item,
-      rank: index + 1
+    // 기간별 순위 — 최근 N일(일간 1·주간 7·월간 30)에 30초 이상 들은 서로 다른 사람 수 순.
+    // 직전 같은 길이 기간과 비교해 등락을 내고, 급상승은 늘어난 곡만 보여 준다. 기록이 없는 곡은 누적 재생수 순으로 뒤에 붙는다.
+    const days = WINDOW_DAYS[periodType]
+    const nowMs = Date.now()
+    const dayMs = 86_400_000
+    const iso = (ms: number) => new Date(ms).toISOString()
+    const toMap = (rows: any[] | null) => Object.fromEntries((rows || []).map((r: any) => [r.song_id, Number(r.listeners)]))
+    const [curRes, prevRes] = await Promise.all([
+      supabase.rpc('chart_window_counts', { p_from: iso(nowMs - days * dayMs), p_to: iso(nowMs + 60_000) }),
+      supabase.rpc('chart_window_counts', { p_from: iso(nowMs - 2 * days * dayMs), p_to: iso(nowMs - days * dayMs) }),
+    ])
+    const cur = toMap(curRes.data as any[] | null)
+    const prev = toMap(prevRes.data as any[] | null)
+    const byId = new Map(mappedRealSongs.map((m: any) => [m.track_id, m]))
+    const ranked = rankPeriod(
+      mappedRealSongs.map((m: any) => ({ id: m.track_id, total: m.play_count, createdAt: m.track.created_at })),
+      cur, prev, periodType,
+    )
+    chartItems = ranked.map((r) => ({
+      ...byId.get(r.id),
+      rank: r.rank,
+      rank_change: r.change,
+      period_listeners: r.listeners,
+      rising_gain: periodType === 'rising' ? r.listeners - (prev[r.id] ?? 0) : undefined,
     }))
 
-    chartItems = combinedList
   }
 
   // 5. 로그인 사용자 좋아요 목록 로드

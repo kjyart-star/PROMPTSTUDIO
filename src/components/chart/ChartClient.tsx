@@ -6,7 +6,8 @@ import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Track, Album, Artist } from '@/types/music'
-import { Play, Pause, Heart, Trophy, ArrowUp, ArrowDown, Minus, RefreshCw, Music, Search } from 'lucide-react'
+import { Play, Pause, Heart, Trophy, ArrowUp, ArrowDown, Minus, RefreshCw, Music, Search, Shuffle } from 'lucide-react'
+import { CHART_CATEGORIES } from '@/lib/charts/categories'
 import { TrackDropdown } from '@/components/common/TrackDropdown'
 import { usePlayerStore } from '@/stores/playerStore'
 import { AudioDuration } from '@/components/player/AudioDuration'
@@ -32,6 +33,10 @@ interface ChartItem {
   rank: number
   play_count: number
   rank_change: number | null
+  /** 이 기간에 30초 이상 들은 서로 다른 사람 수(기간별 차트일 때) */
+  period_listeners?: number
+  /** 급상승: 직전 기간보다 늘어난 청취자 수 */
+  rising_gain?: number
   track: Track & {
     album: Album & {
       artist: Artist
@@ -41,7 +46,7 @@ interface ChartItem {
 
 interface ChartClientProps {
   initialChartItems: ChartItem[]
-  periodType: 'daily' | 'weekly' | 'monthly'
+  periodType: 'daily' | 'weekly' | 'monthly' | 'rising'
   periodDate: string | null
   initialUserLikes: string[]
   isAdmin: boolean
@@ -88,6 +93,7 @@ export function ChartClient({
   }, [])
 
   const [localGenre, setLocalGenre] = useState(searchParams.get('genre') || 'All')
+  const [category, setCategory] = useState(searchParams.get('category') || '')
   const [uiLanguage, setUiLanguage] = useState('KO')
   const [currentPage, setCurrentPage] = useState(1)
   const [searchQuery, setSearchQuery] = useState('')
@@ -147,6 +153,7 @@ export function ChartClient({
       const lowerGenre = localGenre.toLowerCase()
       if (!albumGenres.some((g: string) => g.toLowerCase() === lowerGenre)) return false
     }
+    if (category && !((item.track as any).categories || []).includes(category)) return false
     if (searchQuery.trim() !== '') {
       const q = searchQuery.toLowerCase()
       const titleMatch = item.track.title?.toLowerCase().includes(q)
@@ -168,7 +175,7 @@ export function ChartClient({
   const totalPages = Math.ceil(sortedItems.length / itemsPerPage)
 
   // 탭 이동
-  const handleTabChange = (type: 'daily' | 'weekly' | 'monthly') => {
+  const handleTabChange = (type: 'daily' | 'weekly' | 'monthly' | 'rising') => {
     setCurrentPage(1)
     const params = new URLSearchParams(searchParams.toString())
     params.set('type', type)
@@ -291,6 +298,25 @@ export function ChartClient({
     handlePlayTrack(sortedItems[0].track)
   }
 
+  // 상황별 카테고리 — 같은 칩을 다시 누르면 해제. 주소에 남겨 뒤로가기·공유가 된다.
+  const handleCategoryChange = (id: string) => {
+    const next = category === id ? '' : id
+    setCategory(next)
+    setCurrentPage(1)
+    const params = new URLSearchParams(searchParams.toString())
+    if (next) params.set('category', next)
+    else params.delete('category')
+    router.replace(`/charts?${params.toString()}`, { scroll: false })
+  }
+
+  // 랜덤 듣기 — 지금 보이는 목록에서 무작위 곡부터, 대기열도 섞어서 재생
+  const handleShuffleAll = () => {
+    if (sortedItems.length === 0) return
+    if (!usePlayerStore.getState().isShuffle) usePlayerStore.getState().toggleShuffle()
+    const pick = sortedItems[Math.floor(Math.random() * sortedItems.length)]
+    handlePlayTrack(pick.track)
+  }
+
   // 차트 데이터 강제 수동 빌드 (API 호출)
   const handleGenerateChart = async () => {
     if (isGenerating) return
@@ -394,7 +420,7 @@ export function ChartClient({
 
           {/* 탭 컨트롤 */}
           <div className="flex bg-surface-container-low border border-outline-variant/20 p-1 rounded-xl shrink-0">
-            {(['daily', 'weekly', 'monthly'] as const).map((tab) => (
+            {(['daily', 'weekly', 'monthly', 'rising'] as const).map((tab) => (
               <button
                 key={tab}
                 onClick={() => handleTabChange(tab)}
@@ -405,12 +431,30 @@ export function ChartClient({
                 }`}
               >
                 {uiLanguage === 'KO' 
-                  ? (tab === 'daily' ? '일간' : tab === 'weekly' ? '주간' : '월간')
-                  : (tab === 'daily' ? 'Daily' : tab === 'weekly' ? 'Weekly' : 'Monthly')}
+                  ? (tab === 'daily' ? '일간' : tab === 'weekly' ? '주간' : tab === 'monthly' ? '월간' : '급상승')
+                  : (tab === 'daily' ? 'Daily' : tab === 'weekly' ? 'Weekly' : tab === 'monthly' ? 'Monthly' : 'Rising')}
               </button>
             ))}
           </div>
         </div>
+      </section>
+
+      {/* 상황별 카테고리 — 줄바꿈으로 전부 보이게(가로 스크롤 없음) */}
+      <section aria-label="상황별 차트" className="flex flex-wrap gap-2">
+        {CHART_CATEGORIES.map((c) => (
+          <button
+            key={c.id}
+            onClick={() => handleCategoryChange(c.id)}
+            aria-pressed={category === c.id}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors duration-200 border cursor-pointer ${
+              category === c.id
+                ? 'bg-primary/15 border-primary/40 text-primary'
+                : 'bg-surface-container-low border-outline-variant/10 text-on-surface-variant hover:text-on-surface hover:border-white/[0.12]'
+            }`}
+          >
+            {c.ko}
+          </button>
+        ))}
       </section>
 
       {/* 카테고리 (장르) 필터 - 임시 숨김 처리 */}
@@ -440,6 +484,14 @@ export function ChartClient({
           >
             <Play className="w-3.5 h-3.5 fill-current" />
             {uiLanguage === 'KO' ? '1위부터 재생' : uiLanguage === 'JA' ? '1位から再生' : 'Play from Top 1'}
+          </button>
+          <button
+            onClick={handleShuffleAll}
+            disabled={sortedItems.length === 0}
+            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container-lowest border border-outline-variant/20 hover:border-primary/40 text-on-surface font-bold text-xs active:scale-95 transition-all disabled:opacity-50 cursor-pointer shrink-0"
+          >
+            <Shuffle className="w-3.5 h-3.5" />
+            {uiLanguage === 'KO' ? '랜덤 듣기' : uiLanguage === 'JA' ? 'ランダム再生' : 'Shuffle'}
           </button>
           
           <div className="relative flex-1 sm:flex-none">
@@ -575,6 +627,11 @@ export function ChartClient({
                       {/* 재생수 */}
                       <td className="py-4 px-6 text-right font-mono text-on-surface-variant/80 text-xs">
                         {formatCount(playCount)}
+                        {item.period_listeners !== undefined && item.period_listeners > 0 && (
+                          <div className="text-[10px] text-primary/80 font-sans">
+                            {item.rising_gain !== undefined ? `+${item.rising_gain}명` : `${item.period_listeners}명`}
+                          </div>
+                        )}
                       </td>
  
                       {/* 좋아요 및 담기 */}
@@ -616,11 +673,18 @@ export function ChartClient({
               ) : (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-on-surface-variant/60">
-                    <p className="font-medium text-sm text-on-surface-variant">{uiLanguage === 'KO' ? '집계된 차트 데이터가 없습니다.' : uiLanguage === 'JA' ? 'チャートデータがありません。' : 'No chart data available.'}</p>
-                    {isAdmin ? (
+                    <p className="font-medium text-sm text-on-surface-variant">
+                      {category
+                        ? '이 상황에 맞는 곡이 아직 없어요.'
+                        : periodType === 'rising'
+                        ? '아직 급상승한 곡이 없어요. 곡이 더 들리면 여기에 나타나요.'
+                        : (uiLanguage === 'KO' ? '집계된 차트 데이터가 없습니다.' : uiLanguage === 'JA' ? 'チャートデータがありません。' : 'No chart data available.')}
+                    </p>
+                    {category && (
+                      <p className="text-xs text-on-surface-variant/70 mt-1">내 곡을 차트에 올릴 때 상황 카테고리를 골라 보세요.</p>
+                    )}
+                    {!category && isAdmin && periodType !== 'rising' && (
                       <p className="text-xs text-zinc-650 mt-1">{uiLanguage === 'KO' ? '상단의 \'차트 집계 갱신\' 버튼을 눌러 실시간으로 차트를 만들어보세요.' : uiLanguage === 'JA' ? 'クリック ' : 'Click "Refresh Chart" above to generate chart in real-time.'}</p>
-                    ) : (
-                      <p className="text-xs text-zinc-650 mt-1">{uiLanguage === 'KO' ? '관련 스케줄러 배치 또는 어드민의 집계 갱신 처리가 필요합니다.' : uiLanguage === 'JA' ? 'スケジューラバッチまたは管理者のチャート生成が必要です。' : 'Requires scheduler batch or admin chart generation.'}</p>
                     )}
                   </td>
                 </tr>
