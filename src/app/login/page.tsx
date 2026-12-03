@@ -141,15 +141,18 @@ function LoginContent() {
       <div className="hidden lg:flex flex-col w-1/2 p-12 xl:p-16 justify-between relative overflow-hidden select-none cursor-default">
 
         <div className="absolute inset-0 z-0">
-          <Image
-            src={withBase('/images/auth-cookie-3d.webp')}
-            alt=""
-            aria-hidden="true"
-            fill
-            className="object-cover [object-position:70%_30%]"
-            priority
-            unoptimized={true}
-          />
+          {/* 그림 상자는 위에 붙인 78% 높이 — 가로 그림을 세로 긴 패널에 cover 로 채우면 위치값이 안 먹어 얼굴이 아래로 처진다(대표 2026-12-04). 상자를 줄이면 그림이 같이 줄어 얼굴이 올라가고, 아래 빈자리는 바로 밑 어두운 그라데이션이 덮는다 */}
+          <div className="absolute inset-x-0 top-0 h-[78%]">
+            <Image
+              src={withBase('/images/auth-cookie-3d.webp')}
+              alt=""
+              aria-hidden="true"
+              fill
+              className="object-cover [object-position:70%_30%]"
+              priority
+              unoptimized={true}
+            />
+          </div>
           {/* 위는 로고만 읽히게 살짝, 아래 절반은 글자 자리라 바탕색까지 눌러 덮는다 — 캐릭터 얼굴(위·가운데)은 살린다 */}
           <div className="absolute inset-0 bg-gradient-to-b from-[#0d0d0d]/80 via-[#0d0d0d]/10 via-35% to-transparent to-50%" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0d0d0d] from-35% via-[#0d0d0d]/85 via-50% to-transparent to-70%" />
