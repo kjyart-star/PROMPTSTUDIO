@@ -23,7 +23,11 @@ export async function runSettlement(month: string, adminUserId: string | null) {
   if (!db) return { ok: false as const, error: '서비스 키가 없어요.' }
   const settings = await getSettings()
 
-  const { data: inputs, error } = await db.rpc('settlement_inputs', { p_from: range.from, p_to: range.to })
+  // 정산 대상 필터(로그인 계정만·관리자 곡 제외·올리기 곡만·공개·권리 보류 없음)는 v2 함수가 건다.
+  // v2 가 아직 없는 DB 에서는 예전 함수로 돌아가지 않고 멈춘다 — 필터 없이 돈이 나가면 안 되기 때문(이벤트 중엔 금액 0 이라 비율만 기록).
+  const f = settings.settlementFilter
+  let { data: inputs, error } = await db.rpc('settlement_inputs_v2', { p_from: range.from, p_to: range.to, p_logged_in_only: f.loggedInOnly, p_exclude_admin: f.excludeAdmin, p_upload_only: f.uploadOnly })
+  if (error && isEventOpen(settings)) ({ data: inputs, error } = await db.rpc('settlement_inputs', { p_from: range.from, p_to: range.to }))
   if (error) return { ok: false as const, error: '집계를 읽지 못했어요.' }
   const rows: SettlementInput[] = ((inputs ?? []) as any[]).map((r) => ({
     creator_id: r.creator_id, song_id: r.song_id, valid_plays: Number(r.valid_plays), listeners: Number(r.listeners),

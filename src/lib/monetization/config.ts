@@ -41,6 +41,13 @@ export const MONETIZATION = {
     monthlyPoolKrw: null as number | null, // 이번 달 정산 풀(원)
     carryoverMinKrw: null as number | null, // 이월 기준 금액(원)
   },
+
+  /** 정산 대상 곡·청취자 필터(설계 문서 §4-3) — 관리자가 설정에서 바꿀 수 있다 */
+  settlementFilter: {
+    loggedInOnly: true, // 로그인한 계정의 재생만(비로그인 IP 청취자는 재생 수 표시에만)
+    excludeAdmin: true, // 운영자(관리자) 계정 곡 제외
+    uploadOnly: true, // 올리기 곡만(스튜디오에서 만든 곡은 대표 결정 전까지 제외)
+  },
 } as const
 
 export type EventState = { active: boolean; endsOn: string | null }

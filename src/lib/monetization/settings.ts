@@ -7,6 +7,7 @@ export type MonetizationSettings = {
   eventEndsOn: string | null
   prices: { listenerSupport: number | null; creatorPlus: number | null }
   settlement: { revenueShareRate: number | null; monthlyPoolKrw: number | null; carryoverMinKrw: number | null }
+  settlementFilter: { loggedInOnly: boolean; excludeAdmin: boolean; uploadOnly: boolean }
 }
 
 export const defaultSettings = (): MonetizationSettings => ({
@@ -14,6 +15,7 @@ export const defaultSettings = (): MonetizationSettings => ({
   eventEndsOn: MONETIZATION.eventEndsOn,
   prices: { ...MONETIZATION.prices },
   settlement: { ...MONETIZATION.settlement },
+  settlementFilter: { ...MONETIZATION.settlementFilter },
 })
 
 const intOrNull = (v: unknown, max: number): number | null | undefined => {
@@ -53,6 +55,14 @@ export function mergeSettings(cur: MonetizationSettings, patch: unknown): { ok: 
       const v = intOrNull(p.settlement[k], 100_000_000_000)
       if (v === undefined) return { ok: false, error: '금액은 0 이상의 정수(원)여야 해요.' }
       next.settlement[k] = v
+    }
+  }
+  if (p.settlementFilter) {
+    for (const k of ['loggedInOnly', 'excludeAdmin', 'uploadOnly'] as const) {
+      if (k in p.settlementFilter) {
+        if (typeof p.settlementFilter[k] !== 'boolean') return { ok: false, error: '정산 대상 필터 값이 올바르지 않아요.' }
+        next.settlementFilter[k] = p.settlementFilter[k]
+      }
     }
   }
   return { ok: true, value: next }

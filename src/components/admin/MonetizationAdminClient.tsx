@@ -8,7 +8,7 @@ type Held = { id: string; user_id: string; title: string; created_at: string; re
 type Reported = { song_id: string; title: string; count: number; reasons: Record<string, number>; last: string; is_published: boolean; review: string | null }
 type Log = { id: number; user_id: string; title: string; verdict: string; reasons: { message: string }[]; appealed: boolean; created_at: string }
 type Run = { id: number; month: string; pool_krw: number | null; rate: number | null; total_valid: number; mode: string; anomalies: { code: string; creator_id: string; detail: string }[]; created_at: string }
-type Settings = { eventActive: boolean; eventEndsOn: string | null; prices: { listenerSupport: number | null; creatorPlus: number | null }; settlement: { revenueShareRate: number | null; monthlyPoolKrw: number | null; carryoverMinKrw: number | null } }
+type Settings = { eventActive: boolean; eventEndsOn: string | null; prices: { listenerSupport: number | null; creatorPlus: number | null }; settlement: { revenueShareRate: number | null; monthlyPoolKrw: number | null; carryoverMinKrw: number | null }; settlementFilter?: { loggedInOnly: boolean; excludeAdmin: boolean; uploadOnly: boolean } }
 
 const card = 'rounded-2xl border border-[#232323] bg-[#161616] p-5'
 const input = 'rounded-lg border border-[#262626] bg-[#0f0f0f] px-3 py-2 text-sm text-white w-full'
@@ -123,6 +123,7 @@ function SettingsForm({ s, busy, onSave, num }: { s: Settings; busy: boolean; on
     listenerSupport: s.prices.listenerSupport?.toString() ?? '', creatorPlus: s.prices.creatorPlus?.toString() ?? '',
     rate: s.settlement.revenueShareRate?.toString() ?? '', pool: s.settlement.monthlyPoolKrw?.toString() ?? '', carry: s.settlement.carryoverMinKrw?.toString() ?? '',
   })
+  const [flt, setFlt] = useState(s.settlementFilter ?? { loggedInOnly: true, excludeAdmin: true, uploadOnly: true })
   const field = (label: string, k: keyof typeof f, hint: string) => (
     <div><label className="block text-[11px] font-bold text-zinc-400 mb-1" htmlFor={`set-${k}`}>{label}</label><input id={`set-${k}`} className={input} value={String(f[k])} onChange={(e) => setF({ ...f, [k]: e.target.value })} /><p className="text-[10px] text-zinc-600 mt-0.5">{hint}</p></div>
   )
@@ -137,7 +138,11 @@ function SettingsForm({ s, busy, onSave, num }: { s: Settings; busy: boolean; on
         {field('이번 달 정산 풀 — 멤버십 순매출(원)', 'pool', '비우면 금액 없이 비율만 기록')}
         {field('이월 기준 금액(원)', 'carry', '이 금액 미만이면 다음 달로 이월')}
       </div>
-      <button disabled={busy} onClick={() => onSave({ eventActive: f.eventActive, eventEndsOn: f.eventEndsOn.trim() || null, prices: { listenerSupport: num(f.listenerSupport), creatorPlus: num(f.creatorPlus) }, settlement: { revenueShareRate: num(f.rate), monthlyPoolKrw: num(f.pool), carryoverMinKrw: num(f.carry) } })} className="px-4 py-2 rounded-lg bg-primary text-black text-xs font-black cursor-pointer disabled:opacity-40">저장</button>
+      <fieldset className="space-y-1.5"><legend className="text-[11px] font-bold text-zinc-400 mb-1">정산 대상 필터</legend>
+        {([['loggedInOnly', '로그인한 계정의 재생만 센다 (비로그인은 재생 수 표시에만)'], ['excludeAdmin', '운영자(관리자) 계정의 곡은 제외'], ['uploadOnly', '올리기 곡만 (스튜디오 생성곡은 제외)']] as const).map(([k, label]) => (
+          <label key={k} className="flex items-center gap-2 text-xs text-zinc-200 cursor-pointer"><input type="checkbox" checked={flt[k]} onChange={(e) => setFlt({ ...flt, [k]: e.target.checked })} />{label}</label>))}
+      </fieldset>
+      <button disabled={busy} onClick={() => onSave({ settlementFilter: flt, eventActive: f.eventActive, eventEndsOn: f.eventEndsOn.trim() || null, prices: { listenerSupport: num(f.listenerSupport), creatorPlus: num(f.creatorPlus) }, settlement: { revenueShareRate: num(f.rate), monthlyPoolKrw: num(f.pool), carryoverMinKrw: num(f.carry) } })} className="px-4 py-2 rounded-lg bg-primary text-black text-xs font-black cursor-pointer disabled:opacity-40">저장</button>
     </div>
   )
 }
