@@ -35,7 +35,7 @@ const body = (durationSec: number) => ({
 })
 const run = (file: Buffer, b: any) => {
   const calls: string[] = []
-  vi.stubGlobal('fetch', vi.fn(async (u: string, init?: any) => { calls.push(`${init?.method ?? 'GET'} ${u}`); return u.includes('op=move') ? new Response('Moved') : new Response(file) }))
+  vi.stubGlobal('fetch', vi.fn(async (u: string, init?: any) => { calls.push(`${init?.method ?? 'GET'} ${u}`); return u.includes('op=move') ? new Response('Moved') : new Response(new Uint8Array(file)) }))
   return POST(new Request('https://x.test/api', { method: 'POST', body: JSON.stringify(b) })).then(async (r) => ({ json: await r.json(), calls }))
 }
 
