@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { adminDb, isResponse, requireAdminUser } from '@/lib/monetization/server'
+import { R2_WORKER_ORIGIN, isStagedKey, signTicket } from '@/lib/r2Ticket'
 
 /** 관리자 한눈에: 심사 보류 목록·신고 많은 곡·최근 심사 원장 */
 export async function GET() {
@@ -24,8 +25,10 @@ export async function GET() {
   const { data: log } = await db.from('upload_reviews').select('id, user_id, song_id, title, verdict, reasons, appealed, created_at').order('id', { ascending: false }).limit(100)
   // 보류 곡 미리듣기용 서명 주소(10분)
   const heldOut = await Promise.all((held ?? []).map(async (h: any) => {
-    const s = h.audio_url ? await db.storage.from('tracks').createSignedUrl(h.audio_url, 600) : null
-    return { id: h.id, user_id: h.user_id, title: h.title, created_at: h.created_at, reasons: h.form?.review_reasons ?? [], ai_tools: h.form?.ai_tools ?? [], appeal_note: h.form?.appeal_note ?? null, audio: s?.data?.signedUrl ?? null }
+    const staged = typeof h.audio_url === 'string' && isStagedKey(h.audio_url)
+    const s = h.audio_url && !staged ? await db.storage.from('tracks').createSignedUrl(h.audio_url, 600) : null
+    const stagedUrl = staged ? `${R2_WORKER_ORIGIN}/${h.audio_url}?t=${signTicket('get', h.audio_url, 600)}` : null
+    return { id: h.id, user_id: h.user_id, title: h.title, created_at: h.created_at, reasons: h.form?.review_reasons ?? [], ai_tools: h.form?.ai_tools ?? [], appeal_note: h.form?.appeal_note ?? null, audio: stagedUrl ?? s?.data?.signedUrl ?? null }
   }))
   return NextResponse.json({
     held: heldOut,

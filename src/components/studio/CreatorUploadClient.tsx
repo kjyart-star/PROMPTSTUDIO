@@ -8,7 +8,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Upload, ShieldCheck, Loader2, AlertTriangle, CheckCircle2, Clock, BookOpen } from 'lucide-react'
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/client'
 import { withBase } from '@/lib/basePath'
 import { CHART_CATEGORIES, MAX_CATEGORIES } from '@/lib/charts/categories'
 import { UPLOAD_COMMON_TOOLS } from '@/lib/monetization/uploadRules'
@@ -109,7 +108,8 @@ export function CreatorUploadClient({ user }: { user: { id: string } | null }) {
       const p = await prep.json()
       if (!prep.ok) throw new Error(p.error || '올릴 수 없어요.')
       setBusy('파일을 올리는 중')
-      const { error: upErr } = await createClient().storage.from('tracks').uploadToSignedUrl(p.path, p.token, file, { contentType: p.contentType })
+      const put = await fetch(p.uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': p.contentType } }).catch(() => null)
+      const upErr = put && put.ok ? null : new Error('upload failed')
       if (upErr) throw new Error('파일을 올리지 못했어요. 잠시 뒤 다시 시도해 주세요.')
       pathRef.current = p.path
       setBusy('자동 심사 중')

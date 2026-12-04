@@ -5,6 +5,7 @@ import { reviewUpload, type Reason } from '@/lib/monetization/review'
 import { sanitizeAiCredit, sanitizeTools, uploadPathOk } from '@/lib/monetization/uploadRules'
 import { sanitizeCategories } from '@/lib/charts/categories'
 import { hit } from '@/lib/rateLimit'
+import { R2_WORKER_ORIGIN, signTicket, toQuarantineKey } from '@/lib/r2Ticket'
 
 /** 소리 파일의 첫 바이트가 mp3·wav 모양인가(확장자만 바꾼 다른 파일 거르기) */
 function magicOk(ext: string, b: Buffer): boolean {
@@ -12,9 +13,31 @@ function magicOk(ext: string, b: Buffer): boolean {
   return b.length > 3 && (b.toString('ascii', 0, 3) === 'ID3' || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0))
 }
 
+/** 올린 파일 읽기 — R2(새 올리기)는 서버가 발급한 읽기 표로, 옛 올리기(`audio/`)는 저장소에서 */
+async function readUploaded(db: NonNullable<ReturnType<typeof adminDb>>, path: string): Promise<Buffer | null> {
+  if (path.startsWith('uploads/')) {
+    const t = signTicket('get', path, 120)
+    if (!t) return null
+    const res = await fetch(`${R2_WORKER_ORIGIN}/${path}?t=${t}`, { cache: 'no-store' }).catch(() => null)
+    return res?.ok ? Buffer.from(await res.arrayBuffer()) : null
+  }
+  const dl = await db.storage.from('tracks').download(path)
+  return dl.error || !dl.data ? null : Buffer.from(await dl.data.arrayBuffer())
+}
+
+/** 반려 파일을 격리 위치(quarantine/)로 옮긴다 — 실패하면 원래 위치 그대로(파일은 어디에도 지우지 않는다) */
+async function quarantine(path: string): Promise<string> {
+  if (!path.startsWith('uploads/')) return path
+  const to = toQuarantineKey(path)
+  const t = signTicket('move', path, 120, to)
+  if (!t) return path
+  const res = await fetch(`${R2_WORKER_ORIGIN}/${path}?op=move&to=${encodeURIComponent(to)}&t=${t}`, { method: 'POST' }).catch(() => null)
+  return res?.ok ? to : path
+}
+
 /**
  * 내 곡 올리기 2단계 — 자동 심사 후 기록.
- * 파일은 서버가 다시 내려받아 크기·확인값(SHA-256)·형식을 직접 잰다(클라이언트 값은 믿지 않는다).
+ * 파일은 서버가 R2 에서 다시 내려받아 크기·확인값(SHA-256)·형식을 직접 잰다(클라이언트 값은 믿지 않는다).
  * 통과·보류는 곡으로 만들고(비공개), 반려는 곡을 만들지 않고 사유만 원장에 남긴다(파일은 이의 제기용으로 보관).
  */
 export async function POST(request: Request) {
@@ -33,9 +56,8 @@ export async function POST(request: Request) {
   const { data: seen } = await db.from('upload_reviews').select('id').eq('audio_path', path).limit(1)
   if (seen?.length) return NextResponse.json({ error: '이미 처리된 업로드예요.' }, { status: 409 })
 
-  const dl = await db.storage.from('tracks').download(path)
-  if (dl.error || !dl.data) return NextResponse.json({ error: '올린 파일을 찾지 못했어요. 다시 올려 주세요.' }, { status: 400 })
-  const buf = Buffer.from(await dl.data.arrayBuffer())
+  const buf = await readUploaded(db, path)
+  if (!buf) return NextResponse.json({ error: '올린 파일을 찾지 못했어요. 다시 올려 주세요.' }, { status: 400 })
   const sha256 = createHash('sha256').update(buf).digest('hex')
   const size = buf.length
 
@@ -75,7 +97,8 @@ export async function POST(request: Request) {
   if (dup) { result.verdict = 'reject'; reasons.unshift({ code: 'duplicate', message: '이미 올라와 있는 파일이에요.' }) }
 
   if (result.verdict === 'reject') {
-    const { data: rv } = await db.from('upload_reviews').insert({ user_id: a.user.id, title: title || '(제목 없음)', audio_path: path, sha256, verdict: 'reject', reasons, payload }).select('id').single()
+    const kept = await quarantine(path)
+    const { data: rv } = await db.from('upload_reviews').insert({ user_id: a.user.id, title: title || '(제목 없음)', audio_path: kept, sha256, verdict: 'reject', reasons, payload }).select('id').single()
     return NextResponse.json({ verdict: 'reject', reasons, reviewId: rv?.id ?? null })
   }
 

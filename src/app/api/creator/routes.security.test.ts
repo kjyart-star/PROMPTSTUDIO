@@ -34,9 +34,12 @@ import { POST as report } from '../songs/report/route'
 import { GET as wlGet, POST as wlPost } from '../membership/waitlist/route'
 import { GET as admSettingsGet, PUT as admSettingsPut } from '../admin/monetization/settings/route'
 import { GET as admOverview } from '../admin/monetization/overview/route'
+import { GET as admCleanGet, POST as admCleanPost } from '../admin/monetization/cleanup/route'
 import { POST as admReview } from '../admin/monetization/review/route'
 import { GET as admRunsGet, POST as admRunPost } from '../admin/monetization/settlement/route'
 import { resetBuckets } from '@/lib/rateLimit'
+
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-key'
 
 const SHA = 'b'.repeat(64)
 const req = (body: any = {}) => new Request('https://x.test/api', { method: 'POST', body: JSON.stringify(body) })
@@ -59,6 +62,7 @@ describe('관리자 전용은 비로그인·일반 사용자 모두 403', () => 
   const calls: [string, () => Promise<Response>][] = [
     ['settings GET', () => admSettingsGet()], ['settings PUT', () => admSettingsPut(req({ eventActive: false }))],
     ['overview', () => admOverview()], ['review', () => admReview(req({ songId: 'x', action: 'approve' }))],
+    ['cleanup GET', () => admCleanGet()], ['cleanup POST', () => admCleanPost(req({ reviewId: 1 }))],
     ['runs GET', () => admRunsGet()], ['run POST', () => admRunPost(req({ month: '2026-12' }))],
   ]
   it.each(calls)('비로그인 %s', async (_n, call) => { expect((await call()).status).toBe(403) })
@@ -81,11 +85,15 @@ describe('업로드 입력 검증', () => {
   it('정상이면 본인 경로로 주소 발급', async () => {
     const r = await prepare(req({ ext: 'mp3', size: 1000, sha256: SHA }))
     expect(r.status).toBe(200)
-    expect((await r.json()).path).toMatch(/^audio\/u1\/upload-[0-9a-f-]+\.mp3$/)
+    const j = await r.json()
+    expect(j.path).toMatch(/^uploads\/u1\/upload-[0-9a-f-]+\.mp3$/)
+    expect(j.uploadUrl).toContain('cookiemusic-cdn.kjyart.workers.dev/uploads/u1/')
+    expect(j.uploadUrl).toMatch(/\?t=\d+\.[0-9a-f]{64}$/)
   })
   it('남의 경로·엉뚱한 경로로는 심사를 못 건다(400)', async () => {
     expect((await commit(req({ path: 'audio/other/upload-1.mp3' }))).status).toBe(400)
     expect((await commit(req({ path: 'audio/u1/../other/upload-1.mp3' }))).status).toBe(400)
+    expect((await commit(req({ path: 'uploads/other/upload-1.mp3' }))).status).toBe(400)
   })
   it('남의 심사 기록에는 이의 제기 불가(404)', async () => {
     ROWS.upload_reviews = null

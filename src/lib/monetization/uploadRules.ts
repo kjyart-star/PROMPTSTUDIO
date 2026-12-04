@@ -48,6 +48,6 @@ export function sanitizeAiCredit(input: unknown): AiCredit | null {
 
 export const UPLOAD_COMMON_TOOLS = ['Suno', 'Udio', 'ACE-Step', 'ElevenLabs Music', 'Stable Audio', 'Mureka', 'Riffusion', 'Soundraw', '직접 작곡·연주']
 
-/** 파일 경로는 서버가 정한 형태만 받는다 */
+/** 파일 경로는 서버가 정한 형태만 받는다(새 올리기 = R2 `uploads/`, 옛 올리기 = 저장소 `audio/`) */
 export const uploadPathOk = (userId: string, path: unknown): path is string =>
-  typeof path === 'string' && path.startsWith(`audio/${userId}/upload-`) && !path.includes('..') && /\.(mp3|wav)$/.test(path)
+  typeof path === 'string' && (path.startsWith(`uploads/${userId}/upload-`) || path.startsWith(`audio/${userId}/upload-`)) && !path.includes('..') && /\.(mp3|wav)$/.test(path)

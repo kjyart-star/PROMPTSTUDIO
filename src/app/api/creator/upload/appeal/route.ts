@@ -18,6 +18,8 @@ export async function POST(request: Request) {
   if (rv.verdict !== 'reject' && rv.verdict !== 'hidden') return NextResponse.json({ error: '이의 제기할 수 없는 상태예요.' }, { status: 409 })
   if (rv.appealed) return NextResponse.json({ error: '이의 제기는 한 번만 할 수 있어요.' }, { status: 409 })
 
+  if (rv.verdict === 'reject' && !rv.audio_path) return NextResponse.json({ error: '보관 기간이 지나 파일이 정리됐어요. 파일을 다시 올려 주세요.' }, { status: 410 })
+
   // 먼저 표시를 걸어 중복 제출을 막는다(1회)
   const { data: marked } = await db.from('upload_reviews').update({ appealed: true }).eq('id', rv.id).eq('appealed', false).select('id')
   if (!marked?.length) return NextResponse.json({ error: '이의 제기는 한 번만 할 수 있어요.' }, { status: 409 })

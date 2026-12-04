@@ -2,6 +2,7 @@ import { createClient as createServerClient } from '@/lib/supabase/server'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { CDN_ORIGINS, audioUrlVariants } from '@/lib/publicTrack'
+import { R2_WORKER_ORIGIN, isStagedKey, signTicket } from '@/lib/r2Ticket'
 
 export async function GET(request: Request) {
   try {
@@ -59,6 +60,13 @@ export async function GET(request: Request) {
 
     if (!isAllowed) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    // 2-1. 올리기 임시 위치(R2 `uploads/`·`quarantine/`)의 비공개 곡 — 주인·관리자 미리듣기는 짧은 읽기 표가 붙은 주소로
+    if (isStagedKey(filePath) && !trackData?.is_published) {
+      const t = signTicket('get', filePath, 3600)
+      if (!t) return NextResponse.json({ error: 'unavailable' }, { status: 503 })
+      return NextResponse.json({ signedUrl: `${R2_WORKER_ORIGIN}/${filePath}?t=${t}` })
     }
 
     // 3. Published tracks are served from R2 through the CDN worker (public, free egress,

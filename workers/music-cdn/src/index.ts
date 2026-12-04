@@ -7,7 +7,7 @@
  * 반복 재생이 R2 를 다시 때리지 않게 한다.
  */
 
-import { isPublicKey, type GateEnv } from './gate';
+import { checkTicket, isPublicKey, type GateEnv } from './gate';
 
 interface Env extends GateEnv {
   TRACKS: R2Bucket;
@@ -96,15 +96,47 @@ export default {
 
     if (request.method === 'OPTIONS') {
       const headers = corsHeaders(origin);
-      headers.set('access-control-allow-methods', 'GET, HEAD, OPTIONS');
+      headers.set('access-control-allow-methods', 'GET, HEAD, PUT, OPTIONS');
       headers.set('access-control-allow-headers', 'range, content-type');
       headers.set('access-control-max-age', '86400');
       return new Response(null, { status: 204, headers });
     }
 
+    // 올리기·이동·삭제 — 앱이 발급한 표(t)가 있어야 하고, 올리기는 이미 있는 키를 덮어쓰지 않는다.
+    // 삭제는 앱이 「격리(quarantine/)」 키에만 표를 내준다(관리자 버튼). 공개 곡 파일은 이 경로로 지워지지 않는다.
+    const ticket = url.searchParams.get('t') ?? '';
+    if (request.method === 'PUT') {
+      const len = Number(request.headers.get('content-length') ?? '0');
+      if (!ticket || !(len > 0)) return new Response('Bad Request', { status: 400, headers: corsHeaders(origin) });
+      if (!(await checkTicket('put', key, ticket, env, { len }))) return new Response('Forbidden', { status: 403, headers: corsHeaders(origin) });
+      const ext = key.split('.').pop()?.toLowerCase() ?? '';
+      const done = await env.TRACKS.put(key, request.body, {
+        httpMetadata: { contentType: CONTENT_TYPE_BY_EXT[ext] ?? 'application/octet-stream' },
+        onlyIf: { etagDoesNotMatch: '*' },
+      });
+      return new Response(done ? 'Created' : 'Conflict', { status: done ? 201 : 409, headers: corsHeaders(origin) });
+    }
+    if (request.method === 'POST' && url.searchParams.get('op') === 'move') {
+      const to = url.searchParams.get('to') ?? '';
+      if (!ticket || !to) return new Response('Bad Request', { status: 400 });
+      if (!(await checkTicket('move', key, ticket, env, { to }))) return new Response('Forbidden', { status: 403 });
+      const src = await env.TRACKS.get(key);
+      if (!src) return new Response('Not Found', { status: 404 });
+      const put = await env.TRACKS.put(to, src.body, { httpMetadata: src.httpMetadata, onlyIf: { etagDoesNotMatch: '*' } });
+      if (!put) return new Response('Conflict', { status: 409 });
+      await env.TRACKS.delete(key); // 임시 위치의 같은 파일(옮기기 완료 뒤에만)
+      return new Response('Moved', { status: 200 });
+    }
+    if (request.method === 'DELETE') {
+      if (!ticket) return new Response('Bad Request', { status: 400 });
+      if (!(await checkTicket('delete', key, ticket, env))) return new Response('Forbidden', { status: 403 });
+      await env.TRACKS.delete(key);
+      return new Response('Deleted', { status: 200 });
+    }
+
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       const headers = corsHeaders(origin);
-      headers.set('allow', 'GET, HEAD, OPTIONS');
+      headers.set('allow', 'GET, HEAD, PUT, OPTIONS');
       return new Response('Method Not Allowed', { status: 405, headers });
     }
 
@@ -121,6 +153,31 @@ export default {
       const headers = baseHeaders(key, head, origin);
       headers.set('content-length', String(head.size));
       return new Response(null, { status: 200, headers });
+    }
+
+    // 표가 붙은 읽기(올리기 직후 서버 검사·주인 미리듣기) — 공개 곡이 아니어도 앱이 표를 확인하면 내준다. 캐시하지 않는다.
+    if (ticket) {
+      if (!(await checkTicket('get', key, ticket, env))) return new Response('Not Found', { status: 404, headers: corsHeaders(origin) });
+      const head = await env.TRACKS.head(key);
+      if (!head) return new Response('Not Found', { status: 404, headers: corsHeaders(origin) });
+      const rangeHeader = request.headers.get('range');
+      const parsed = rangeHeader ? parseRange(rangeHeader, head.size) : null;
+      if (parsed === 'unsatisfiable') {
+        const h = corsHeaders(origin);
+        h.set('content-range', `bytes */${head.size}`);
+        return new Response(null, { status: 416, headers: h });
+      }
+      const part = await env.TRACKS.get(key, parsed ? { range: parsed.r2 } : undefined);
+      if (!part) return new Response('Not Found', { status: 404, headers: corsHeaders(origin) });
+      const h = baseHeaders(key, part, origin);
+      h.set('cache-control', 'private, no-store');
+      if (parsed) {
+        h.set('content-length', String(parsed.end - parsed.start + 1));
+        h.set('content-range', `bytes ${parsed.start}-${parsed.end}/${head.size}`);
+        return new Response(part.body, { status: 206, headers: h });
+      }
+      h.set('content-length', String(head.size));
+      return new Response(part.body, { status: 200, headers: h });
     }
 
     // 비공개·정지 곡은 Cache API 도 R2 도 열기 전에 404 (감사 M-7) — 예전에 캐시된 사본도 나가지 않는다.

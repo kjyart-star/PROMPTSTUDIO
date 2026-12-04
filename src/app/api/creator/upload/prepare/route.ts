@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server'
 import { adminDb, isResponse, requireUser } from '@/lib/monetization/server'
 import { checkUploadFile, SHA256_RE, UPLOAD_TYPES } from '@/lib/monetization/uploadRules'
 import { hit } from '@/lib/rateLimit'
+import { R2_WORKER_ORIGIN, signTicket } from '@/lib/r2Ticket'
 
 /**
  * 내 곡 올리기 1단계 — 업로드 주소 발급.
- * 로그인·형식·용량·같은 파일 중복을 먼저 확인하고, 경로는 서버가 정한다(비공개 `tracks` 버킷).
+ * 로그인·형식·용량·같은 파일 중복을 먼저 확인하고, 경로는 서버가 정하고, 파일은 R2 로 바로 올라간다(Supabase 저장소는 쓰지 않는다 — 무료 1GB 보호).
  */
 export async function POST(request: Request) {
   const a = await requireUser()
@@ -23,8 +24,9 @@ export async function POST(request: Request) {
   const { data: dup } = await db.from('creator_uploads').select('song_id').eq('sha256', body.sha256).maybeSingle()
   if (dup) return NextResponse.json({ error: '이미 올라와 있는 파일이에요.', code: 'duplicate' }, { status: 409 })
 
-  const path = `audio/${a.user.id}/upload-${crypto.randomUUID()}.${body.ext}`
-  const { data, error } = await db.storage.from('tracks').createSignedUploadUrl(path)
-  if (error) return NextResponse.json({ error: '업로드 주소를 만들지 못했어요.' }, { status: 500 })
-  return NextResponse.json({ path, token: data.token, contentType: UPLOAD_TYPES[body.ext as string] })
+  const path = `uploads/${a.user.id}/upload-${crypto.randomUUID()}.${body.ext}`
+  const ticket = signTicket('put', path, 15 * 60)
+  if (!ticket) return NextResponse.json({ error: '업로드 주소를 만들지 못했어요.' }, { status: 500 })
+  const uploadUrl = `${R2_WORKER_ORIGIN}/${path}?t=${ticket}`
+  return NextResponse.json({ path, uploadUrl, contentType: UPLOAD_TYPES[body.ext as string] })
 }

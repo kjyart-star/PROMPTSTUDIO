@@ -12,7 +12,7 @@ type Settings = { eventActive: boolean; eventEndsOn: string | null; prices: { li
 
 const card = 'rounded-2xl border border-[#232323] bg-[#161616] p-5'
 const input = 'rounded-lg border border-[#262626] bg-[#0f0f0f] px-3 py-2 text-sm text-white w-full'
-const TABS = [['held', '심사 보류'], ['reports', '신고'], ['runs', '정산 회차'], ['settings', '설정값'], ['log', '심사 기록']] as const
+const TABS = [['held', '심사 보류'], ['reports', '신고'], ['runs', '정산 회차'], ['settings', '설정값'], ['cleanup', '정리 대기'], ['log', '심사 기록']] as const
 const MODE: Record<string, string> = { ratio_only: '비율만(풀 미정)', event_record: '이벤트 기록만', mock_pay: '모의 지급' }
 const VERDICT: Record<string, string> = { pass: '통과', reject: '반려', hold: '보류', hidden: '신고 숨김', appeal: '이의 제기', admin_approve: '관리자 통과', admin_reject: '관리자 반려', restore: '복구' }
 
@@ -28,14 +28,15 @@ export function MonetizationAdminClient() {
   const [ov, setOv] = useState<{ held: Held[]; reported: Reported[]; log: Log[] } | null>(null)
   const [runs, setRuns] = useState<Run[]>([])
   const [settings, setSettings] = useState<Settings | null>(null)
+  const [clean, setClean] = useState<{ keepDays: number; count: number; totalBytes: number; items: { id: number; title: string; size: number; created_at: string }[] } | null>(null)
   const [month, setMonth] = useState(() => new Date(Date.now() + 9 * 3600_000 - 20 * 86400_000).toISOString().slice(0, 7))
   const [msg, setMsg] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
     try {
-      const [o, r, s] = await Promise.all([api('/api/admin/monetization/overview'), api('/api/admin/monetization/settlement'), api('/api/admin/monetization/settings')])
-      setOv(o); setRuns(r.runs ?? []); setSettings(s)
+      const [o, r, s, c] = await Promise.all([api('/api/admin/monetization/overview'), api('/api/admin/monetization/settlement'), api('/api/admin/monetization/settings'), api('/api/admin/monetization/cleanup')])
+      setOv(o); setRuns(r.runs ?? []); setSettings(s); setClean(c)
     } catch (e: any) { setMsg(e.message) }
   }, [])
   useEffect(() => { load() }, [load])
@@ -96,6 +97,18 @@ export function MonetizationAdminClient() {
         </div>)}
 
       {tab === 'settings' && settings && <SettingsForm s={settings} busy={busy} onSave={saveSettings} num={num} />}
+
+      {tab === 'cleanup' && (
+        <div className={`${card} space-y-3`}>
+          <p className="text-xs text-zinc-400">반려된 파일은 {clean?.keepDays ?? 30}일 동안 따로 보관해요(이의 제기용). 기간이 지난 파일만 여기에 올라오고, 파일은 아래 버튼을 눌러야만 지워져요.</p>
+          <p className="text-sm font-black text-white">{clean?.count ?? 0}개 · {((clean?.totalBytes ?? 0) / 1024 / 1024).toFixed(1)}MB</p>
+          {clean?.items.length === 0 && <p className="text-xs text-zinc-500">정리할 파일이 없어요.</p>}
+          <ul className="space-y-2">{clean?.items.map((i) => (
+            <li key={i.id} className="flex items-center justify-between gap-3 text-xs text-zinc-200 border-t border-[#232323] pt-2">
+              <span>{i.title} · {(i.size / 1024 / 1024).toFixed(1)}MB · {i.created_at.slice(0, 10)}</span>
+              <button disabled={busy} onClick={() => { if (window.confirm('이 반려 파일을 지울까요? 되돌릴 수 없어요.')) act(() => api('/api/admin/monetization/cleanup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reviewId: i.id }) }), '파일을 정리했어요.') }} className="px-3 py-1.5 rounded-lg border border-rose-500/50 text-rose-400 font-black cursor-pointer disabled:opacity-40">지우기</button>
+            </li>))}</ul>
+        </div>)}
 
       {tab === 'log' && (
         <div className={card}><table className="w-full text-xs"><thead><tr className="text-zinc-500 text-left"><th className="py-1">시각</th><th>곡</th><th>판정</th><th>사유</th></tr></thead>
