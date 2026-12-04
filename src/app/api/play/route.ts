@@ -4,6 +4,7 @@ import crypto from 'crypto'
 import { hit } from '@/lib/rateLimit'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { judgeValidPlay, kstDayStartIso } from '@/lib/monetization/validPlay'
+import { DEVICE_COOKIE, hashDevice, readCookie, verifySession } from '@/lib/monetization/playSession'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -56,6 +57,9 @@ export async function POST(req: Request) {
         const listener = user?.id ?? `ip:${ip_hash}`
         let valid = false
         let suspect: string | null = null
+        let device_hash: string | null = null
+        let sessionStart: string | null = null
+        let sess_replay = false
         try {
           const { data: song } = await admin.from('song_history').select('user_id, is_published, form').eq('id', track_id).maybeSingle()
           if (song) {
@@ -68,11 +72,35 @@ export async function POST(req: Request) {
               .eq('song_id', track_id).eq('listener', listener).eq('valid', true).gte('played_at', dayStart)
             const { count: lastHour } = await admin.from('song_play_log').select('id', { count: 'exact', head: true })
               .eq('song_id', track_id).eq('listener', listener).eq('valid', true).gte('played_at', hourAgo)
+            // 기기 id(서버가 내려 준 쿠키)와 세션 표 — 유효 재생은 서버가 발급한 세션이 있어야 한다
+            const did = readCookie(req.headers.get('cookie'), DEVICE_COOKIE)
+            device_hash = did && /^[0-9a-f-]{36}$/i.test(did) ? hashDevice(did) : null
+            const sess = verifySession(body.session, track_id, listener, device_hash)
+            if (sess.ok) sessionStart = new Date(sess.startMs).toISOString()
+            // 같은 기기 id 에서 30일 안에 유효 재생을 한 다른 로그인 계정 수(+같은 IP 점수)
             let others = 0
+            let othersIp = 0
+            let overlapping = false
             if (user) {
-              const { data: dev } = await admin.from('song_play_log').select('listener')
-                .eq('song_id', track_id).eq('ip_hash', ip_hash).eq('valid', true).gte('played_at', dayStart).neq('listener', listener).limit(20)
-              others = new Set(((dev ?? []) as { listener: string }[]).map((r) => r.listener).filter((l) => !l.startsWith('ip:'))).size
+              if (device_hash) {
+                const since30 = new Date(Date.now() - 30 * 86400_000).toISOString()
+                const { data: dev } = await admin.from('song_play_log').select('listener')
+                  .eq('device_hash', device_hash).eq('valid', true).gte('played_at', since30).neq('listener', listener).limit(50)
+                others = new Set(((dev ?? []) as { listener: string }[]).map((r) => r.listener).filter((l) => !l.startsWith('ip:'))).size
+              }
+              const { data: ipRows } = await admin.from('song_play_log').select('listener, device_hash')
+                .eq('ip_hash', ip_hash).eq('valid', true).gte('played_at', dayStart).neq('listener', listener).limit(50)
+              othersIp = new Set(((ipRows ?? []) as { listener: string; device_hash: string | null }[])
+                .filter((r) => !r.listener.startsWith('ip:') && (!device_hash || r.device_hash !== device_hash)).map((r) => r.listener)).size
+            }
+            if (sess.ok) {
+              // 이 청취자의 다른 유효 재생 구간(시작~확인)과 겹치거나, 같은 세션 표를 다시 쓴 경우
+              const { count: dup } = await admin.from('song_play_log').select('id', { count: 'exact', head: true })
+                .eq('listener', listener).eq('song_id', track_id).eq('session_start', sessionStart)
+              if ((dup ?? 0) > 0) sess_replay = true
+              const { count: ov } = await admin.from('song_play_log').select('id', { count: 'exact', head: true })
+                .eq('listener', listener).eq('valid', true).gt('played_at', sessionStart!).lt('session_start', new Date().toISOString())
+              overlapping = (ov ?? 0) > 0
             }
             const r = judgeValidPlay({
               playedSec: duration_played,
@@ -83,15 +111,23 @@ export async function POST(req: Request) {
               playsToday: today ?? 0,
               validWithinHour: (lastHour ?? 0) > 0,
               otherAccountsSameDevice: others,
+              otherAccountsSameIp: othersIp,
+              session: isQualify ? (sess.ok ? 'ok' : sess.reason === 'missing' ? 'missing' : 'bad') : undefined,
+              serverElapsedSec: sess.ok ? (Date.now() - sess.startMs) / 1000 : undefined,
+              overlapping: overlapping || sess_replay,
             })
-            valid = r.valid
-            suspect = r.suspect
+            // 유효 재생은 「절반을 들은 확인 호출 + 서버 서명 세션」일 때만 — 30초 시점의 일반 기록은 항상 유효가 아니다
+            valid = r.valid && isQualify
+            suspect = isQualify ? r.suspect : null
           }
         } catch {
           valid = false
         }
         if (!isQualify || valid || suspect) {
-          await admin.from('song_play_log').insert({ song_id: track_id, listener, valid, suspect, ip_hash, played_sec: Math.floor(duration_played) })
+          const row = { song_id: track_id, listener, valid, suspect, ip_hash, played_sec: Math.floor(duration_played) }
+          // 새 열(device_hash·session_start)이 아직 없는 DB 에서도 기록이 끊기지 않게, 실패하면 옛 열만으로 다시 쓴다
+          const { error: insErr } = await admin.from('song_play_log').insert({ ...row, device_hash, session_start: isQualify ? sessionStart : null })
+          if (insErr) await admin.from('song_play_log').insert(row)
         }
       }
     } catch {

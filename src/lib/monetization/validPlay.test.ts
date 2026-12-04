@@ -38,4 +38,15 @@ describe('judgeValidPlay', () => {
   it('한국 시각 0시', () => {
     expect(kstDayStartIso(new Date('2026-12-04T20:00:00Z'))).toBe('2026-12-04T15:00:00.000Z')
   })
+  it('같은 IP 라도 기기 id 가 다르면 다계정 점수 문턱(5개) 전까지는 유효 — 공유 IP 정상 청취', () => {
+    expect(j({ otherAccountsSameIp: 4 }).valid).toBe(true)
+    expect(j({ otherAccountsSameIp: 5 })).toMatchObject({ valid: false, suspect: 'same-device' })
+  })
+  it('세션 표 검사: 없거나 틀리면 무효(의심 아님), 서버 경과 부족은 fast, 겹침은 overlap', () => {
+    expect(j({ session: 'missing' })).toMatchObject({ valid: false, reason: 'no-session', suspect: null })
+    expect(j({ session: 'bad' }).valid).toBe(false)
+    expect(j({ session: 'ok', serverElapsedSec: 10 })).toMatchObject({ valid: false, suspect: 'fast' })
+    expect(j({ session: 'ok', serverElapsedSec: 88 }).valid).toBe(true) // 필요 90초 − 허용 3초
+    expect(j({ session: 'ok', serverElapsedSec: 100, overlapping: true })).toMatchObject({ suspect: 'overlap' })
+  })
 })

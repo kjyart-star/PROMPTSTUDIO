@@ -311,10 +311,17 @@ export function PersistentPlayer({ hasMobileNav = false, hasSidePanel = false }:
   }, []);
 
   // 실제로 들은 시간(건너뛴 구간·음소거·일시정지 제외) — 유효 재생(정산 기준) 확인용
-  const listenedRef = useRef<{ id: string | null; sec: number; sent: boolean; last?: number }>({ id: null, sec: 0, sent: false });
+  const listenedRef = useRef<{ id: string | null; sec: number; sent: boolean; last?: number; session?: string | null }>({ id: null, sec: 0, sent: false });
   const trackListening = (el: HTMLAudioElement, id: string | undefined) => {
     const L = listenedRef.current;
-    if (L.id !== (id ?? null)) { L.id = id ?? null; L.sec = 0; L.sent = false; L.last = el.currentTime; }
+    if (L.id !== (id ?? null)) {
+      L.id = id ?? null; L.sec = 0; L.sent = false; L.last = el.currentTime; L.session = null
+      // 서버 서명 재생 세션 — 유효 재생 확인 때 함께 보낸다(서버 시계로 경과를 잰다)
+      if (id) {
+        fetch(withBase('/api/play/start'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track_id: id }) })
+          .then((r) => (r.ok ? r.json() : null)).then((d) => { if (L.id === id) L.session = d?.session ?? null }).catch(() => {})
+      }
+    }
     const delta = el.currentTime - (L.last ?? el.currentTime);
     L.last = el.currentTime;
     // 정상 재생이 만드는 시간 변화(0~1.5초)만 센다 — 건너뛰기·음소거·볼륨 0 은 세지 않는다
@@ -325,7 +332,7 @@ export function PersistentPlayer({ hasMobileNav = false, hasSidePanel = false }:
       fetch(withBase('/api/play'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ track_id: id, duration_played: Math.floor(L.sec), qualify: true, track_duration: Math.floor(el.duration || 0) || undefined }),
+        body: JSON.stringify({ track_id: id, duration_played: Math.floor(L.sec), qualify: true, session: L.session ?? undefined, track_duration: Math.floor(el.duration || 0) || undefined }),
       }).catch(() => {});
     }
   };
@@ -409,7 +416,7 @@ export function PersistentPlayer({ hasMobileNav = false, hasSidePanel = false }:
         onEnded={() => {
           const { repeatMode, next, _setIsPlaying } = usePlayerStore.getState();
           if (repeatMode === 'one') {
-            listenedRef.current = { id: listenedRef.current.id, sec: 0, sent: false };
+            listenedRef.current = { id: null, sec: 0, sent: false }; // 한 곡 반복 — 새 세션을 받는다
             if (audioRef.current) {
               audioRef.current.currentTime = 0;
               audioRef.current.play().catch(() => _setIsPlaying(false));
