@@ -1,6 +1,6 @@
 import { adminDb } from './server'
 import { getSettings, isEventOpen } from './settings'
-import { computeSettlement, type SettlementInput } from './settlement'
+import { computeSettlement, type Anomaly, type LedgerRow, type SettlementInput } from './settlement'
 
 /** 정산 월 문자열 'YYYY-MM' → KST 기준 [시작, 다음 달 시작) UTC ISO */
 export function monthRange(month: string): { from: string; to: string; first: string } | null {
@@ -10,6 +10,64 @@ export function monthRange(month: string): { from: string; to: string; first: st
   const from = new Date(Date.UTC(y, mo - 1, 1) - 9 * 3600_000)
   const to = new Date(Date.UTC(y, mo, 1) - 9 * 3600_000)
   return { from: from.toISOString(), to: to.toISOString(), first: `${m[1]}-${m[2]}-01` }
+}
+
+/** 소명 기한(일) — 이상치 보류가 생긴 날부터 */
+export const APPEAL_DAYS = 14
+
+type HoldRow = { id: number; creator_id: string; status: 'hold' | 'appealed' | 'released' | 'kept' }
+
+/**
+ * 이상치 자동 보류(설계 §3-4): 경보가 뜬 창작자의 그달 몫을 「보류」로 두고 소명 창을 연다.
+ * 다음 회차(재계산)에서 경보가 사라진 창작자는 자동 해제, 경보가 남고 소명이 들어온 건은 예외 대기열(사람)로 남는다.
+ * 관리자가 「유지」로 정한 건은 계속 보류. 표가 아직 없는 DB 에서는 건너뛴다. 보류 중인 창작자 id 집합을 돌려준다.
+ */
+export async function applyAnomalyHolds(db: ReturnType<typeof adminDb> & object, month: string, runId: number, anomalies: Anomaly[], now = Date.now()): Promise<Set<string>> {
+  const held = new Set<string>()
+  try {
+    const { data, error } = await db.from('settlement_holds').select('id, creator_id, status').eq('month', month)
+    if (error) return held
+    const existing = new Map(((data ?? []) as HoldRow[]).map((h) => [h.creator_id, h]))
+    const byCreator = new Map<string, Anomaly[]>()
+    for (const a of anomalies) byCreator.set(a.creator_id, [...(byCreator.get(a.creator_id) ?? []), a])
+    for (const [creator, list] of byCreator) {
+      const ex = existing.get(creator)
+      if (ex?.status === 'released') continue
+      const codes = Array.from(new Set(list.map((a) => a.code)))
+      const detail = list.map((a) => ({ code: a.code, song_id: a.song_id, detail: a.detail }))
+      if (ex) await db.from('settlement_holds').update({ run_id: runId, codes, detail }).eq('id', ex.id)
+      else await db.from('settlement_holds').insert({ month, creator_id: creator, run_id: runId, codes, detail, appeal_due: new Date(now + APPEAL_DAYS * 86400_000).toISOString() })
+      held.add(creator)
+    }
+    for (const ex of existing.values()) {
+      if (byCreator.has(ex.creator_id)) continue
+      if (ex.status === 'kept') { held.add(ex.creator_id); continue }
+      if (ex.status === 'hold' || ex.status === 'appealed') {
+        await db.from('settlement_holds').update({ status: 'released', resolved_at: new Date(now).toISOString(), resolve_note: '다시 계산한 회차에서 이상치가 사라져 자동 해제' }).eq('id', ex.id)
+      }
+    }
+  } catch { /* 표 없음 */ }
+  return held
+}
+
+/** 보류 중인 창작자의 지급 대상 줄(지급 대기·이월)을 「보류」 상태로 바꾼다 */
+export const markHeldRows = (rows: LedgerRow[], held: Set<string>): LedgerRow[] =>
+  rows.map((r) => (held.has(r.creator_id) && r.kind === 'creator' && (r.status === 'payout_pending' || r.status === 'carryover') ? { ...r, status: 'hold' as const } : r))
+
+/** 확정 회차가 있는 달을 다시 계산하면, 확정 회차와 새 회차의 창작자별 차액을 다음 달 조정 줄(±)로 남긴다(확정 정산서는 그대로) */
+export async function recordAdjustments(db: NonNullable<ReturnType<typeof adminDb>>, month: string, newRunId: number, newRows: LedgerRow[]): Promise<number> {
+  try {
+    const { data: fin } = await db.from('settlement_finalizations').select('run_id').eq('month', month).maybeSingle()
+    if (!fin || fin.run_id === newRunId) return 0
+    const { data: old } = await db.from('settlement_ledger').select('creator_id, gross_krw').eq('run_id', fin.run_id).eq('kind', 'creator')
+    const before = new Map(((old ?? []) as { creator_id: string; gross_krw: number }[]).map((r) => [r.creator_id, Number(r.gross_krw)]))
+    const after = new Map(newRows.filter((r) => r.kind === 'creator').map((r) => [r.creator_id, r.gross_krw]))
+    const [y, m] = month.split('-').map(Number)
+    const apply = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10) // 다음 달 1일
+    const out = Array.from(new Set([...before.keys(), ...after.keys()])).map((c) => ({ month, apply_month: apply, creator_id: c, amount_krw: (after.get(c) ?? 0) - (before.get(c) ?? 0), reason: '확정 뒤 다시 계산한 차액', from_run_id: newRunId })).filter((r) => r.amount_krw !== 0)
+    if (out.length) await db.from('settlement_adjustments').insert(out)
+    return out.length
+  } catch { return 0 }
 }
 
 /**
@@ -56,9 +114,13 @@ export async function runSettlement(month: string, adminUserId: string | null) {
     carry_min: settings.settlement.carryoverMinKrw, total_valid: out.total, mode: out.mode, anomalies: out.anomalies, created_by: adminUserId,
   }).select('id').single()
   if (runErr || !run) return { ok: false as const, error: '회차를 기록하지 못했어요.' }
-  if (out.rows.length) {
-    const { error: lerr } = await db.from('settlement_ledger').insert(out.rows.map((r) => ({ ...r, run_id: run.id, month: range.first })))
+  // 이상치 자동 보류 + (확정된 달이면) 조정 줄
+  const heldSet = await applyAnomalyHolds(db, range.first, run.id, out.anomalies)
+  const finalRows = markHeldRows(out.rows, heldSet)
+  const adjustments = await recordAdjustments(db, range.first, run.id, finalRows)
+  if (finalRows.length) {
+    const { error: lerr } = await db.from('settlement_ledger').insert(finalRows.map((r) => ({ ...r, run_id: run.id, month: range.first })))
     if (lerr) return { ok: false as const, error: '원장을 기록하지 못했어요. (회차 ' + run.id + ' 는 줄 없이 남았어요)' }
   }
-  return { ok: true as const, runId: run.id as number, mode: out.mode, total: out.total, creators: out.rows.filter((r) => r.kind === 'creator').length, anomalies: out.anomalies }
+  return { ok: true as const, runId: run.id as number, mode: out.mode, total: out.total, creators: out.rows.filter((r) => r.kind === 'creator').length, anomalies: out.anomalies, held: heldSet.size, adjustments }
 }

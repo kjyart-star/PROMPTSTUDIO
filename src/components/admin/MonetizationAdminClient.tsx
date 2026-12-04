@@ -30,6 +30,8 @@ export function MonetizationAdminClient() {
   const [runs, setRuns] = useState<Run[]>([])
   const [settings, setSettings] = useState<Settings | null>(null)
   const [rights, setRights] = useState<{ id: number; song_id: string | null; song_title: string | null; kind: string; claimant_name: string; claimant_contact: string; target_url: string; basis: string; description: string; status: string; counter_text: string | null; restore_on: string | null; created_at: string }[]>([])
+  const [fins, setFins] = useState<{ month: string; run_id: number }[]>([])
+  const [holds, setHolds] = useState<{ id: number; month: string; creator_id: string; codes: string[]; status: string; appeal_text: string | null; appeal_due: string | null }[]>([])
   const [clean, setClean] = useState<{ keepDays: number; count: number; totalBytes: number; items: { id: number; title: string; size: number; created_at: string }[] } | null>(null)
   const [month, setMonth] = useState(() => new Date(Date.now() + 9 * 3600_000 - 20 * 86400_000).toISOString().slice(0, 7))
   const [msg, setMsg] = useState<string | null>(null)
@@ -38,7 +40,7 @@ export function MonetizationAdminClient() {
   const load = useCallback(async () => {
     try {
       const [o, r, s, c, rt] = await Promise.all([api('/api/admin/monetization/overview'), api('/api/admin/monetization/settlement'), api('/api/admin/monetization/settings'), api('/api/admin/monetization/cleanup'), api('/api/admin/monetization/rights')])
-      setRights(rt.notices ?? []); setOv(o); setRuns(r.runs ?? []); setSettings(s); setClean(c)
+      setRights(rt.notices ?? []); setOv(o); setRuns(r.runs ?? []); setFins(r.finalizations ?? []); setHolds(r.holds ?? []); setSettings(s); setClean(c)
     } catch (e: any) { setMsg(e.message) }
   }, [])
   useEffect(() => { load() }, [load])
@@ -89,9 +91,22 @@ export function MonetizationAdminClient() {
             <button disabled={busy} onClick={() => act(() => api('/api/admin/monetization/settlement', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ month }) }), '새 회차로 계산했어요. (원장은 고칠 수 없고, 다시 계산하면 또 새 회차가 생겨요)')} className="px-4 py-2 rounded-lg bg-primary text-black text-xs font-black cursor-pointer disabled:opacity-40">모의 정산 계산</button>
             <p className="text-[11px] text-zinc-500 basis-full">이벤트 기간이거나 정산 풀·배분율이 비어 있으면 금액 0, 비율만 기록돼요. 지급 실행은 연결되어 있지 않아요(지급 대기까지만).</p>
           </div>
+          {holds.length > 0 && (
+            <div className={`${card} space-y-2`}>
+              <p className="text-sm font-black text-white">이상치 보류 · 소명 대기열 {holds.length}</p>
+              {holds.map((h) => (
+                <div key={h.id} className="border-t border-[#232323] pt-2 text-xs text-zinc-200 space-y-1">
+                  <p>{h.month.slice(0, 7)} · 창작자 {h.creator_id.slice(0, 8)} · [{h.codes.join(', ')}] · {h.status === 'appealed' ? '소명 접수' : h.status === 'kept' ? '유지됨' : `소명 대기${h.appeal_due ? `(~${h.appeal_due.slice(0, 10)})` : ''}`}</p>
+                  {h.appeal_text && <p className="text-amber-300">소명: {h.appeal_text}</p>}
+                  {h.status !== 'kept' && <div className="flex gap-2">
+                    {(['release', 'keep'] as const).map((d) => <button key={d} disabled={busy} onClick={() => { const note = window.prompt(d === 'release' ? '보류 해제 — 메모(선택)' : '보류 유지 — 사유(창작자에게 보여요)'); if (note === null) return; act(() => api('/api/admin/monetization/settlement', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'resolve_hold', holdId: h.id, decision: d, note }) }), d === 'release' ? '보류를 풀었어요.' : '보류를 유지로 정했어요.') }} className={`px-3 py-1.5 rounded-lg text-xs font-black cursor-pointer disabled:opacity-40 ${d === 'release' ? 'bg-primary text-black' : 'border border-rose-500/50 text-rose-400'}`}>{d === 'release' ? '해제' : '유지'}</button>)}
+                  </div>}
+                </div>))}
+            </div>)}
           {runs.map((r) => (
             <div key={r.id} className={`${card} space-y-1.5`}>
-              <p className="text-sm font-black text-white">회차 #{r.id} · {r.month.slice(0, 7)} · {MODE[r.mode] ?? r.mode}</p>
+              <p className="text-sm font-black text-white">회차 #{r.id} · {r.month.slice(0, 7)} · {MODE[r.mode] ?? r.mode}{fins.some((f) => f.run_id === r.id) && <span className="ml-2 text-[11px] text-emerald-400 font-bold">확정</span>}
+                {!fins.some((f) => f.month === r.month) && <button disabled={busy} onClick={() => { if (window.confirm(`${r.month.slice(0, 7)} 정산을 회차 #${r.id} 로 확정할까요? 한 번 확정하면 되돌릴 수 없고, 이후 재계산은 다음 달 조정 줄로만 반영돼요.`)) act(() => api('/api/admin/monetization/settlement', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'finalize', runId: r.id }) }), '확정했어요.') }} className="ml-3 px-2.5 py-1 rounded-lg border border-[#262626] text-[11px] font-bold text-zinc-200 cursor-pointer disabled:opacity-40">이 회차로 확정</button>}</p>
               <p className="text-xs text-zinc-400">전체 유효 재생 {r.total_valid.toLocaleString('ko-KR')}회 · 풀 {r.pool_krw === null ? '미정' : `${r.pool_krw.toLocaleString('ko-KR')}원`} · 창작자 몫 {r.rate === null ? '미정' : `${Math.round(r.rate * 100)}%`} · {r.created_at.slice(0, 16).replace('T', ' ')}</p>
               {r.anomalies.length > 0 ? <ul className="text-xs text-amber-300 list-disc pl-5">{r.anomalies.map((a, i) => <li key={i}>[{a.code}] {a.creator_id.slice(0, 8)} — {a.detail}</li>)}</ul> : <p className="text-[11px] text-emerald-400">이상치 없음</p>}
             </div>))}

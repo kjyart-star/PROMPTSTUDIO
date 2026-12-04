@@ -15,7 +15,7 @@ export type SettlementInput = {
   top_listener_plays: number
 }
 export type SettlementMode = 'ratio_only' | 'event_record' | 'mock_pay'
-export type LedgerStatus = 'ratio_only' | 'event_record' | 'carryover' | 'payout_pending'
+export type LedgerStatus = 'ratio_only' | 'event_record' | 'carryover' | 'payout_pending' | 'hold'
 
 export type LedgerRow = {
   creator_id: string

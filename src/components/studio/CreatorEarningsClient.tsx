@@ -17,13 +17,16 @@ type Stmt = { id: number; run_id: number; month: string; kind: 'song' | 'creator
 const card = 'rounded-2xl border border-[#262626] bg-[#161616] p-5'
 const pct = (r: number) => (r > 0 && r < 0.0001 ? '0.01% 미만' : `${(r * 100).toFixed(r < 0.1 ? 2 : 1)}%`)
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
-const STATUS: Record<string, string> = { event_record: '정산 없음 · 기록만', ratio_only: '정산 없음 · 비율만 기록', carryover: '이월', payout_pending: '지급 대기' }
+const STATUS: Record<string, string> = { event_record: '정산 없음 · 기록만', ratio_only: '정산 없음 · 비율만 기록', carryover: '이월', payout_pending: '지급 대기', hold: '확인 중(보류)' }
 
 export function CreatorEarningsClient({ user, onOpenUpload }: { user: { id: string } | null; onOpenUpload?: () => void }) {
   const [days, setDays] = useState(30)
   const [data, setData] = useState<Stats | null>(null)
   const [stmts, setStmts] = useState<Stmt[]>([])
   const [err, setErr] = useState<string | null>(null)
+  const [holds, setHolds] = useState<{ id: number; month: string; status: string; appeal_due: string | null; resolve_note: string | null }[]>([])
+  const [adjs, setAdjs] = useState<{ month: string; apply_month: string; amount_krw: number; reason: string }[]>([])
+  const [holdMsg, setHoldMsg] = useState<string | null>(null)
 
   useEffect(() => {
     if (!user) return
@@ -32,8 +35,18 @@ export function CreatorEarningsClient({ user, onOpenUpload }: { user: { id: stri
   }, [user, days])
   useEffect(() => {
     if (!user) return
+    fetch(withBase('/api/creator/holds')).then((r) => (r.ok ? r.json() : { holds: [], adjustments: [] })).then((d) => { setHolds(d.holds ?? []); setAdjs(d.adjustments ?? []) }).catch(() => {})
     fetch(withBase('/api/creator/statements')).then((r) => (r.ok ? r.json() : { rows: [] })).then((d) => setStmts(d.rows ?? [])).catch(() => {})
   }, [user])
+
+  async function appealHold(id: number) {
+    const text = window.prompt('재생 기록이 한쪽으로 몰린 이유를 알려 주세요. 운영팀이 다음 계산과 함께 확인해요. (10자 이상)')
+    if (text === null) return
+    const r = await fetch(withBase('/api/creator/holds/appeal'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ holdId: id, text }) })
+    const d = await r.json().catch(() => ({}))
+    setHoldMsg(r.ok ? '소명을 접수했어요. 다음 계산에서 다시 확인해 알려 드려요.' : d.error || '접수하지 못했어요.')
+    if (r.ok) setHolds((h) => h.map((x) => (x.id === id ? { ...x, status: 'appealed' } : x)))
+  }
 
   const perDay = useMemo(() => {
     if (!data) return []
@@ -108,6 +121,16 @@ export function CreatorEarningsClient({ user, onOpenUpload }: { user: { id: stri
         <p className="text-[11px] text-zinc-500">정산이 시작되면 원천징수 3.3%가 빠진 금액이 지급돼요. 자세한 기준은 <Link href="/guide" className="underline">업로드·정산 기준</Link>을 봐 주세요.</p>
       </section>
 
+      {holds.filter((h) => h.status === 'hold' || h.status === 'appealed' || h.status === 'kept').map((h) => (
+        <section key={h.id} className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 space-y-2" aria-label="정산 확인 중">
+          <p className="text-xs font-black text-amber-300">{h.month.slice(0, 7)} 정산이 확인 중이에요</p>
+          <p className="text-xs text-zinc-300 leading-relaxed">재생 기록이 한쪽으로 크게 몰려 있어 이 달 몫을 잠시 보류했어요. 정상적으로 들은 재생이라면 소명해 주세요. 다음 계산에서 의심되는 재생을 뺀 결과로 다시 확인하고, 문제가 없으면 자동으로 풀려요.</p>
+          {h.status === 'hold' && <button type="button" onClick={() => appealHold(h.id)} className="px-3 py-1.5 rounded-lg border border-amber-500/50 text-amber-300 text-xs font-black cursor-pointer">소명하기{h.appeal_due ? ` (${h.appeal_due.slice(0, 10)} 까지)` : ''}</button>}
+          {h.status === 'appealed' && <p className="text-[11px] font-bold text-zinc-400">소명을 접수했어요. 운영팀이 확인 중이에요.</p>}
+          {h.status === 'kept' && <p className="text-[11px] font-bold text-rose-400">확인 결과 보류가 유지됐어요{h.resolve_note ? ` — ${h.resolve_note}` : ''}.</p>}
+        </section>))}
+      {holdMsg && <p role="status" className="text-xs font-bold text-zinc-200">{holdMsg}</p>}
+
       <section className={card} aria-label="월 정산서">
         <p className="text-xs font-black text-zinc-300 mb-3 flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" />월 정산서</p>
         {months.length === 0 ? <p className="text-xs text-zinc-500">아직 정산서가 없어요. 매달 계산이 끝나면 여기에 나타나요.</p> : months.map((m) => {
@@ -121,6 +144,12 @@ export function CreatorEarningsClient({ user, onOpenUpload }: { user: { id: stri
             </div>
           )
         })}
+        {adjs.length > 0 && (
+          <div className="border-t border-[#262626] pt-3 mt-1 text-xs text-zinc-300 space-y-1">
+            <p className="font-black text-white">조정 내역</p>
+            <ul className="text-zinc-400">{adjs.map((a, i) => <li key={i}>{a.month.slice(0, 7)} 정산 → {a.apply_month.slice(0, 7)} 에 반영 · {a.amount_krw > 0 ? '+' : ''}{won(a.amount_krw)} · {a.reason}</li>)}</ul>
+            <p className="text-[11px] text-zinc-500">확정된 정산서는 바뀌지 않아요. 다시 계산해 생긴 차액만 다음 달 조정 줄로 더해져요.</p>
+          </div>)}
       </section>
     </div>
   )

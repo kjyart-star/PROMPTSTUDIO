@@ -35,6 +35,8 @@ import { GET as wlGet, POST as wlPost } from '../membership/waitlist/route'
 import { GET as admSettingsGet, PUT as admSettingsPut } from '../admin/monetization/settings/route'
 import { GET as admOverview } from '../admin/monetization/overview/route'
 import { POST as rightsNotice } from '../rights/notice/route'
+import { GET as holdsGet } from './holds/route'
+import { POST as holdAppeal } from './holds/appeal/route'
 import { POST as rightsCounter } from './rights/counter/route'
 import { GET as admRightsGet, POST as admRightsPost } from '../admin/monetization/rights/route'
 import { POST as admSanction } from '../admin/monetization/sanction/route'
@@ -56,7 +58,7 @@ beforeEach(() => {
 
 describe('비로그인은 401', () => {
   it.each([
-    ['prepare', () => prepare(req({}))], ['rights counter', () => rightsCounter(req({}))], ['commit', () => commit(req({}))], ['appeal', () => appeal(req({}))],
+    ['prepare', () => prepare(req({}))], ['rights counter', () => rightsCounter(req({}))], ['holds', () => holdsGet()], ['hold appeal', () => holdAppeal(req({}))], ['commit', () => commit(req({}))], ['appeal', () => appeal(req({}))],
     ['stats', () => stats(get())], ['statements', () => statements()], ['uploads', () => uploads()],
     ['report', () => report(req({}))], ['waitlist GET', () => wlGet()], ['waitlist POST', () => wlPost(req({ kind: 'creator' }))],
   ])('%s', async (_n, call) => { expect((await call()).status).toBe(401) })
@@ -67,6 +69,7 @@ describe('관리자 전용은 비로그인·일반 사용자 모두 403', () => 
     ['settings GET', () => admSettingsGet()], ['settings PUT', () => admSettingsPut(req({ eventActive: false }))],
     ['overview', () => admOverview()], ['review', () => admReview(req({ songId: 'x', action: 'approve' }))],
     ['rights GET', () => admRightsGet()], ['rights POST', () => admRightsPost(req({ noticeId: 1, action: 'restore' }))], ['sanction', () => admSanction(req({ userId: 'x', level: 1, reason: 'zz' }))],
+    ['finalize', () => admRunPost(req({ action: 'finalize', runId: 1 }))], ['resolve hold', () => admRunPost(req({ action: 'resolve_hold', holdId: 1, decision: 'release' }))],
     ['cleanup GET', () => admCleanGet()], ['cleanup POST', () => admCleanPost(req({ reviewId: 1 }))],
     ['runs GET', () => admRunsGet()], ['run POST', () => admRunPost(req({ month: '2026-12' }))],
   ]
@@ -159,5 +162,18 @@ describe('권리자 통지(로그인 없이 접수)', () => {
     expect((await rightsCounter(req({ noticeId: 3, statement: '짧음' }))).status).toBe(400)
     ROWS.rights_notices = { id: 3, owner_id: 'u1', status: 'counter' }
     expect((await rightsCounter(req({ noticeId: 3, statement: '제가 만든 곡이고 증빙이 있습니다' }))).status).toBe(409)
+  })
+})
+
+describe('정산 보류 소명', () => {
+  beforeEach(() => { USER = { id: 'u1' } })
+  it('내용이 짧으면 400, 남의 보류는 404, 이미 소명했으면 409, 기한이 지나면 410', async () => {
+    expect((await holdAppeal(req({ holdId: 1, text: '짧음' }))).status).toBe(400)
+    ROWS.settlement_holds = null
+    expect((await holdAppeal(req({ holdId: 1, text: '정상적으로 들은 재생입니다. 친구들과 함께 들었어요.' }))).status).toBe(404)
+    ROWS.settlement_holds = { id: 1, creator_id: 'u1', status: 'appealed', appeal_due: null }
+    expect((await holdAppeal(req({ holdId: 1, text: '정상적으로 들은 재생입니다. 친구들과 함께 들었어요.' }))).status).toBe(409)
+    ROWS.settlement_holds = { id: 1, creator_id: 'u1', status: 'hold', appeal_due: '2020-01-01T00:00:00Z' }
+    expect((await holdAppeal(req({ holdId: 1, text: '정상적으로 들은 재생입니다. 친구들과 함께 들었어요.' }))).status).toBe(410)
   })
 })
