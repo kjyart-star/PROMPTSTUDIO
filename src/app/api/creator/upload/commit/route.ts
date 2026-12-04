@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createHash } from 'crypto'
 import { adminDb, isResponse, requireUser } from '@/lib/monetization/server'
 import { reviewUpload, type Reason } from '@/lib/monetization/review'
+import { DURATION_TOLERANCE_SEC, parseAudio } from '@/lib/monetization/audioMeta'
 import { sanitizeAiCredit, sanitizeTools, uploadPathOk } from '@/lib/monetization/uploadRules'
 import { sanitizeCategories } from '@/lib/charts/categories'
 import { hit } from '@/lib/rateLimit'
@@ -77,20 +78,30 @@ export async function POST(request: Request) {
   const tools = sanitizeTools(body.aiTools)
   const categories = sanitizeCategories(body.categories)
   const aiCredit = sanitizeAiCredit(body.aiCredit)
+  // 길이·음량은 서버가 파일에서 직접 잰 값을 쓴다(브라우저 신고값은 비교용) — 30초 미만 우회 차단
+  const meta = parseAudio(ext, buf)
+  const declared = Number(body.durationSec)
+  const durationSec = meta.ok ? meta.durationSec : body.durationSec
+  const loudness = meta.ok && meta.peak !== undefined ? { peak: meta.peak, rms: meta.rms } : body.loudness
   const result = reviewUpload({
-    ext, size, durationSec: body.durationSec, loudness: body.loudness, sha256,
+    ext, size, durationSec, loudness, sha256,
     title: body.title, lyrics: body.lyrics, notes: body.notes, tags: body.tags, genre: body.genre,
     categories: body.categories, aiTools: body.aiTools, aiCredit: body.aiCredit,
     consentRights: body.consentRights, consentOriginal: body.consentOriginal, coverKind: coverKind === 'other' ? 'other' : coverKind,
     recentTitles, recentCount: recentTitles.length,
   })
   const reasons: Reason[] = [...result.reasons]
+  if (!meta.ok) { result.verdict = 'reject'; reasons.unshift({ code: 'format', message: meta.error }) }
+  else if (Number.isFinite(declared) && Math.abs(meta.durationSec - declared) > DURATION_TOLERANCE_SEC) {
+    result.verdict = 'reject'
+    reasons.unshift({ code: 'duration-mismatch', message: '파일의 실제 길이와 입력된 길이가 달라요. 파일을 다시 선택해 주세요.' })
+  }
   if (!magicOk(ext, buf)) { result.verdict = 'reject'; reasons.unshift({ code: 'format', message: '파일 형식이 mp3 또는 wav 가 아니에요. 소리 파일이 맞는지 확인해 주세요.' }) }
 
   const title = String(body.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)
   const payload = {
     title, lyrics: String(body.lyrics ?? '').slice(0, 20000), genre: String(body.genre ?? '').slice(0, 100), notes: String(body.notes ?? '').slice(0, 2000),
-    categories, aiTools: tools, aiCredit, durationSec: Number(body.durationSec) || 0, imageUrl, sha256, size,
+    categories, aiTools: tools, aiCredit, durationSec: meta.ok ? Math.round(meta.durationSec) : Number(body.durationSec) || 0, imageUrl, sha256, size,
   }
 
   const { data: dup } = await db.from('creator_uploads').select('song_id').eq('sha256', sha256).maybeSingle()
@@ -108,12 +119,12 @@ export async function POST(request: Request) {
     audio_url: path, image_url: imageUrl, status: 'completed', is_published: false,
     form: {
       kind: 'upload', review, review_reasons: reasons, ai_tools: tools, ai_credit: aiCredit, categories,
-      duration_sec: Math.round(Number(body.durationSec)), consent_at: new Date().toISOString(),
+      duration_sec: payload.durationSec, consent_at: new Date().toISOString(),
     },
   }).select('id').single()
   if (error || !song) return NextResponse.json({ error: '곡을 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.' }, { status: 500 })
 
-  const { error: upErr } = await db.from('creator_uploads').insert({ song_id: song.id, user_id: a.user.id, sha256, size_bytes: size, duration_sec: Math.round(Number(body.durationSec)) })
+  const { error: upErr } = await db.from('creator_uploads').insert({ song_id: song.id, user_id: a.user.id, sha256, size_bytes: size, duration_sec: payload.durationSec })
   if (upErr) {
     await db.from('song_history').delete().eq('id', song.id)
     return NextResponse.json({ error: '이미 올라와 있는 파일이에요.', code: 'duplicate' }, { status: 409 })
