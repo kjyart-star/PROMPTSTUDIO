@@ -68,7 +68,10 @@ export type SunoTaskState = 'processing' | 'succeeded' | 'failed'
 
 export type SunoCreateOutcome =
   | { ok: true; taskRef: string; channel: SunoChannelId }
-  | { ok: false; message: string; attempts: SunoAttempt[] }
+  | { ok: false; message: string; attempts: SunoAttempt[]; failure: SunoFailureKind }
+
+/** 접수 실패 원인 갈래 — 화면 문구와 환불 안내를 가른다. */
+export type SunoFailureKind = 'config' | 'policy' | 'provider'
 
 export type SunoStatusOutcome =
   | { ok: true; channel: SunoChannelId; state: SunoTaskState; results: SunoTrack[]; message?: string }
@@ -78,6 +81,12 @@ export type SunoStatusOutcome =
 export interface SunoAttempt {
   channel: SunoChannelId
   reason: string
+  /** 공급사가 돌려준 HTTP 상태(0 = 응답 없음). 키가 없어 건너뛴 채널은 비어 있다. */
+  status?: number
+  /** 공급사 응답 본문 일부(키·긴 토큰은 가린 것, 500자까지). */
+  raw?: string
+  /** 키가 없거나 꺼져 있어 부르지도 않은 채널. */
+  skipped?: boolean
 }
 
 /** 둘 다 못 쓸 때 사용자에게 보이는 문구. 내부 사정은 로그에만 남긴다. */
@@ -90,11 +99,27 @@ export const SUNO_UNAVAILABLE_MESSAGE =
 class ChannelError extends Error {
   channel: SunoChannelId
   status: number
-  constructor(channel: SunoChannelId, status: number, message: string) {
+  raw: string
+  constructor(channel: SunoChannelId, status: number, message: string, raw = '') {
     super(message)
     this.channel = channel
     this.status = status
+    this.raw = raw
   }
+}
+
+/** 공급사 응답 원문을 로그·DB 에 남기기 좋게 줄인다. 키처럼 보이는 긴 토큰은 가린다. */
+export function sanitizeRaw(value: unknown): string {
+  let text = ''
+  try {
+    text = typeof value === 'string' ? value : JSON.stringify(value) ?? ''
+  } catch {
+    text = ''
+  }
+  return text
+    .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
+    .replace(/[A-Za-z0-9_\-]{32,}/g, '[redacted]')
+    .slice(0, 500)
 }
 
 const trimEnd = (url: string) => url.replace(/\/+$/, '')
@@ -120,10 +145,11 @@ async function callChannel(
   try {
     const res = await fetch(url, { ...init, signal: controller.signal, cache: 'no-store' })
     let body: any = null
+    const text = await res.text().catch(() => '')
     try {
-      body = await res.json()
+      body = JSON.parse(text)
     } catch {
-      throw new ChannelError(channel, res.status, `응답이 JSON 이 아닙니다(status=${res.status}).`)
+      throw new ChannelError(channel, res.status, `응답이 JSON 이 아닙니다(status=${res.status}).`, sanitizeRaw(text))
     }
     return { status: res.status, body }
   } catch (err) {
@@ -175,7 +201,7 @@ const apipassChannel = {
 
     const taskId = str(body?.data?.taskId)
     if (status < 400 && Number(body?.code) === 200 && taskId) return taskId
-    throw new ChannelError('apipass', status, str(body?.message) || `접수 실패(status=${status})`)
+    throw new ChannelError('apipass', status, str(body?.message) || `접수 실패(status=${status})`, sanitizeRaw(body))
   },
 
   async getStatus(ref: string, key: string): Promise<SunoStatusOutcome> {
@@ -223,67 +249,131 @@ function normalizeApipassTrack(row: any): SunoTrack {
  */
 const kieChannel = {
   async createTask(kind: SunoTaskKind, input: SunoCreateInput, key: string): Promise<string> {
+    if (kind === 'cover') return kieLegacyCreate(kind, input, key)
+
+    // V6 문서(https://docs.kie.ai/suno-api/generate-music, 2026-12-04 확인) 형식:
+    // POST /jobs/createTask, 본문 { model: 'ai-music-api/generate', input: { snake_case … } }.
+    // HTTP 200 이어도 실패일 수 있어 body.code 를 본다.
     const payload: Record<string, unknown> = {
       model: input.modelVersion,
       prompt: input.prompt,
-      customMode: input.customMode,
+      custom_mode: input.customMode,
       instrumental: input.instrumental,
       style: input.style,
       title: input.title,
-      styleWeight: input.styleWeight,
-      weirdnessConstraint: input.weirdnessConstraint,
-      audioWeight: input.audioWeight,
     }
-    if (input.vocalGender) payload.vocalGender = input.vocalGender
-    if (input.negativeTags) payload.negativeTags = input.negativeTags
-    if (kind === 'cover') payload.uploadUrl = input.audioUrl
+    if (input.customMode) {
+      payload.style_weight = input.styleWeight
+      payload.weirdness_constraint = input.weirdnessConstraint
+      payload.audio_weight = input.audioWeight
+      if (input.vocalGender) payload.vocal_gender = input.vocalGender
+    }
+    if (input.negativeTags) payload.negative_tags = input.negativeTags
 
+    const body: Record<string, unknown> = { model: 'ai-music-api/generate', input: payload }
     const callBackUrl = (process.env.KIE_CALLBACK_URL ?? '').trim()
-    if (callBackUrl) payload.callBackUrl = callBackUrl
+    if (callBackUrl) body.callBackUrl = callBackUrl
 
-    const path = kind === 'cover' ? '/generate/upload-cover' : '/generate'
-    const { status, body } = await callChannel(
+    const res = await callChannel(
       'kie',
-      `${BASE_URL.kie()}${path}`,
-      { method: 'POST', headers: authHeaders(key), body: JSON.stringify(payload) },
+      `${BASE_URL.kie()}/jobs/createTask`,
+      { method: 'POST', headers: authHeaders(key), body: JSON.stringify(body) },
       CREATE_TIMEOUT_MS,
     )
-
-    const taskId = str(body?.data?.taskId)
-    if (status < 400 && Number(body?.code) === 200 && taskId) return taskId
-    throw new ChannelError('kie', status, str(body?.msg) || str(body?.message) || `접수 실패(status=${status})`)
+    const taskId = str(res.body?.data?.taskId)
+    if (res.status < 400 && Number(res.body?.code) === 200 && taskId) return taskId
+    throw new ChannelError('kie', res.status, str(res.body?.msg) || str(res.body?.message) || `접수 실패(status=${res.status})`, sanitizeRaw(res.body))
   },
 
   async getStatus(ref: string, key: string): Promise<SunoStatusOutcome> {
-    const { status, body } = await callChannel(
+    // 새(V6) 경로 먼저. 그 경로에 없는 작업(옛 형식으로 접수된 것)이면 옛 경로로 한 번 더 묻는다.
+    const cur = await callChannel(
       'kie',
-      `${BASE_URL.kie()}/generate/record-info?taskId=${encodeURIComponent(ref)}`,
+      `${BASE_URL.kie()}/jobs/recordInfo?taskId=${encodeURIComponent(ref)}`,
       { method: 'GET', headers: authHeaders(key) },
       STATUS_TIMEOUT_MS,
     )
-    if (status >= 400 || Number(body?.code) !== 200) {
-      return { ok: false, channel: 'kie', message: str(body?.msg) || str(body?.message) || `조회 실패(status=${status})` }
+    if (cur.status < 400 && Number(cur.body?.code) === 200 && cur.body?.data?.state) {
+      const data = cur.body.data
+      const state = str(data.state)
+      if (state === 'success') {
+        const list = kieTrackList(data)
+        return { ok: true, channel: 'kie', state: 'succeeded', results: list.map(normalizeKieTrack) }
+      }
+      if (state === 'fail') {
+        return { ok: true, channel: 'kie', state: 'failed', results: [], message: str(data.failMsg) || str(data.failCode) || 'fail' }
+      }
+      return { ok: true, channel: 'kie', state: 'processing', results: [], message: state }
     }
-
-    const data = body?.data
-    const state = str(data?.status)
-    if (state === 'SUCCESS') {
-      const list = Array.isArray(data?.response?.sunoData) ? data.response.sunoData : []
-      return { ok: true, channel: 'kie', state: 'succeeded', results: list.map(normalizeKieTrack) }
-    }
-    // FIRST_SUCCESS 는 두 곡 중 하나만 끝난 상태다 — 다 끝날 때까지 기다린다.
-    if (state === 'PENDING' || state === 'TEXT_SUCCESS' || state === 'FIRST_SUCCESS' || !state) {
-      return { ok: true, channel: 'kie', state: 'processing', results: [], message: state || undefined }
-    }
-    // CREATE_TASK_FAILED · GENERATE_AUDIO_FAILED · SENSITIVE_WORD_ERROR · CALLBACK_EXCEPTION
-    return {
-      ok: true,
-      channel: 'kie',
-      state: 'failed',
-      results: [],
-      message: str(data?.errorMessage) || state,
-    }
+    return kieLegacyStatus(ref, key)
   },
+}
+
+/** V6 결과 곡 목록: data.response.data[] 가 문서 위치, resultJson 문자열 안에 올 수도 있어 둘 다 본다. */
+function kieTrackList(data: any): any[] {
+  const direct = data?.response?.data
+  if (Array.isArray(direct)) return direct
+  const rj = data?.resultJson
+  if (typeof rj === 'string' && rj) {
+    try {
+      const parsed = JSON.parse(rj)
+      const list = parsed?.data ?? parsed?.sunoData ?? parsed
+      if (Array.isArray(list)) return list
+    } catch { /* 아래 빈 목록 */ }
+  }
+  return Array.isArray(data?.response?.sunoData) ? data.response.sunoData : []
+}
+
+/** 옛 kie 형식(/generate · /generate/upload-cover) — 커버와 옛 작업 조회에만 쓴다. */
+async function kieLegacyCreate(kind: SunoTaskKind, input: SunoCreateInput, key: string): Promise<string> {
+  const payload: Record<string, unknown> = {
+    model: input.modelVersion,
+    prompt: input.prompt,
+    customMode: input.customMode,
+    instrumental: input.instrumental,
+    style: input.style,
+    title: input.title,
+    styleWeight: input.styleWeight,
+    weirdnessConstraint: input.weirdnessConstraint,
+    audioWeight: input.audioWeight,
+  }
+  if (input.vocalGender) payload.vocalGender = input.vocalGender
+  if (input.negativeTags) payload.negativeTags = input.negativeTags
+  if (kind === 'cover') payload.uploadUrl = input.audioUrl
+  const callBackUrl = (process.env.KIE_CALLBACK_URL ?? '').trim()
+  if (callBackUrl) payload.callBackUrl = callBackUrl
+  const path = kind === 'cover' ? '/generate/upload-cover' : '/generate'
+  const { status, body } = await callChannel(
+    'kie',
+    `${BASE_URL.kie()}${path}`,
+    { method: 'POST', headers: authHeaders(key), body: JSON.stringify(payload) },
+    CREATE_TIMEOUT_MS,
+  )
+  const taskId = str(body?.data?.taskId)
+  if (status < 400 && Number(body?.code) === 200 && taskId) return taskId
+  throw new ChannelError('kie', status, str(body?.msg) || str(body?.message) || `접수 실패(status=${status})`, sanitizeRaw(body))
+}
+
+async function kieLegacyStatus(ref: string, key: string): Promise<SunoStatusOutcome> {
+  const { status, body } = await callChannel(
+    'kie',
+    `${BASE_URL.kie()}/generate/record-info?taskId=${encodeURIComponent(ref)}`,
+    { method: 'GET', headers: authHeaders(key) },
+    STATUS_TIMEOUT_MS,
+  )
+  if (status >= 400 || Number(body?.code) !== 200) {
+    return { ok: false, channel: 'kie', message: str(body?.msg) || str(body?.message) || `조회 실패(status=${status})` }
+  }
+  const data = body?.data
+  const state = str(data?.status)
+  if (state === 'SUCCESS') {
+    const list = Array.isArray(data?.response?.sunoData) ? data.response.sunoData : []
+    return { ok: true, channel: 'kie', state: 'succeeded', results: list.map(normalizeKieTrack) }
+  }
+  if (state === 'PENDING' || state === 'TEXT_SUCCESS' || state === 'FIRST_SUCCESS' || !state) {
+    return { ok: true, channel: 'kie', state: 'processing', results: [], message: state || undefined }
+  }
+  return { ok: true, channel: 'kie', state: 'failed', results: [], message: str(data?.errorMessage) || state }
 }
 
 /** kie 문서는 record-info 에서 snake_case 로 준다. 다른 표기로 오는 계정도 있어 둘 다 본다. */
@@ -320,11 +410,13 @@ export async function createSunoTask(
   for (const channel of CHANNEL_ORDER) {
     const cred = await providerCredential(channel)
     if (!cred.key) {
-      attempts.push({ channel, reason: '키 없음' })
+      attempts.push({ channel, reason: '키 없음', skipped: true })
+      console.warn(`[suno] ${channel} 채널을 건너뜁니다: 키 없음`)
       continue
     }
     if (!cred.enabled) {
-      attempts.push({ channel, reason: '사용 꺼짐' })
+      attempts.push({ channel, reason: '사용 꺼짐', skipped: true })
+      console.warn(`[suno] ${channel} 채널을 건너뜁니다: 사용 꺼짐`)
       continue
     }
     try {
@@ -334,13 +426,33 @@ export async function createSunoTask(
       }
       return { ok: true, taskRef: `${channel}:${ref}`, channel }
     } catch (err) {
-      const reason = err instanceof ChannelError ? `${err.status || '-'} ${err.message}` : '알 수 없는 실패'
-      attempts.push({ channel, reason })
+      const attempt: SunoAttempt = err instanceof ChannelError
+        ? { channel, reason: `${err.status || '-'} ${err.message}`, status: err.status, raw: err.raw }
+        : { channel, reason: '알 수 없는 실패' }
+      attempts.push(attempt)
+      console.error(`[suno] ${channel} 접수 실패 ${JSON.stringify({ kind, status: attempt.status ?? null, message: attempt.reason, raw: attempt.raw ?? '' })}`)
     }
   }
 
-  console.error(`[suno] 접수할 수 있는 채널이 없습니다: ${describe(attempts)}`)
-  return { ok: false, message: SUNO_UNAVAILABLE_MESSAGE, attempts }
+  const failure = classifyFailure(attempts)
+  console.error(`[suno] 접수할 수 있는 채널이 없습니다(${failure}): ${describe(attempts)}`)
+  return { ok: false, message: failureMessage(failure), attempts, failure }
+}
+
+const POLICY_RE = /sensitive|policy|moderation|copyright|inappropriate|violat|prohibited|forbidden word|artist name|banned/i
+
+/** 시도 기록으로 원인 갈래를 가른다. 전부 건너뛰었으면 설정, 공급사가 내용을 거절했으면 정책. */
+export function classifyFailure(attempts: SunoAttempt[]): SunoFailureKind {
+  if (attempts.length > 0 && attempts.every((a) => a.skipped)) return 'config'
+  if (attempts.some((a) => !a.skipped && POLICY_RE.test(`${a.reason} ${a.raw ?? ''}`))) return 'policy'
+  return 'provider'
+}
+
+/** 환불 안내를 뺀 원인 문구. 환불 여부는 라우트가 이어 붙인다. */
+export function failureMessage(failure: SunoFailureKind): string {
+  if (failure === 'config') return '지금은 생성할 수 없어요(설정 점검 중).'
+  if (failure === 'policy') return '내용이 음악 서버의 정책에 맞지 않아 만들지 못했어요. 가사·스타일을 바꿔 다시 시도해 주세요.'
+  return SUNO_UNAVAILABLE_MESSAGE
 }
 
 /**
@@ -351,11 +463,11 @@ export async function createSunoTask(
 export async function createStemTask(parentTaskRef: string, audioId: string): Promise<SunoCreateOutcome> {
   const { channel, ref } = parseTaskRef(parentTaskRef)
   if (channel !== 'apipass') {
-    return { ok: false, message: '이 곡은 스템 분리를 지원하지 않는 경로로 만들어졌어요.', attempts: [{ channel, reason: '스템 미지원 채널' }] }
+    return { ok: false, message: '이 곡은 스템 분리를 지원하지 않는 경로로 만들어졌어요.', attempts: [{ channel, reason: '스템 미지원 채널' }], failure: 'provider' }
   }
   const cred = await providerCredential('apipass')
   if (!cred.key || !cred.enabled) {
-    return { ok: false, message: SUNO_UNAVAILABLE_MESSAGE, attempts: [{ channel: 'apipass', reason: !cred.key ? '키 없음' : '사용 꺼짐' }] }
+    return { ok: false, message: SUNO_UNAVAILABLE_MESSAGE, attempts: [{ channel: 'apipass', reason: !cred.key ? '키 없음' : '사용 꺼짐', skipped: true }], failure: 'config' }
   }
   try {
     const { status, body } = await callChannel(
@@ -366,10 +478,10 @@ export async function createStemTask(parentTaskRef: string, audioId: string): Pr
     )
     const taskId = str(body?.data?.taskId)
     if (status < 400 && Number(body?.code) === 200 && taskId) return { ok: true, taskRef: `apipass:${taskId}`, channel: 'apipass' }
-    return { ok: false, message: SUNO_UNAVAILABLE_MESSAGE, attempts: [{ channel: 'apipass', reason: `${status} ${str(body?.message)}` }] }
+    return { ok: false, message: SUNO_UNAVAILABLE_MESSAGE, attempts: [{ channel: 'apipass', reason: `${status} ${str(body?.message)}`, status, raw: sanitizeRaw(body) }], failure: 'provider' }
   } catch (err) {
     const reason = err instanceof ChannelError ? `${err.status || '-'} ${err.message}` : '알 수 없는 실패'
-    return { ok: false, message: SUNO_UNAVAILABLE_MESSAGE, attempts: [{ channel: 'apipass', reason }] }
+    return { ok: false, message: SUNO_UNAVAILABLE_MESSAGE, attempts: [{ channel: 'apipass', reason, raw: err instanceof ChannelError ? err.raw : '' }], failure: 'provider' }
   }
 }
 

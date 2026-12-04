@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { requireAiAccess } from '@/lib/auth/aiGate'
-import { refundCredits } from '@/lib/credits/suite'
+import { SETUP_UNAVAILABLE_MESSAGE, refundConfigured } from '@/lib/credits/suite'
+import { refundNote, settleRefund } from '@/lib/credits/refund'
 import { generateSuiteText, suiteTextErrorResponse } from '@/lib/ai/suiteText'
 import { parseLyrics } from '@/lib/ai/lyricsJson'
 
@@ -104,6 +105,12 @@ Structure: ${structure}`
 
 REMINDER: your previous reply could not be parsed as JSON. Output ONLY the raw JSON object. Start with { and end with }. Do not wrap it in code fences.`
 
+    // 환불할 수 없는 상태에서는 차감 전에 막는다(형식 오류 때 돈만 빠지는 일 금지).
+    if (!refundConfigured()) {
+      console.error('[credits] COOKIEPLAY_SERVICE_TOKEN 미설정 — 가사 생성을 차감 전에 막습니다')
+      return NextResponse.json({ error: SETUP_UNAVAILABLE_MESSAGE }, { status: 503 })
+    }
+
     const requestId = crypto.randomUUID()
     // 가사는 화면에 모델 선택이 없다 — 예전 코드도 gpt-4o-mini 고정이었다. 등급도 그대로 둔다.
     const choice = 'gpt-4o-mini'
@@ -132,7 +139,8 @@ REMINDER: your previous reply could not be parsed as JSON. Output ONLY the raw J
       const parsedSecond = parseLyrics(second.text)
       if (parsedSecond) {
         // 결과는 하나인데 차감은 둘이다 — 못 쓴 첫 판을 돌려준다.
-        if (first.ledgerId) await refundCredits(first.ledgerId, '가사 형식 오류로 재생성')
+        // 돌려주지 못해도 결과는 준다 — 환불 대기로 남아 자동 재시도된다.
+        await settleRefund({ supabase, userId: user.id, ledgerId: first.ledgerId ?? '', reason: '가사 형식 오류로 재생성', action: 'lyrics', ref: requestId })
         return NextResponse.json(parsedSecond)
       }
       console.warn('[lyrics] 재시도도 JSON 파싱 실패')
@@ -140,10 +148,13 @@ REMINDER: your previous reply could not be parsed as JSON. Output ONLY the raw J
 
     /* 두 번 다 못 읽었다. 사용자가 잘못한 것이 없으므로 차감을 전부 되돌린다
        (둘째 판이 공급자 단계에서 실패했다면 그건 워커가 이미 돌려줬다). */
-    if (first.ledgerId) await refundCredits(first.ledgerId, '가사 형식 오류')
-    if (second.ok && second.ledgerId) await refundCredits(second.ledgerId, '가사 형식 오류')
+    const r1 = await settleRefund({ supabase, userId: user.id, ledgerId: first.ledgerId ?? '', reason: '가사 형식 오류', action: 'lyrics', ref: requestId })
+    const r2 = second.ok
+      ? await settleRefund({ supabase, userId: user.id, ledgerId: second.ledgerId ?? '', reason: '가사 형식 오류', action: 'lyrics', ref: requestId })
+      : { refunded: true, pending: false }
+    const settled = { refunded: r1.refunded && r2.refunded, pending: r1.pending || r2.pending }
 
-    return NextResponse.json({ error: FORMAT_FAILED }, { status: 502 })
+    return NextResponse.json({ error: `${FORMAT_FAILED} ${refundNote(settled)}`, refunded: settled.refunded }, { status: 502 })
   } catch (err: any) {
     console.error('API POST generate-lyrics error:', err)
     return NextResponse.json({ error: '가사 생성 중 오류가 발생했습니다.' }, { status: 500 })

@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { requireAiAccess } from '@/lib/auth/aiGate'
-import { creditErrorResponse, refundCredits, spendCredits } from '@/lib/credits/suite'
+import { creditErrorResponse, spendCredits } from '@/lib/credits/suite'
+import { refundNote, settleRefund } from '@/lib/credits/refund'
 import { SUNO_COST_USD_PER_SONG, reportProviderUsage } from '@/lib/suite/provider'
 import { createStemTask, getSunoStatus, parseTaskRef } from '@/lib/suno/channel'
 import { takeQuota } from '@/lib/studio/usageLimit'
@@ -76,15 +77,20 @@ export async function POST(request: Request) {
     if (!spend.ok) return creditErrorResponse(spend)
 
     // 환불된 시도도 번호를 남긴다 — 같은 멱등키로 다시 누르면 워커가 옛(환불된) 차감을 돌려줘서 공짜가 된다
-    const markFailed = () => supabase.from('song_history')
-      .update({ form: { ...form, stems: { status: 'failed', attempt: (prev?.attempt ?? 0) + 1, refunded: true } satisfies StemState } })
+    // 환불이 안 됐으면 ledgerId 를 남겨 조회 때 다시 시도한다.
+    const markFailed = (refunded: boolean) => supabase.from('song_history')
+      .update({ form: { ...form, stems: { status: 'failed', attempt: (prev?.attempt ?? 0) + 1, refunded, ...(refunded ? {} : { ledgerId: spend.ledgerId }) } satisfies StemState } })
       .eq('id', historyId).eq('user_id', user.id)
+    const settle = (reason: string, detail?: unknown) => settleRefund({
+      supabase, userId: user.id, ledgerId: spend.ledgerId, reason, action: 'music.stem2', ref: historyId, detail,
+    })
 
     const outcome = await createStemTask(item.suno_task_id, audioId)
     if (!outcome.ok) {
-      await refundCredits(spend.ledgerId, '스템 분리 접수 실패')
-      await markFailed()
-      return NextResponse.json({ error: outcome.message, refunded: true }, { status: 502 })
+      console.error(`[suno] 스템 접수 실패 ${JSON.stringify({ history: historyId, attempts: outcome.attempts })}`)
+      const settled = await settle('스템 분리 접수 실패', { attempts: outcome.attempts })
+      await markFailed(settled.refunded)
+      return NextResponse.json({ error: `${outcome.message} ${refundNote(settled)}`, refunded: settled.refunded, refundPending: settled.pending }, { status: 502 })
     }
 
     const state: StemState = {
@@ -94,9 +100,9 @@ export async function POST(request: Request) {
     const { error: saveError } = await supabase.from('song_history')
       .update({ form: { ...form, stems: state } }).eq('id', historyId).eq('user_id', user.id)
     if (saveError) {
-      await refundCredits(spend.ledgerId, '스템 분리 기록 실패')
-      await markFailed()
-      return NextResponse.json({ error: '스템 분리를 시작하지 못했어요. 크레딧은 돌려드렸어요.', refunded: true }, { status: 500 })
+      const settled = await settle('스템 분리 기록 실패')
+      await markFailed(settled.refunded)
+      return NextResponse.json({ error: `스템 분리를 시작하지 못했어요. ${refundNote(settled)}`, refunded: settled.refunded, refundPending: settled.pending }, { status: 500 })
     }
     void reportProviderUsage({
       providerId: 'apipass', action: 'music.stem2', model: 'suno-vocal-separation',
@@ -123,7 +129,16 @@ export async function GET(request: Request) {
     if (st.status === 'done' && st.vocals && st.instrumental) {
       return NextResponse.json({ status: 'done', vocalsUrl: await signed(st.vocals), instrumentalUrl: await signed(st.instrumental) })
     }
-    if (st.status === 'failed') return NextResponse.json({ status: 'failed', refunded: !!st.refunded })
+    if (st.status === 'failed') {
+      // 환불이 안 된 채 실패로 닫혔으면 조회 때마다 다시 시도한다
+      let refunded = !!st.refunded
+      if (!refunded && st.ledgerId) {
+        const settled = await settleRefund({ supabase, userId: user.id, ledgerId: st.ledgerId, reason: '스템 분리 실패 자동 환불', action: 'music.stem2', ref: historyId })
+        refunded = settled.refunded
+        if (refunded) await supabase.from('song_history').update({ form: { ...form, stems: { ...st, refunded: true } } }).eq('id', historyId).eq('user_id', user.id)
+      }
+      return NextResponse.json({ status: 'failed', refunded })
+    }
     if (!st.taskRef) return NextResponse.json({ status: 'processing' })
 
     const out = await getSunoStatus(st.taskRef)
@@ -136,7 +151,10 @@ export async function GET(request: Request) {
     if (!picked) {
       // 공급사 실패(또는 결과 불완전) — 한 번만 환불
       let refunded = !!st.refunded
-      if (!refunded && st.ledgerId) refunded = (await refundCredits(st.ledgerId, '스템 분리 실패 자동 환불')).ok
+      if (!refunded && st.ledgerId) {
+        refunded = (await settleRefund({ supabase, userId: user.id, ledgerId: st.ledgerId, reason: '스템 분리 실패 자동 환불', action: 'music.stem2', ref: historyId, detail: { providerMessage: out.ok ? out.message : '' } })).refunded
+      }
+      console.error(`[suno] 스템 생성 실패 history=${historyId} refunded=${refunded} message=${out.ok ? out.message : ''}`)
       await save({ ...st, status: 'failed', refunded })
       return NextResponse.json({ status: 'failed', refunded })
     }

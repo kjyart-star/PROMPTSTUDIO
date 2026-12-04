@@ -51,7 +51,7 @@ export default function StemDialog({
       const d = await res.json().catch(() => ({}))
       if (!res.ok) {
         setPhase('failed')
-        setMsg(res.status === 402 ? '크레딧이 모자라요. 충전한 뒤 다시 시도해 주세요.' : `${d.error || '시작하지 못했어요.'}${d.refunded ? ' 크레딧은 돌려드렸어요.' : ' 크레딧은 빠지지 않았어요.'}`)
+        setMsg(res.status === 402 ? '크레딧이 모자라요. 충전한 뒤 다시 시도해 주세요.' : stemFailText(d))
         return
       }
       if (typeof d.balance === 'number') onBalance?.(d.balance)
@@ -99,4 +99,11 @@ export default function StemDialog({
       </div>
     </div>
   )
+}
+
+/** 서버 문장에 이미 환불 안내가 들어 있으면 그대로, 없으면 환불 여부로 덧붙인다. */
+function stemFailText(d: any): string {
+  const base = d.error || '시작하지 못했어요.'
+  if (/크레딧/.test(base)) return base
+  return `${base}${d.refunded ? ' 크레딧은 돌려드렸어요.' : ' 크레딧은 빠지지 않았어요.'}`
 }

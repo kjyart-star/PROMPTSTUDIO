@@ -233,7 +233,7 @@ export function CoverClient({ user }: CoverClientProps) {
     generationInFlight.current = true
     setActiveAudioList([])
     setIsMusicGenerating(true)
-    setStatus(uiLanguage === 'KO' ? 'Apipass 서버로 커버 생성 요청을 전송했습니다.' : uiLanguage === 'JA' ? 'Apipassにカバー生成リクエストを送信しました。' : 'Sent cover generation request to Apipass.')
+    setStatus(uiLanguage === 'KO' ? '커버 생성 요청을 확인하고 있어요…' : uiLanguage === 'JA' ? 'カバー生成リクエストを確認しています…' : 'Checking your cover request…')
     
     try {
       const res = await fetch(withBase('/api/suno/cover/generate'), {
@@ -250,6 +250,8 @@ export function CoverClient({ user }: CoverClientProps) {
       
       if (res.ok && data.taskId) {
         setPollingTaskId(data.taskId)
+        // 서버가 접수 성공을 돌려준 뒤에만 알린다
+        setStatus(uiLanguage === 'KO' ? '커버 생성 요청을 전송했어요.' : uiLanguage === 'JA' ? 'カバー生成リクエストを送信しました。' : 'Cover request sent.')
         if (typeof data.balance === 'number') setCreditBalance(data.balance)
       } else {
         if (res.status === 401) {
@@ -261,7 +263,7 @@ export function CoverClient({ user }: CoverClientProps) {
           const short = formatCredits(need - have)
           alert(uiLanguage === 'KO' ? `크레딧이 ${short}크레딧 부족합니다 (보유 ${formatCredits(have)} · 필요 ${formatCredits(need)})` : uiLanguage === 'JA' ? `クレジットが ${short} 不足しています (保有 ${formatCredits(have)} ・ 必要 ${formatCredits(need)})` : `You need ${short} more credits (balance ${formatCredits(have)} · required ${formatCredits(need)})`)
         } else {
-          alert(`요청 실패: ${data.error || '알 수 없는 오류'}`)
+          alert(data.error || '커버 생성 요청에 실패했어요. 잠시 뒤 다시 시도해 주세요.')
         }
         setIsMusicGenerating(false)
         setStatus(uiLanguage === 'KO' ? '요청 실패' : uiLanguage === 'JA' ? 'リクエスト失敗' : 'Request failed')

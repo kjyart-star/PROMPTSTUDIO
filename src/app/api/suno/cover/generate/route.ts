@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { requireAiAccess } from '@/lib/auth/aiGate'
-import { creditErrorResponse, refundCredits, spendCredits } from '@/lib/credits/suite'
+import { creditErrorResponse, spendCredits } from '@/lib/credits/suite'
+import { handleIntakeFailure } from '@/lib/suno/intakeFail'
 import { SUNO_COST_USD_PER_SONG, reportProviderUsage } from '@/lib/suite/provider'
 import { createSunoTask } from '@/lib/suno/channel'
 import { clampSunoWeight, normalizeSunoModelVersion, normalizeVocalGender } from '@/lib/suno/versions'
@@ -98,9 +99,10 @@ export async function POST(request: Request) {
     })
 
     if (!outcome.ok) {
-      await refundCredits(spend.ledgerId, 'suno 접수 실패')
-      await supabase.from('song_history').update({ status: 'failed' }).eq('id', requestId).eq('user_id', user.id)
-      return NextResponse.json({ error: outcome.message }, { status: 400 })
+      return handleIntakeFailure({
+        supabase, userId: user.id, historyId: requestId, form: { ...body, kind: 'cover' },
+        ledgerId: spend.ledgerId, action: 'music.cover', outcome,
+      })
     }
 
     // 공급사에 나간 돈을 관리자단 「사용 금액」에 합류시킨다(taskId 로 중복이 걸러진다).

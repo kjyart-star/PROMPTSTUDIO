@@ -106,7 +106,10 @@ export async function reportProviderUsage(params: {
   costUsd: number
 }): Promise<void> {
   const serviceToken = process.env.COOKIEPLAY_SERVICE_TOKEN
-  if (!serviceToken) return
+  if (!serviceToken) {
+    console.warn(`[provider] COOKIEPLAY_SERVICE_TOKEN 미설정 — 사용 금액 기록 건너뜀 ref=${params.ref}`)
+    return
+  }
 
   try {
     await fetch(`${SUITE_API_BASE}/v1/internal/usage`, {

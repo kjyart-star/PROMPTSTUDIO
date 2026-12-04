@@ -400,7 +400,7 @@ export function GenerateClient({
 
     generationInFlight.current = true
     setIsMusicGenerating(true)
-    setStatus('Suno 서버로 생성 요청을 전송했습니다.')
+    setStatus('생성 요청을 확인하고 있어요…')
 
     let activeHistoryId = null
 
@@ -443,6 +443,8 @@ export function GenerateClient({
       if (res.ok) {
         const data = await res.json()
         if (typeof data.balance === 'number') setCreditBalance(data.balance)
+        // 서버가 접수 성공을 돌려준 뒤에만 「전송했어요」라고 알린다
+        setStatus('요청을 전송했어요.')
 
         const newTask = {
           id: activeHistoryId,
@@ -468,9 +470,14 @@ export function GenerateClient({
           const short = formatCredits(need - have)
           alert(uiLanguage === 'KO' ? `크레딧이 ${short}크레딧 부족합니다 (보유 ${formatCredits(have)} · 필요 ${formatCredits(need)})` : uiLanguage === 'JA' ? `クレジットが ${short} 不足しています (保有 ${formatCredits(have)} ・ 必要 ${formatCredits(need)})` : `You need ${short} more credits (balance ${formatCredits(have)} · required ${formatCredits(need)})`)
         } else {
-          alert("음악 생성 요청 실패")
+          // 서버가 원인(잔액·공급사·설정·내용 정책)과 환불 여부까지 문장으로 준다
+          alert(typeof errorData.error === 'string' && errorData.error ? errorData.error : '음악 생성 요청에 실패했어요. 잠시 뒤 다시 시도해 주세요.')
         }
-        if (activeHistoryId && [400, 401, 402, 403, 404].includes(res.status)) {
+        setStatus(res.status === 402 || res.status === 401 ? '대기 중' : '생성하지 못했어요. 보관함의 실패한 작업에서 다시 시도할 수 있어요.')
+        // 서버가 실패 기록으로 남긴 건(recorded) 지우지 않는다 — 보관함에 「실패」로 남는다
+        if (errorData.recorded) {
+          await refreshHistoryList()
+        } else if (activeHistoryId && [400, 401, 402, 403, 404, 503].includes(res.status)) {
           await fetch(`/api/song-history?id=${activeHistoryId}&rollback=1`, { method: 'DELETE' }).catch(err => console.error('Failed to rollback history item:', err))
         }
       }

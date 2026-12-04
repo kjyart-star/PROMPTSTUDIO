@@ -5,6 +5,7 @@ import { isBannedUser } from '@/lib/auth/ban'
 import NodeID3 from 'node-id3'
 import { platformOfUA } from '@/lib/lyricsSync/platform'
 import { kickFreeQueue } from '@/lib/lyricsSync/kick'
+import { retryPendingRefunds } from '@/lib/credits/refund'
 
 // GET: Fetch all song histories for the authenticated user (or all published songs for admin)
 export async function GET(request: Request) {
@@ -19,6 +20,9 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const fetchAll = searchParams.get('all') === 'true'
     const trashOnly = searchParams.get('trash') === '1'
+
+    // 돌려주지 못한 환불이 있으면 목록을 열 때 한 번 더 시도한다(응답을 늦추지 않는다)
+    if (!fetchAll && !trashOnly) after(() => retryPendingRefunds(supabase, user.id))
 
     // 조인 쿼리 대신 단순 select로 에러 방지
     let query = supabase

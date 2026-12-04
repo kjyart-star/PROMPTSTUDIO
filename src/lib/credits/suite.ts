@@ -95,6 +95,14 @@ export type BalanceResult =
 
 const UNAVAILABLE_MESSAGE = '크레딧 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 
+/** 환불 설정이 없을 때 — 돈만 빠지고 못 돌려주는 일을 막으려고 차감 자체를 하지 않는다. */
+export const SETUP_UNAVAILABLE_MESSAGE = '지금은 생성할 수 없어요(설정 점검 중).'
+
+/** 환불에 쓰는 서비스 토큰이 있는가. 값은 읽지 않고 있는지만 본다. */
+export function refundConfigured(): boolean {
+  return Boolean(process.env.COOKIEPLAY_SERVICE_TOKEN)
+}
+
 /**
  * 로그인한 사용자의 Supabase access_token. 없으면 빈 문자열.
  *
@@ -130,6 +138,12 @@ export async function spendCredits(params: {
   ref?: string
   reason?: string
 }): Promise<SpendResult> {
+  // 환불할 수 없는 상태에서는 선차감하지 않는다(실패 시 돈만 빠지는 일 금지).
+  if (!refundConfigured()) {
+    console.error(`[credits] COOKIEPLAY_SERVICE_TOKEN 미설정 — 환불 불가이므로 차감 전에 막습니다 action=${params.action}`)
+    return { ok: false, kind: 'unavailable', message: SETUP_UNAVAILABLE_MESSAGE }
+  }
+
   const token = await suiteAccessToken()
   if (!token) return { ok: false, kind: 'unauthorized' }
 
