@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { resolveLegalState } from '@/lib/legal/serverProfile'
 
 export async function POST(request: Request) {
   try {
@@ -24,7 +25,13 @@ export async function POST(request: Request) {
     }
 
     // 생년월일을 아직 안 받은 기존 회원 — 화면이 한 번만 물어보고 보낸다.
-    const needsLegalProfile = !data.user?.user_metadata?.birth_date
+    // 연령 판정은 서버 저장값으로만 한다(예전 user_metadata 값은 여기서 서버로 옮긴다).
+    const state = data.user ? await resolveLegalState(data.user) : 'needs'
+    if (state === 'under14') {
+      await supabase.auth.signOut()
+      return NextResponse.json({ error: '만 14세 미만은 이용할 수 없어요.' }, { status: 403 })
+    }
+    const needsLegalProfile = state === 'needs'
 
     return NextResponse.json({ success: true, user: data.user, needsLegalProfile })
   } catch (err: any) {

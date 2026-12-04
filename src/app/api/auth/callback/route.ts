@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { safeRedirect } from '@/lib/auth/redirectTarget'
 import { withBase } from '@/lib/basePath'
 import { siteOrigin } from '@/lib/auth/siteOrigin'
+import { resolveLegalState } from '@/lib/legal/serverProfile'
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
@@ -22,7 +23,12 @@ export async function GET(request: Request) {
     if (!error) {
       // 생년월일이 없는 계정(기존 회원·구글 가입)은 바로 보내지 않고 한 번만 묻는 단계로 보낸다.
       const { data: { user } } = await supabase.auth.getUser()
-      if (user && !user.user_metadata?.birth_date) {
+      const state = user ? await resolveLegalState(user) : 'ok'
+      if (state === 'under14') {
+        await supabase.auth.signOut()
+        return NextResponse.redirect(`${origin}${withBase('/login')}?error=under14`)
+      }
+      if (user && state === 'needs') {
         return NextResponse.redirect(
           `${origin}${withBase('/login')}?step=legal&next=${encodeURIComponent(next)}`
         )

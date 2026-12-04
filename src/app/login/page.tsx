@@ -63,7 +63,13 @@ function LoginContent() {
     const checkUser = async () => {
       const { data: { user } } = await supabase.auth.getUser()
       if (user) {
-        if (!user.user_metadata?.birth_date) {
+        // 판정은 서버 저장값으로만 한다(브라우저의 user_metadata 는 믿지 않는다).
+        const st = await fetch('/api/auth/legal-state').then((r) => r.json()).catch(() => ({ state: 'needs' }))
+        if (st.state === 'under14') {
+          setNeedsLegal(false)
+          return
+        }
+        if (st.state !== 'ok') {
           // 자동으로 보내지 않고 한 번만 묻는다. 구글 가입에서 넘어온 값이 있으면 바로 저장한다.
           setNeedsLegal(true)
           await submitPendingLegal()

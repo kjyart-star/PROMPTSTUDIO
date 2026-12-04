@@ -12,7 +12,7 @@ export const LEGAL_LINKS = {
   youth: 'https://cookieplay.app/youth',
 } as const
 
-/** 서버가 받은 가입·보완 입력을 다시 검사한다. 통과하면 user_metadata 로 넣을 값을 돌려준다. */
+/** 서버가 받은 가입·보완 입력을 다시 검사한다. 통과하면 서버가 저장할 값을 돌려준다. */
 export type LegalMetadata = {
   birth_date: string
   terms_version: string
