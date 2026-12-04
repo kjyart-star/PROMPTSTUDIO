@@ -6,9 +6,9 @@ const URL_ = 'https://cookieplay.app/suite-menu.json'
 const OUT = new URL('../src/lib/suite/suite-menu.default.json', import.meta.url)
 
 try {
-  const res = await fetch(URL_, { signal: AbortSignal.timeout(5000) })
+  const res = await fetch(URL_, { signal: AbortSignal.timeout(5000), headers: { 'user-agent': 'Mozilla/5.0 (suite-menu-sync)' } })
   const json = await res.json()
-  if (!res.ok || !Array.isArray(json.floors) || !Array.isArray(json.services)) throw new Error('unexpected shape')
+  if (!res.ok || !Array.isArray(json.floors) || !Array.isArray(json.services) || !Array.isArray(json.nav)) throw new Error('unexpected shape')
   writeFileSync(OUT, JSON.stringify(json, null, 2) + '\n')
   console.log('[suite-menu] 기본값을 최신 정의로 갱신')
 } catch (e) {
