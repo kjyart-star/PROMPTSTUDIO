@@ -36,7 +36,7 @@ const REVIEW_LABEL: Record<string, { text: string; tone: string }> = {
 
 export function CreatorUploadClient({ user }: { user: { id: string } | null }) {
   const [file, setFile] = useState<File | null>(null)
-  const [meta, setMeta] = useState<{ sha256: string; durationSec: number; peak: number; rms: number } | null>(null)
+  const [meta, setMeta] = useState<{ sha256: string; durationSec: number; peak: number; rms: number; fp?: { h: number[]; t: number[] } } | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [title, setTitle] = useState('')
   const [genre, setGenre] = useState('')
@@ -119,7 +119,7 @@ export function CreatorUploadClient({ user }: { user: { id: string } | null }) {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           path: p.path, title, lyrics, genre, categories: cats, aiTools: tools, aiCredit: credit,
-          durationSec: meta.durationSec, loudness: { peak: meta.peak, rms: meta.rms },
+          durationSec: meta.durationSec, loudness: { peak: meta.peak, rms: meta.rms }, fp: meta.fp,
           consentRights: c1, consentOriginal: c2, coverKind: coverSong ? 'song' : 'default', coverSongId: coverSong || undefined,
         }),
       })

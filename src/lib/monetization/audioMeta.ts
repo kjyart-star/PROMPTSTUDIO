@@ -126,3 +126,39 @@ export const parseAudio = (ext: string, b: Buffer): AudioMeta => (ext === 'wav' 
 
 /** 신고 길이와 서버가 잰 길이가 이 초 넘게 다르면 반려 */
 export const DURATION_TOLERANCE_SEC = 2
+
+/** 지문 대조용: WAV(PCM 16·24비트·32비트 실수)를 모노 Float32 로 읽는다(앞 maxSeconds 초). 못 읽으면 null */
+export function decodeWavMono(b: Buffer, maxSeconds = 120): { samples: Float32Array; sampleRate: number } | null {
+  if (b.length < 44 || b.toString('ascii', 0, 4) !== 'RIFF') return null
+  let pos = 12, fmt: { tag: number; ch: number; rate: number; align: number; bits: number } | null = null
+  while (pos + 8 <= b.length) {
+    const id = b.toString('ascii', pos, pos + 4)
+    let size = b.readUInt32LE(pos + 4)
+    const body = pos + 8
+    if (id === 'fmt ' && body + 16 <= b.length) {
+      let tag = b.readUInt16LE(body)
+      if (tag === 0xfffe && size >= 26 && body + 26 <= b.length) tag = b.readUInt16LE(body + 24)
+      fmt = { tag, ch: b.readUInt16LE(body + 2), rate: b.readUInt32LE(body + 4), align: b.readUInt16LE(body + 12), bits: b.readUInt16LE(body + 14) }
+    } else if (id === 'data') {
+      if (!fmt || !fmt.rate || !fmt.align || !fmt.ch) return null
+      const supported = (fmt.tag === 1 && (fmt.bits === 16 || fmt.bits === 24)) || (fmt.tag === 3 && fmt.bits === 32)
+      if (!supported) return null
+      const avail = b.length - body
+      if (size === 0 || size === 0xffffffff || size > avail) size = avail
+      const frames = Math.min(Math.floor(size / fmt.align), Math.floor(maxSeconds * fmt.rate))
+      const bytes = fmt.bits / 8
+      const out = new Float32Array(frames)
+      for (let i = 0; i < frames; i++) {
+        let acc = 0
+        for (let c = 0; c < fmt.ch; c++) {
+          const o = body + i * fmt.align + c * bytes
+          acc += fmt.bits === 16 ? b.readInt16LE(o) / 32768 : fmt.bits === 24 ? b.readIntLE(o, 3) / 8388608 : b.readFloatLE(o)
+        }
+        out[i] = acc / fmt.ch
+      }
+      return { samples: out, sampleRate: fmt.rate }
+    }
+    pos = body + size + (size % 2)
+  }
+  return null
+}

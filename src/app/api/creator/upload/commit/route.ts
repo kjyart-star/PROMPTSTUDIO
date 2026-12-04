@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createHash } from 'crypto'
 import { adminDb, isResponse, requireUser } from '@/lib/monetization/server'
 import { reviewUpload, type Reason } from '@/lib/monetization/review'
+import { checkFingerprint } from '@/lib/monetization/fingerprintCheck'
 import { DURATION_TOLERANCE_SEC, parseAudio } from '@/lib/monetization/audioMeta'
 import { sanitizeAiCredit, sanitizeTools, uploadPathOk } from '@/lib/monetization/uploadRules'
 import { sanitizeCategories } from '@/lib/charts/categories'
@@ -96,6 +97,12 @@ export async function POST(request: Request) {
     result.verdict = 'reject'
     reasons.unshift({ code: 'duration-mismatch', message: '파일의 실제 길이와 입력된 길이가 달라요. 파일을 다시 선택해 주세요.' })
   }
+  // 음원 지문(같은 소리 재업로드 탐지): 다른 사람 곡과 같으면 반려, 비슷하면 보류, 내 곡과 같으면 「다른 버전」
+  const fpc = result.verdict === 'reject' ? null : await checkFingerprint(db as any, { claimed: body.fp, ext, buf, userId: a.user.id }).catch(() => null)
+  if (fpc) {
+    if (fpc.verdict === 'mismatch' || fpc.verdict === 'duplicate') { result.verdict = 'reject'; reasons.unshift(...fpc.reasons) }
+    else if ((fpc.verdict === 'similar' || fpc.verdict === 'missing') && result.verdict === 'pass') { result.verdict = 'hold'; reasons.push(...fpc.reasons) }
+  }
   if (!magicOk(ext, buf)) { result.verdict = 'reject'; reasons.unshift({ code: 'format', message: '파일 형식이 mp3 또는 wav 가 아니에요. 소리 파일이 맞는지 확인해 주세요.' }) }
 
   const title = String(body.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)
@@ -120,6 +127,7 @@ export async function POST(request: Request) {
     form: {
       kind: 'upload', review, review_reasons: reasons, ai_tools: tools, ai_credit: aiCredit, categories,
       duration_sec: payload.durationSec, consent_at: new Date().toISOString(),
+      ...(fpc?.verdict === 'own-version' && fpc.songId ? { version_of: fpc.songId } : {}),
     },
   }).select('id').single()
   if (error || !song) return NextResponse.json({ error: '곡을 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.' }, { status: 500 })
@@ -129,6 +137,7 @@ export async function POST(request: Request) {
     await db.from('song_history').delete().eq('id', song.id)
     return NextResponse.json({ error: '이미 올라와 있는 파일이에요.', code: 'duplicate' }, { status: 409 })
   }
+  if (fpc?.store) await db.from('song_fingerprints').insert({ song_id: song.id, user_id: a.user.id, fp: fpc.store.h, tm: fpc.store.t, n: fpc.store.h.length, verified: fpc.verified })
   await db.from('upload_reviews').insert({ user_id: a.user.id, song_id: song.id, title, audio_path: path, sha256, verdict: result.verdict, reasons, payload })
   return NextResponse.json({ verdict: result.verdict, reasons, songId: song.id })
 }

@@ -55,6 +55,7 @@ as $$
     and (not p_upload_only or s.form->>'kind' = 'upload')
     and coalesce(s.form->>'review', 'approved') = 'approved'          -- 보류·반려·숨김 곡 제외
     and coalesce(s.form->>'settle_hold', '') <> 'true'                -- 권리 통지·제재로 정산 보류된 곡 제외
+    and coalesce(s.form->>'version_of', '') = ''                      -- 같은 곡의 다른 버전(음원 지문)은 원곡 한 곡만 센다
     and not exists (select 1 from public.profiles p where p.id = s.user_id and (p.is_banned = true or (p_exclude_admin and p.is_admin = true)))
     and not exists (select 1 from public.account_sanctions a where a.user_id = s.user_id and a.level >= 3 and (a.ends_at is null or a.ends_at > now()))
 $$;

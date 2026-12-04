@@ -53,11 +53,13 @@ $$;
 drop trigger if exists trg_rights_events_immutable on public.rights_notice_events;
 create trigger trg_rights_events_immutable before update or delete on public.rights_notice_events for each row execute function public.rights_events_immutable();
 
--- 3) 음원 지문 — 우리 곡끼리 같은 녹음 재업로드 탐지. 지문은 곡 앞 120초에서 만든 32비트 값 모음(중복 제거·정렬).
+-- 3) 음원 지문 — 우리 곡끼리 같은 녹음 재업로드 탐지(자체 구현: 봉우리 짝 해시).
+--    fp[i] 는 24비트 해시, tm[i] 는 그 앵커의 프레임 번호(같은 순서). 곡당 최대 약 1,500개(수 KB).
 create table if not exists public.song_fingerprints (
   song_id    uuid primary key references public.song_history(id) on delete cascade,
   user_id    uuid not null references auth.users(id) on delete cascade,
   fp         integer[] not null,
+  tm         integer[] not null,
   n          integer not null,
   verified   boolean not null default false,            -- 서버가 파일에서 다시 계산해 대조했는가(wav)
   created_at timestamptz not null default now()
@@ -66,8 +68,8 @@ create index if not exists idx_song_fingerprints_fp on public.song_fingerprints 
 create index if not exists idx_song_fingerprints_user on public.song_fingerprints (user_id);
 alter table public.song_fingerprints enable row level security;   -- 정책 없음: 서버만
 
--- 후보 찾기: 겹치는 값이 하나라도 있는 곡을 겹침 수와 함께(서비스 키만)
-create or replace function public.fingerprint_candidates(p_fp integer[], p_limit integer default 20)
+-- 후보 찾기: 해시가 겹치는 곡을 겹침 수와 함께(서비스 키만). 시간차 확인은 앱이 후보 몇 곡만 받아 계산한다.
+create or replace function public.fingerprint_candidates(p_fp integer[], p_limit integer default 10)
 returns table (song_id uuid, user_id uuid, overlap integer, n integer)
 language sql
 stable
@@ -80,7 +82,7 @@ as $$
   from public.song_fingerprints f
   where f.fp && p_fp
   order by 3 desc
-  limit least(greatest(coalesce(p_limit, 20), 1), 50)
+  limit least(greatest(coalesce(p_limit, 10), 1), 50)
 $$;
 revoke all on function public.fingerprint_candidates(integer[], integer) from public, anon, authenticated;
 grant execute on function public.fingerprint_candidates(integer[], integer) to service_role;
