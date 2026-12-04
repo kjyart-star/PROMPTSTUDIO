@@ -188,11 +188,11 @@ export function ArtistChartClient({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-outline-variant/10 bg-surface-container-lowest/80 text-[10px] font-bold text-on-surface-variant/80 uppercase tracking-wider">
-                <th className="py-4.5 px-6 w-20 text-center">{uiLanguage === 'KO' ? '순위' : uiLanguage === 'JA' ? '順位' : 'Rank'}</th>
+                <th className="py-4.5 px-3 sm:px-6 w-20 text-center">{uiLanguage === 'KO' ? '순위' : uiLanguage === 'JA' ? '順位' : 'Rank'}</th>
                 <th className="py-4.5 px-4">{uiLanguage === 'KO' ? '아티스트 정보' : uiLanguage === 'JA' ? 'アーティスト情報' : 'Artist Info'}</th>
-                <th className="py-4.5 px-6">{uiLanguage === 'KO' ? '소개' : uiLanguage === 'JA' ? '自己紹介' : 'Bio'}</th>
-                <th className="py-4.5 px-6 w-28 text-right">{uiLanguage === 'KO' ? '팔로워 수' : uiLanguage === 'JA' ? 'フォロワー' : 'Followers'}</th>
-                <th className="py-4.5 px-6 w-32 text-center">{uiLanguage === 'KO' ? '팔로우' : uiLanguage === 'JA' ? 'フォローする' : 'Follow'}</th>
+                <th className="hidden sm:table-cell py-4.5 px-3 sm:px-6">{uiLanguage === 'KO' ? '소개' : uiLanguage === 'JA' ? '自己紹介' : 'Bio'}</th>
+                <th className="py-4.5 px-3 sm:px-6 w-28 text-right">{uiLanguage === 'KO' ? '팔로워 수' : uiLanguage === 'JA' ? 'フォロワー' : 'Followers'}</th>
+                <th className="py-4.5 px-3 sm:px-6 w-32 text-center">{uiLanguage === 'KO' ? '팔로우' : uiLanguage === 'JA' ? 'フォローする' : 'Follow'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.03] text-xs">
@@ -205,7 +205,7 @@ export function ArtistChartClient({
                   return (
                     <tr key={artist.id} className="hover:bg-white/[0.02] transition-all group">
                       {/* Rank */}
-                      <td className="py-5 px-6 text-center w-20">
+                      <td className="py-5 px-3 sm:px-6 text-center w-20">
                         <span className="font-mono font-black text-sm text-on-surface">
                           {idx + 1}
                         </span>
@@ -236,19 +236,19 @@ export function ArtistChartClient({
                       </td>
 
                       {/* Bio */}
-                      <td className="py-5 px-6 max-w-xs md:max-w-md">
+                      <td className="hidden sm:table-cell py-5 px-3 sm:px-6 max-w-xs md:max-w-md">
                         <p className="text-on-surface-variant/90 font-medium truncate text-left">
                           {artist.bio || (artist.is_user ? 'AI Creator' : 'AI Generated Artist')}
                         </p>
                       </td>
 
                       {/* Followers */}
-                      <td className="py-5 px-6 text-right font-mono text-on-surface font-bold text-sm">
+                      <td className="py-5 px-3 sm:px-6 text-right font-mono text-on-surface font-bold text-sm">
                         {formatCount(followerCount)}
                       </td>
 
                       {/* Follow Button */}
-                      <td className="py-5 px-6 text-center w-32">
+                      <td className="py-5 px-3 sm:px-6 text-center w-32">
                         {isCurrent ? (
                           <span className="text-[10px] font-bold text-zinc-500 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-full select-none">
                             {uiLanguage === 'KO' ? '본인 채널' : uiLanguage === 'JA' ? 'マイチャンネル' : 'My Channel'}

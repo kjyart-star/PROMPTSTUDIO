@@ -422,12 +422,12 @@ export function ChartClient({
           </div>
 
           {/* 탭 컨트롤 */}
-          <div className="flex bg-surface-container-low border border-outline-variant/20 p-1 rounded-xl shrink-0">
+          <div className="flex bg-surface-container-low border border-outline-variant/20 p-1 rounded-xl max-w-full flex-wrap">
             {(['realtime', 'daily', 'weekly', 'monthly', 'rising'] as const).map((tab) => (
               <button
                 key={tab}
                 onClick={() => handleTabChange(tab)}
-                className={`px-4 py-2 rounded-lg text-xs font-bold transition-all duration-200 cursor-pointer capitalize ${
+                className={`px-3 sm:px-4 py-2 rounded-lg text-xs font-bold transition-all duration-200 cursor-pointer capitalize ${
                   periodType === tab
                     ? 'bg-primary text-[#090909] shadow shadow-primary/10'
                     : 'text-on-surface-variant hover:text-on-surface'
@@ -531,12 +531,12 @@ export function ChartClient({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="text-[10px] font-bold text-on-surface-variant/80 uppercase tracking-wider">
-                <th className="p-0 w-20 text-center border-b border-white/[0.04]"><div className="py-4.5 px-6 bg-surface-container-lowest/80 rounded-tl-[15px] w-full h-full">{uiLanguage === 'KO' ? '순위' : uiLanguage === 'JA' ? '順位' : 'Rank'}</div></th>
-                <th className="p-0 border-b border-white/[0.04]"><div className="py-4.5 px-4 bg-surface-container-lowest/80 w-full h-full">{uiLanguage === 'KO' ? '곡 정보' : uiLanguage === 'JA' ? 'トラック' : 'Track'}</div></th>
-                <th className="p-0 w-24 text-right border-b border-white/[0.04]"><div className="py-4.5 px-6 bg-surface-container-lowest/80 w-full h-full">{uiLanguage === 'KO' ? '재생수' : uiLanguage === 'JA' ? '再生数' : 'Plays'}</div></th>
-                <th className="p-0 w-24 text-right border-b border-white/[0.04]"><div className="py-4.5 px-6 bg-surface-container-lowest/80 w-full h-full">{uiLanguage === 'KO' ? '좋아요' : uiLanguage === 'JA' ? 'いいね数' : 'Likes'}</div></th>
-                <th className="p-0 w-20 text-right border-b border-white/[0.04]"><div className="py-4.5 px-6 bg-surface-container-lowest/80 w-full h-full">{uiLanguage === 'KO' ? '시간' : uiLanguage === 'JA' ? '時間' : 'Time'}</div></th>
-                <th className="p-0 w-16 border-b border-white/[0.04]"><div className="py-4.5 px-6 bg-surface-container-lowest/80 rounded-tr-[15px] w-full h-full select-none text-transparent">&nbsp;</div></th>
+                <th className="p-0 w-12 sm:w-20 text-center border-b border-white/[0.04]"><div className="py-4.5 px-2 sm:px-6 bg-surface-container-lowest/80 rounded-tl-[15px] w-full h-full">{uiLanguage === 'KO' ? '순위' : uiLanguage === 'JA' ? '順位' : 'Rank'}</div></th>
+                <th className="p-0 border-b border-white/[0.04]"><div className="py-4.5 px-2 sm:px-4 bg-surface-container-lowest/80 w-full h-full">{uiLanguage === 'KO' ? '곡 정보' : uiLanguage === 'JA' ? 'トラック' : 'Track'}</div></th>
+                <th className="p-0 w-24 text-right hidden sm:table-cell border-b border-white/[0.04]"><div className="py-4.5 px-2 sm:px-6 bg-surface-container-lowest/80 w-full h-full">{uiLanguage === 'KO' ? '재생수' : uiLanguage === 'JA' ? '再生数' : 'Plays'}</div></th>
+                <th className="p-0 w-24 text-right border-b border-white/[0.04]"><div className="py-4.5 px-2 sm:px-6 bg-surface-container-lowest/80 w-full h-full">{uiLanguage === 'KO' ? '좋아요' : uiLanguage === 'JA' ? 'いいね数' : 'Likes'}</div></th>
+                <th className="p-0 w-20 text-right hidden sm:table-cell border-b border-white/[0.04]"><div className="py-4.5 px-2 sm:px-6 bg-surface-container-lowest/80 w-full h-full">{uiLanguage === 'KO' ? '시간' : uiLanguage === 'JA' ? '時間' : 'Time'}</div></th>
+                <th className="p-0 w-12 sm:w-16 border-b border-white/[0.04]"><div className="py-4.5 px-2 sm:px-6 bg-surface-container-lowest/80 rounded-tr-[15px] w-full h-full select-none text-transparent">&nbsp;</div></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.03] text-xs">
@@ -554,7 +554,7 @@ export function ChartClient({
                   return (
                     <tr key={item.id} className={`hover:bg-white/[0.02] transition-all group ${isCurrent ? 'bg-primary/10' : ''}`}>
                       {/* 순위 및 변동 (세로로 배치) */}
-                      <td className="py-4 px-6 text-center w-20">
+                      <td className="py-4 px-2 sm:px-6 text-center w-20">
                         <div className="flex flex-col items-center justify-center gap-1">
                           <div className="h-6 flex items-center justify-center">
                             <span
@@ -577,7 +577,7 @@ export function ChartClient({
                       </td>
  
                       {/* 곡 메타데이터 */}
-                      <td className="py-4 px-4">
+                      <td className="py-4 px-2 sm:px-4">
                         <div className="relative isolate flex items-center gap-3">
                           {isCurrent && (
                             <span aria-hidden className="pointer-events-none absolute left-0 top-1/2 h-14 w-14 -translate-y-1/2">
@@ -616,11 +616,11 @@ export function ChartClient({
                                 handlePlayTrack(track)
                                 setNowPlayingOpen(true)
                               }}
-                              className={`font-bold block truncate max-w-sm sm:max-w-md cursor-pointer hover:underline ${isCurrent ? 'text-primary' : 'text-on-surface'}`}
+                              className={`font-bold block truncate max-w-[4.5rem] sm:max-w-md cursor-pointer hover:underline ${isCurrent ? 'text-primary' : 'text-on-surface'}`}
                             >
                               {track.title}
                             </span>
-                            <span className="text-[10px] text-on-surface-variant/80 truncate max-w-sm sm:max-w-md block mt-0.5 font-medium">
+                            <span className="text-[10px] text-on-surface-variant/80 truncate max-w-[4.5rem] sm:max-w-md block mt-0.5 font-medium">
                               {artist?.name || 'Unknown Artist'} &bull; {album?.title || 'Single'}
                             </span>
                             {isRealTrack(item) && (
@@ -636,7 +636,7 @@ export function ChartClient({
                       </td>
 
                       {/* 재생수 */}
-                      <td className="py-4 px-6 text-right font-mono text-on-surface-variant/80 text-xs">
+                      <td className="hidden sm:table-cell py-4 px-2 sm:px-6 text-right font-mono text-on-surface-variant/80 text-xs">
                         {formatCount(playCount)}
                         {item.period_listeners !== undefined && item.period_listeners > 0 && (
                           <div className="text-[10px] text-primary/80 font-sans">
@@ -646,7 +646,7 @@ export function ChartClient({
                       </td>
  
                       {/* 좋아요 및 담기 */}
-                      <td className="py-4 px-6 text-right">
+                      <td className="py-4 px-2 sm:px-6 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button
                             onClick={() => handleLikeToggle(track.id)}
@@ -661,12 +661,12 @@ export function ChartClient({
                       </td>
  
                       {/* 시간 */}
-                      <td className="py-4 px-6 font-mono text-xs text-on-surface-variant text-right w-20">
+                      <td className="hidden sm:table-cell py-4 px-2 sm:px-6 font-mono text-xs text-on-surface-variant text-right w-20">
                         <AudioDuration url={track.file_url} defaultSec={track.duration_sec} />
                       </td>
 
                       {/* 더보기 (점) */}
-                      <td className="py-4 px-6 text-right w-16">
+                      <td className="py-4 px-2 sm:px-6 text-right w-12 sm:w-16">
                         <div className="flex items-center justify-center gap-1">
                           <TrackDropdown
                             track={track}
