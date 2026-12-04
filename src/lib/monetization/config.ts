@@ -58,3 +58,28 @@ export function formatEventEnd(endsOn: string | null): string {
   const m = endsOn ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(endsOn) : null
   return m ? `${m[1]}년 ${Number(m[2])}월 ${Number(m[3])}일까지` : '이벤트 기간 동안'
 }
+
+/**
+ * 신고·권리 통지·제재 규칙 값 — 설계 문서 §2-5~2-7. 한 곳에서만 정한다.
+ * 법률 확인이 필요한 값(재개 예정일 등)은 표시해 두었고, 확인 뒤 여기 숫자만 바꾼다.
+ */
+export const MODERATION = {
+  /** 신고 사유 → 종류. rights = 저작권·사칭·명예훼손(권리 관련), category = 카테고리 오용 */
+  reasonKind: { copyright: 'rights', impersonation: 'rights', defamation: 'rights', abuse: 'content', adult: 'content', spam: 'content', category: 'category', other: 'content' } as Record<string, 'rights' | 'content' | 'category'>,
+  /** 신고자 가중: 가입 N일 미만이거나 허위 신고 이력이 있으면 이 값 */
+  reporter: { newAccountDays: 7, lowWeight: 0.5, falseHistoryLimit: 2 },
+  /** 가중 신고 합이 이 값 이상이면 곡을 숨김(일반 사유 기준 서로 다른 5명) */
+  hideAt: 5,
+  /** 권리 관련 사유(저작권·사칭·명예훼손) 가중 합이 이 값 이상이면 정산만 먼저 보류 */
+  rightsSettleHoldAt: 2,
+  /** 「카테고리가 안 맞아요」 가중 합이 이 값 이상이면 카테고리만 자동 해제(곡은 그대로) */
+  categoryClearAt: 3,
+  /** 권리자 통지 → 올린 사람 재개 요구 → 이 일수 뒤 권리자의 소송 제기 통지가 없으면 자동 재개. ※ 저작권법 시행령 기간 원문 대조 필요(법률 문서 4절) */
+  rightsRestoreAfterDays: 14,
+  /** 반복 침해자: 권리 침해 확인이 이 횟수면 계정 해지 */
+  repeatInfringerAt: 3,
+  /** 제재 단계표(§2-6): 단계 → 기간(일). null = 기한 없음 */
+  sanctionDays: { 0: 0, 1: 0, 2: 7, 3: 30, 4: null } as Record<number, number | null>,
+  /** 경고 N회면 단계 2(올리기 7일 제한) */
+  warningsToRestrict: 3,
+} as const

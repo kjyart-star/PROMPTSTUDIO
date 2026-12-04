@@ -19,6 +19,8 @@ type Reason = { code: string; message: string }
 type Credit = 'ai' | 'human'
 type MyUpload = { id: string; title: string; is_published: boolean; image_url: string | null; review: string | null; reasons: Reason[]; created_at: string }
 type MyReview = { id: number; song_id: string | null; title: string; verdict: string; reasons: Reason[]; appealed: boolean; created_at: string }
+type MyNotice = { id: number; song_id: string | null; kind: string; status: string; restore_on: string | null; created_at: string }
+type MySanction = { level: number; reason: string; ends_at: string | null; created_at: string }
 type Outcome = { verdict: 'pass' | 'hold' | 'reject'; reasons: Reason[]; songId?: string; reviewId?: number | null }
 
 const card = 'rounded-2xl border border-[#262626] bg-[#161616] p-5'
@@ -50,7 +52,7 @@ export function CreatorUploadClient({ user }: { user: { id: string } | null }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
-  const [mine, setMine] = useState<{ songs: MyUpload[]; reviews: MyReview[] }>({ songs: [], reviews: [] })
+  const [mine, setMine] = useState<{ songs: MyUpload[]; reviews: MyReview[]; rights?: MyNotice[]; sanctions?: MySanction[] }>({ songs: [], reviews: [] })
   const [notice, setNotice] = useState<string | null>(null)
   const pathRef = useRef<string | null>(null)
 
@@ -153,6 +155,18 @@ export function CreatorUploadClient({ user }: { user: { id: string } | null }) {
     } finally { setBusy(null) }
   }
 
+  async function counter(noticeId: number) {
+    const statement = window.prompt('권리를 가지고 있다는 소명과 진술을 적어 주세요. 권리자에게 전달돼요. (10자 이상, 내용이 사실과 다르면 책임이 따라요)')
+    if (statement === null) return
+    setBusy('재개 요구를 접수하는 중')
+    try {
+      const r = await fetch(withBase('/api/creator/rights/counter'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ noticeId, statement }) })
+      const d = await r.json()
+      setNotice(r.ok ? `재개 요구를 접수했어요. 권리자가 ${d.restoreOn} 까지 소송 제기를 알리지 않으면 곡이 다시 공개돼요.` : d.error || '접수하지 못했어요.')
+      loadMine()
+    } finally { setBusy(null) }
+  }
+
   if (!user) {
     return <div className={`${card} max-w-2xl mx-auto text-center space-y-3`}><p className="text-sm text-zinc-300 font-bold">로그인하면 내 곡을 올릴 수 있어요.</p><Link href="/login" className="inline-block px-4 py-2 rounded-xl bg-primary text-black text-xs font-black">로그인</Link></div>
   }
@@ -251,18 +265,27 @@ export function CreatorUploadClient({ user }: { user: { id: string } | null }) {
         </section>
       )}
 
+      {(mine.sanctions ?? []).filter((x) => x.level >= 1 && (!x.ends_at || Date.parse(x.ends_at) > Date.now())).slice(0, 1).map((x) => (
+        <p key={x.created_at} role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs font-bold text-amber-300">
+          {x.level === 1 ? '경고가 있어요' : x.level === 2 ? '곡 올리기가 제한돼요' : x.level === 3 ? '계정이 정지돼 있어요' : '계정이 해지됐어요'} — {x.reason}{x.ends_at ? ` (${x.ends_at.slice(0, 10)} 까지)` : ''}. 자세한 기준은 업로드 기준 페이지에서 볼 수 있어요.
+        </p>))}
+
       <section className={`${card} space-y-3`} aria-label="내가 올린 곡">
         <h3 className="text-sm font-black text-white">내가 올린 곡</h3>
         {mine.songs.length === 0 && rejectedReviews.length === 0 && <p className="text-xs text-zinc-500">아직 올린 곡이 없어요. 위에서 첫 곡을 올려 보세요.</p>}
         <ul className="space-y-2">
           {mine.songs.map((s) => {
             const st = REVIEW_LABEL[s.review ?? ''] ?? { text: s.is_published ? '공개 중' : '비공개', tone: 'text-zinc-400' }
-            const hiddenReview = mine.reviews.find((r) => r.song_id === s.id && r.verdict === 'hidden' && !r.appealed)
+            const rn = (mine.rights ?? []).find((n) => n.song_id === s.id && ['hidden', 'counter', 'suit'].includes(n.status))
+            const hiddenReview = rn ? undefined : mine.reviews.find((r) => r.song_id === s.id && r.verdict === 'hidden' && !r.appealed)
             return (
               <li key={s.id} className="rounded-xl border border-[#262626] p-3 flex flex-wrap items-center gap-3">
                 <div className="min-w-0 flex-1"><p className="text-sm font-bold text-white truncate">{s.title}</p><p className={`text-[11px] font-bold ${s.is_published ? 'text-emerald-400' : st.tone}`}>{s.is_published ? '공개 중' : st.text}</p>
                   {s.review && s.review !== 'approved' && s.reasons?.length > 0 && <p className="text-[11px] text-zinc-500 mt-0.5">{s.reasons[0].message}</p>}</div>
                 {s.review === 'approved' && !s.is_published && <button type="button" onClick={() => publish(s.id)} disabled={!!busy} className="px-3 py-1.5 rounded-lg bg-primary text-black text-xs font-black cursor-pointer disabled:opacity-40">공개하기</button>}
+                {rn?.status === 'hidden' && <button type="button" onClick={() => counter(rn.id)} disabled={!!busy} className="px-3 py-1.5 rounded-lg border border-[#262626] text-xs font-bold text-zinc-200 cursor-pointer disabled:opacity-40">재개 요구</button>}
+                {rn?.status === 'counter' && <p className="text-[11px] text-amber-400 font-bold">재개 요구 접수됨 · {rn.restore_on} 재개 예정</p>}
+                {rn?.status === 'suit' && <p className="text-[11px] text-rose-400 font-bold">권리자가 소송 제기를 알려 와 비공개가 유지돼요</p>}
                 {hiddenReview && <button type="button" onClick={() => appeal(hiddenReview.id)} disabled={!!busy} className="px-3 py-1.5 rounded-lg border border-[#262626] text-xs font-bold text-zinc-200 cursor-pointer disabled:opacity-40">이의 제기 (1회)</button>}
               </li>
             )

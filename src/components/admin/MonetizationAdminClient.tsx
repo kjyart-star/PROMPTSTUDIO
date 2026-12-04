@@ -12,7 +12,8 @@ type Settings = { eventActive: boolean; eventEndsOn: string | null; prices: { li
 
 const card = 'rounded-2xl border border-[#232323] bg-[#161616] p-5'
 const input = 'rounded-lg border border-[#262626] bg-[#0f0f0f] px-3 py-2 text-sm text-white w-full'
-const TABS = [['held', '심사 보류'], ['reports', '신고'], ['runs', '정산 회차'], ['settings', '설정값'], ['cleanup', '정리 대기'], ['log', '심사 기록']] as const
+const TABS = [['held', '심사 보류'], ['reports', '신고'], ['runs', '정산 회차'], ['settings', '설정값'], ['rights', '권리 통지'], ['cleanup', '정리 대기'], ['log', '심사 기록']] as const
+const RIGHTS_STATUS: Record<string, string> = { received: '접수(곡 못 찾음)', hidden: '숨김', counter: '재개 요구', suit: '소송 제기 통지', restored: '복원됨', confirmed: '침해 확인', closed: '종결' }
 const MODE: Record<string, string> = { ratio_only: '비율만(풀 미정)', event_record: '이벤트 기록만', mock_pay: '모의 지급' }
 const VERDICT: Record<string, string> = { pass: '통과', reject: '반려', hold: '보류', hidden: '신고 숨김', appeal: '이의 제기', admin_approve: '관리자 통과', admin_reject: '관리자 반려', restore: '복구' }
 
@@ -28,6 +29,7 @@ export function MonetizationAdminClient() {
   const [ov, setOv] = useState<{ held: Held[]; reported: Reported[]; log: Log[] } | null>(null)
   const [runs, setRuns] = useState<Run[]>([])
   const [settings, setSettings] = useState<Settings | null>(null)
+  const [rights, setRights] = useState<{ id: number; song_id: string | null; song_title: string | null; kind: string; claimant_name: string; claimant_contact: string; target_url: string; basis: string; description: string; status: string; counter_text: string | null; restore_on: string | null; created_at: string }[]>([])
   const [clean, setClean] = useState<{ keepDays: number; count: number; totalBytes: number; items: { id: number; title: string; size: number; created_at: string }[] } | null>(null)
   const [month, setMonth] = useState(() => new Date(Date.now() + 9 * 3600_000 - 20 * 86400_000).toISOString().slice(0, 7))
   const [msg, setMsg] = useState<string | null>(null)
@@ -35,8 +37,8 @@ export function MonetizationAdminClient() {
 
   const load = useCallback(async () => {
     try {
-      const [o, r, s, c] = await Promise.all([api('/api/admin/monetization/overview'), api('/api/admin/monetization/settlement'), api('/api/admin/monetization/settings'), api('/api/admin/monetization/cleanup')])
-      setOv(o); setRuns(r.runs ?? []); setSettings(s); setClean(c)
+      const [o, r, s, c, rt] = await Promise.all([api('/api/admin/monetization/overview'), api('/api/admin/monetization/settlement'), api('/api/admin/monetization/settings'), api('/api/admin/monetization/cleanup'), api('/api/admin/monetization/rights')])
+      setRights(rt.notices ?? []); setOv(o); setRuns(r.runs ?? []); setSettings(s); setClean(c)
     } catch (e: any) { setMsg(e.message) }
   }, [])
   useEffect(() => { load() }, [load])
@@ -97,6 +99,26 @@ export function MonetizationAdminClient() {
         </div>)}
 
       {tab === 'settings' && settings && <SettingsForm s={settings} busy={busy} onSave={saveSettings} num={num} />}
+
+      {tab === 'rights' && (
+        <div className="space-y-3">{rights.length === 0 && <p className="text-xs text-zinc-500">접수된 권리자 통지가 없어요.</p>}
+          {rights.map((n) => {
+            const done = ['restored', 'closed', 'confirmed'].includes(n.status)
+            const decide = (action: string, label: string) => { const note = window.prompt(`${label} — 메모(선택)`); if (note === null) return; act(() => api('/api/admin/monetization/rights', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ noticeId: n.id, action, note }) }), `${label} 처리했어요.`) }
+            return (
+              <div key={n.id} className={`${card} space-y-1.5`}>
+                <p className="text-sm font-black text-white">#{n.id} {n.song_title ?? '(곡 없음)'} <span className="text-[11px] font-normal text-zinc-500">· {RIGHTS_STATUS[n.status] ?? n.status} · {n.created_at.slice(0, 16).replace('T', ' ')}</span></p>
+                <p className="text-xs text-zinc-300">권리자 {n.claimant_name} ({n.claimant_contact}) · {n.kind === 'privacy' ? '명예훼손·사생활' : '저작권'}</p>
+                <p className="text-xs text-zinc-400">근거: {n.basis}</p><p className="text-xs text-zinc-400">설명: {n.description}</p>
+                {n.counter_text && <p className="text-xs text-amber-300">올린 사람의 재개 요구({n.restore_on} 자동 재개 예정): {n.counter_text}</p>}
+                {!done && <div className="flex flex-wrap gap-2 pt-1">
+                  {n.status === 'counter' && <button disabled={busy} onClick={() => decide('suit', '소송 제기 통지 확인(자동 재개 중단)')} className="px-3 py-1.5 rounded-lg border border-[#262626] text-xs font-bold text-zinc-200 cursor-pointer disabled:opacity-40">권리자 소송 제기 통지</button>}
+                  <button disabled={busy} onClick={() => decide('confirm', '침해 확인(올린 사람에게 제재 기록)')} className="px-3 py-1.5 rounded-lg border border-rose-500/50 text-rose-400 text-xs font-black cursor-pointer disabled:opacity-40">침해 확인</button>
+                  <button disabled={busy} onClick={() => decide('restore', '복원(곡 다시 공개)')} className="px-3 py-1.5 rounded-lg bg-primary text-black text-xs font-black cursor-pointer disabled:opacity-40">복원</button>
+                  <button disabled={busy} onClick={() => decide('close', '통지 종결(철회·잘못된 통지, 곡 복원)')} className="px-3 py-1.5 rounded-lg border border-[#262626] text-xs font-bold text-zinc-200 cursor-pointer disabled:opacity-40">종결</button>
+                </div>}
+              </div>)
+          })}</div>)}
 
       {tab === 'cleanup' && (
         <div className={`${card} space-y-3`}>

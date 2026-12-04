@@ -34,6 +34,10 @@ import { POST as report } from '../songs/report/route'
 import { GET as wlGet, POST as wlPost } from '../membership/waitlist/route'
 import { GET as admSettingsGet, PUT as admSettingsPut } from '../admin/monetization/settings/route'
 import { GET as admOverview } from '../admin/monetization/overview/route'
+import { POST as rightsNotice } from '../rights/notice/route'
+import { POST as rightsCounter } from './rights/counter/route'
+import { GET as admRightsGet, POST as admRightsPost } from '../admin/monetization/rights/route'
+import { POST as admSanction } from '../admin/monetization/sanction/route'
 import { GET as admCleanGet, POST as admCleanPost } from '../admin/monetization/cleanup/route'
 import { POST as admReview } from '../admin/monetization/review/route'
 import { GET as admRunsGet, POST as admRunPost } from '../admin/monetization/settlement/route'
@@ -52,7 +56,7 @@ beforeEach(() => {
 
 describe('비로그인은 401', () => {
   it.each([
-    ['prepare', () => prepare(req({}))], ['commit', () => commit(req({}))], ['appeal', () => appeal(req({}))],
+    ['prepare', () => prepare(req({}))], ['rights counter', () => rightsCounter(req({}))], ['commit', () => commit(req({}))], ['appeal', () => appeal(req({}))],
     ['stats', () => stats(get())], ['statements', () => statements()], ['uploads', () => uploads()],
     ['report', () => report(req({}))], ['waitlist GET', () => wlGet()], ['waitlist POST', () => wlPost(req({ kind: 'creator' }))],
   ])('%s', async (_n, call) => { expect((await call()).status).toBe(401) })
@@ -62,6 +66,7 @@ describe('관리자 전용은 비로그인·일반 사용자 모두 403', () => 
   const calls: [string, () => Promise<Response>][] = [
     ['settings GET', () => admSettingsGet()], ['settings PUT', () => admSettingsPut(req({ eventActive: false }))],
     ['overview', () => admOverview()], ['review', () => admReview(req({ songId: 'x', action: 'approve' }))],
+    ['rights GET', () => admRightsGet()], ['rights POST', () => admRightsPost(req({ noticeId: 1, action: 'restore' }))], ['sanction', () => admSanction(req({ userId: 'x', level: 1, reason: 'zz' }))],
     ['cleanup GET', () => admCleanGet()], ['cleanup POST', () => admCleanPost(req({ reviewId: 1 }))],
     ['runs GET', () => admRunsGet()], ['run POST', () => admRunPost(req({ month: '2026-12' }))],
   ]
@@ -134,5 +139,25 @@ describe('관리자 입력 검증', () => {
   })
   it('review 인자가 없으면 400', async () => {
     expect((await admReview(req({ songId: 'x' }))).status).toBe(400)
+  })
+})
+
+describe('권리자 통지(로그인 없이 접수)', () => {
+  it('양식이 비면 400, 한도를 넘으면 429', async () => {
+    expect((await rightsNotice(req({}))).status).toBe(400)
+    const good = { claimantName: '홍길동', claimantContact: 'a@b.com', targetUrl: 'https://cookieplay.app/music/tracks/11111111-1111-4111-8111-111111111111', basis: '제가 만든 곡입니다', description: '허락 없이 올라와 있어요', declaration: true }
+    let last = 0
+    for (let i = 0; i < 7; i++) last = (await rightsNotice(new Request('https://x.test/api', { method: 'POST', body: JSON.stringify(good), headers: { 'x-forwarded-for': '7.7.7.7' } }))).status
+    expect(last).toBe(429)
+  })
+  it('남의 통지에는 재개 요구 불가(404)', async () => {
+    USER = { id: 'u1' }; ROWS.rights_notices = null
+    expect((await rightsCounter(req({ noticeId: 3, statement: '제가 만든 곡이고 증빙이 있습니다' }))).status).toBe(404)
+  })
+  it('소명이 짧으면 400, 이미 처리된 통지면 409', async () => {
+    USER = { id: 'u1' }
+    expect((await rightsCounter(req({ noticeId: 3, statement: '짧음' }))).status).toBe(400)
+    ROWS.rights_notices = { id: 3, owner_id: 'u1', status: 'counter' }
+    expect((await rightsCounter(req({ noticeId: 3, statement: '제가 만든 곡이고 증빙이 있습니다' }))).status).toBe(409)
   })
 })

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Flag } from 'lucide-react'
 import { withBase } from '@/lib/basePath'
 
-const REASONS: [string, string][] = [['copyright', '저작권 침해'], ['impersonation', '가수·목소리 사칭'], ['abuse', '욕설·혐오'], ['adult', '성인 내용'], ['spam', '광고·도배'], ['other', '기타']]
+const REASONS: [string, string][] = [['copyright', '저작권 침해'], ['impersonation', '가수·목소리 사칭'], ['defamation', '명예훼손·사생활 침해'], ['abuse', '욕설·혐오'], ['adult', '성인 내용'], ['spam', '광고·도배'], ['category', '카테고리가 안 맞아요'], ['other', '기타']]
 
 /** 곡 신고 — 로그인한 사용자만(서버가 확인). 신고가 쌓이면 올린 곡은 자동으로 숨는다. */
 export function ReportSongButton({ songId }: { songId: string }) {
@@ -24,7 +24,7 @@ export function ReportSongButton({ songId }: { songId: string }) {
         <Flag className="h-3.5 w-3.5" />신고
       </button>
       {open && (
-        <div role="menu" className="absolute left-0 top-full z-20 mt-1 w-44 rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-1 shadow-xl">
+        <div role="menu" className="absolute left-0 top-full z-20 mt-1 w-52 rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-1 shadow-xl">
           {REASONS.map(([k, label]) => <button key={k} role="menuitem" type="button" onClick={() => send(k)} className="block w-full cursor-pointer rounded-lg px-3 py-2 text-left text-xs font-bold text-on-surface hover:bg-primary/10">{label}</button>)}
         </div>
       )}

@@ -3,6 +3,7 @@ import { adminDb, isResponse, requireUser } from '@/lib/monetization/server'
 import { checkUploadFile, SHA256_RE, UPLOAD_TYPES } from '@/lib/monetization/uploadRules'
 import { hit } from '@/lib/rateLimit'
 import { R2_WORKER_ORIGIN, signTicket } from '@/lib/r2Ticket'
+import { uploadBlockMessage, userSanctionLevel } from '@/lib/monetization/sanctions'
 
 /**
  * 내 곡 올리기 1단계 — 업로드 주소 발급.
@@ -20,6 +21,10 @@ export async function POST(request: Request) {
 
   const db = adminDb()
   if (!db) return NextResponse.json({ error: '지금은 올릴 수 없어요.' }, { status: 503 })
+
+  // 제재 단계표(§2-6): 제한·정지·해지 중에는 올릴 수 없다
+  const blocked = uploadBlockMessage(await userSanctionLevel(db, a.user.id))
+  if (blocked) return NextResponse.json({ error: blocked, code: 'sanction' }, { status: 403 })
 
   const { data: dup } = await db.from('creator_uploads').select('song_id').eq('sha256', body.sha256).maybeSingle()
   if (dup) return NextResponse.json({ error: '이미 올라와 있는 파일이에요.', code: 'duplicate' }, { status: 409 })
