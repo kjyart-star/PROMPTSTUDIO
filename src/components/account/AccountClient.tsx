@@ -62,6 +62,11 @@ export default function AccountClient({ user }: Props) {
   const [savingPassword, setSavingPassword] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
 
+  // 이벤트·혜택 소식 수신 — 기본 꺼짐, 여기서만 바꾼다.
+  const [marketing, setMarketing] = useState(false)
+  const [marketingSaving, setMarketingSaving] = useState(false)
+  const [marketingStatus, setMarketingStatus] = useState<Status>(null)
+
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
 
@@ -169,6 +174,33 @@ export default function AccountClient({ user }: Props) {
     } finally {
       // 계정에서 나가면 쿠키플레이 메인으로.
       window.location.replace(suiteHref('/'))
+    }
+  }
+
+  useEffect(() => {
+    fetch('/api/account/marketing')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (j && typeof j.optIn === 'boolean') setMarketing(j.optIn) })
+      .catch(() => {})
+  }, [])
+
+  const toggleMarketing = async (next: boolean) => {
+    setMarketingSaving(true)
+    setMarketingStatus(null)
+    try {
+      const res = await fetch('/api/account/marketing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ optIn: next }),
+      })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(j.error || '저장하지 못했어요.')
+      setMarketing(next)
+      setMarketingStatus({ type: 'success', message: next ? '혜택 소식을 보내 드릴게요.' : '혜택 소식을 껐어요.' })
+    } catch (err: any) {
+      setMarketingStatus({ type: 'error', message: err.message })
+    } finally {
+      setMarketingSaving(false)
     }
   }
 
@@ -293,6 +325,24 @@ export default function AccountClient({ user }: Props) {
             disabled
             className={`${inputCls} opacity-60 cursor-not-allowed`}
           />
+        </section>
+
+        {/* 혜택 소식 */}
+        <section className="py-6 border-b border-[#292929]">
+          <h2 className="text-sm font-bold mb-1">혜택 소식 받기</h2>
+          <p className="text-[11px] text-[#a1a1a1] mb-4">새 기능과 이벤트 소식을 이메일로 보내 드려요. 언제든 끌 수 있어요.</p>
+          <label className="flex items-center gap-3 text-sm cursor-pointer">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={marketing}
+              disabled={marketingSaving}
+              onChange={(e) => toggleMarketing(e.target.checked)}
+              className="w-4 h-4"
+            />
+            <span>이벤트·혜택 소식을 이메일로 받을게요</span>
+          </label>
+          <StatusLine status={marketingStatus} />
         </section>
 
         {/* 비밀번호 */}

@@ -55,14 +55,38 @@ export async function saveServerProfile(
     if (age < LOCK_STALE_MS) return 'exists'
   }
 
+  // 설정에서 먼저 켜 둔 수신 동의가 있으면 그 값을 지우지 않는다.
+  const prev = (data.user as UserLike).app_metadata?.legal_profile
+  const keepMarketing = typeof prev?.marketing_opt_in === 'boolean'
   const { error } = await admin.auth.admin.updateUserById(userId, {
-    app_metadata: { legal_profile: meta },
+    app_metadata: {
+      legal_profile: keepMarketing
+        ? { ...meta, marketing_opt_in: prev.marketing_opt_in, marketing_opt_in_at: prev.marketing_opt_in_at }
+        : meta,
+    },
   })
   if (error) {
     await admin.from('user_legal_lock').delete().eq('user_id', userId)
     return 'unavailable'
   }
   return 'saved'
+}
+
+/** 마케팅 수신 동의(기본 꺼짐) — 계정 설정에서만 바꾼다. 기존 저장 필드(legal_profile.marketing_opt_in)를 그대로 쓴다. */
+export const readMarketing = (u: UserLike): boolean => u.app_metadata?.legal_profile?.marketing_opt_in === true
+
+export async function setMarketing(userId: string, optIn: boolean): Promise<boolean> {
+  const admin = adminClient()
+  if (!admin) return false
+  const { data, error: readErr } = await admin.auth.admin.getUserById(userId)
+  if (readErr || !data?.user) return false
+  const prev = (data.user as UserLike).app_metadata?.legal_profile ?? {}
+  const { error } = await admin.auth.admin.updateUserById(userId, {
+    app_metadata: {
+      legal_profile: { ...prev, marketing_opt_in: optIn, marketing_opt_in_at: new Date().toISOString() },
+    },
+  })
+  return !error
 }
 
 /**
