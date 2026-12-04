@@ -20,6 +20,13 @@ export async function GET(request: Request) {
     const supabase = await createClient()
     const { error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error) {
+      // 생년월일이 없는 계정(기존 회원·구글 가입)은 바로 보내지 않고 한 번만 묻는 단계로 보낸다.
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user && !user.user_metadata?.birth_date) {
+        return NextResponse.redirect(
+          `${origin}${withBase('/login')}?step=legal&next=${encodeURIComponent(next)}`
+        )
+      }
       return NextResponse.redirect(destination)
     }
   }

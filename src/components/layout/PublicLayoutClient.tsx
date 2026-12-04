@@ -16,6 +16,7 @@ import { withBase } from '@/lib/basePath'
 import { SuiteBar } from '@/components/layout/SuiteBar'
 import { FreeBadge } from '@/components/common/FreeBadge'
 import { isFreeNav } from '@/lib/freeLabel'
+import { LegalFooterLinks } from '@/components/auth/LegalFields'
 
 interface PublicLayoutClientProps {
   children: React.ReactNode
@@ -516,6 +517,7 @@ export function PublicLayoutClient({
               🍪 CookiePlay
             </a>
             <span className="text-[10px] text-on-surface-variant/60">© 2026 APPLESEED</span>
+            <LegalFooterLinks className="mt-1 !text-on-surface-variant/60" />
           </div>
         </div>
       </aside>

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { withBase } from '@/lib/basePath'
 import { passwordProblem, siteOrigin } from '@/lib/auth/siteOrigin'
+import { checkLegalInput } from '@/lib/legal/consent'
 
 /**
  * 회원가입 — 로그인(`/api/auth/login`)과 같은 모양으로 맞춘다.
@@ -9,10 +10,13 @@ import { passwordProblem, siteOrigin } from '@/lib/auth/siteOrigin'
  * 이 프로젝트는 이메일 확인이 켜져 있다(`mailer_autoconfirm: false`). 그래서 가입 직후에는
  * 세션이 생기지 않고, 사용자는 메일함의 링크를 눌러야 한다. 그 사실을 `needsConfirmation`
  * 으로 그대로 돌려준다 — 화면이 "가입됐다"고만 말하면 사용자가 왜 못 들어가는지 모른다.
+ *
+ * 생년월일(만 14세 미만 차단)과 약관 동의는 화면 검사를 믿지 않고 여기서 다시 검사한다.
+ * 계정을 만들기 전에 거르고, 통과한 값은 user_metadata 로만 넘긴다(스키마 변경 없음).
  */
 export async function POST(request: Request) {
   try {
-    const { email, password, next } = await request.json()
+    const { email, password, next, birthDate, termsAgreed, marketingOptIn } = await request.json()
 
     if (!email || !password) {
       return NextResponse.json(
@@ -25,6 +29,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: problem }, { status: 400 })
     }
 
+    const legal = checkLegalInput({ birthDate, termsAgreed, marketingOptIn })
+    if (!legal.ok) {
+      return NextResponse.json({ error: legal.message, reason: legal.reason }, { status: 400 })
+    }
+
     // 확인 메일의 링크가 돌아올 곳. 구글 로그인 콜백과 같은 라우트를 쓴다.
     const origin = siteOrigin(request)
     const redirectTo = `${origin}${withBase('/api/auth/callback')}?next=${encodeURIComponent(next || '/')}`
@@ -33,7 +42,7 @@ export async function POST(request: Request) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: redirectTo },
+      options: { emailRedirectTo: redirectTo, data: legal.metadata },
     })
 
     if (error) {

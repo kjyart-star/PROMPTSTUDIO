@@ -23,7 +23,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
 
-    return NextResponse.json({ success: true, user: data.user })
+    // 생년월일을 아직 안 받은 기존 회원 — 화면이 한 번만 물어보고 보낸다.
+    const needsLegalProfile = !data.user?.user_metadata?.birth_date
+
+    return NextResponse.json({ success: true, user: data.user, needsLegalProfile })
   } catch (err: any) {
     return NextResponse.json(
       { error: err.message || '로그인 처리 중 오류가 발생했습니다.' },
