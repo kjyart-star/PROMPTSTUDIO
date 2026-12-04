@@ -3,8 +3,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const signUp = vi.fn(async () => ({ data: { session: null, user: { id: 'u9', identities: [{}] } }, error: null }))
 const getUserById = vi.fn(async () => ({ data: { user: { id: 'u9', app_metadata: {} } }, error: null }))
 const updateUserById = vi.fn(async () => ({ error: null }))
+const lockRows = new Set<string>()
+const lockFrom = () => ({
+  insert: async (r: { user_id: string }) => {
+    if (lockRows.has(r.user_id)) return { error: { code: '23505' } }
+    lockRows.add(r.user_id); return { error: null }
+  },
+  select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { created_at: new Date().toISOString() } }) }) }),
+  delete: () => ({ eq: async (_c: string, id: string) => { lockRows.delete(id); return { error: null } } }),
+})
 vi.mock('@supabase/supabase-js', () => ({
-  createClient: () => ({ auth: { admin: { getUserById, updateUserById } } }),
+  createClient: () => ({ auth: { admin: { getUserById, updateUserById } }, from: lockFrom }),
 }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth: { signUp } }) }))
 import { POST } from './route'
@@ -19,7 +28,8 @@ const post = (body: Record<string, unknown>) =>
 beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://x.supabase.co'
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-key'
-  signUp.mockClear(); updateUserById.mockClear()
+  process.env.NEXT_PUBLIC_LEGAL_BIRTHDATE_REQUIRED = 'true'
+  signUp.mockClear(); updateUserById.mockClear(); lockRows.clear()
 })
 
 describe('가입 서버 검사', () => {
@@ -50,6 +60,16 @@ describe('가입 서버 검사', () => {
   it('이미 있는 이메일(identities 비어 있음)이면 남의 계정에 쓰지 않는다', async () => {
     signUp.mockResolvedValueOnce({ data: { session: null, user: { id: 'u9', identities: [] } }, error: null } as any)
     await post({ birthDate: `${year - 20}-01-01`, termsAgreed: true })
+    expect(updateUserById).not.toHaveBeenCalled()
+  })
+})
+
+describe('스위치 꺼짐(기본)', () => {
+  it('생년월일·약관 없이도 가입되고 서버 저장은 하지 않는다', async () => {
+    process.env.NEXT_PUBLIC_LEGAL_BIRTHDATE_REQUIRED = 'false'
+    const res = await post({})
+    expect(res.status).toBe(200)
+    expect(signUp).toHaveBeenCalledTimes(1)
     expect(updateUserById).not.toHaveBeenCalled()
   })
 })

@@ -4,6 +4,7 @@ import { withBase } from '@/lib/basePath'
 import { passwordProblem, siteOrigin } from '@/lib/auth/siteOrigin'
 import { checkLegalInput } from '@/lib/legal/consent'
 import { adminClient, saveServerProfile } from '@/lib/legal/serverProfile'
+import { birthdateRequired } from '@/lib/legal/flags'
 
 /**
  * 회원가입 — 로그인(`/api/auth/login`)과 같은 모양으로 맞춘다.
@@ -30,8 +31,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: problem }, { status: 400 })
     }
 
-    const legal = checkLegalInput({ birthDate, termsAgreed, marketingOptIn })
-    if (!legal.ok) {
+    // 스위치가 꺼져 있으면 생년월일·약관 체크를 받지 않는다(안내 문구만 화면에 둔다).
+    const required = birthdateRequired()
+    const legal = required ? checkLegalInput({ birthDate, termsAgreed, marketingOptIn }) : null
+    if (legal && !legal.ok) {
       return NextResponse.json({ error: legal.message, reason: legal.reason }, { status: 400 })
     }
 
@@ -40,7 +43,7 @@ export async function POST(request: Request) {
     const redirectTo = `${origin}${withBase('/api/auth/callback')}?next=${encodeURIComponent(next || '/')}`
 
     // 생년월일은 서버만 쓸 수 있는 곳(app_metadata)에 둔다. 저장소를 못 쓰면 계정부터 만들지 않는다.
-    if (!adminClient()) {
+    if (required && !adminClient()) {
       return NextResponse.json({ error: '지금은 가입을 처리할 수 없어요. 잠시 뒤 다시 시도해 주세요.' }, { status: 500 })
     }
 
@@ -57,7 +60,7 @@ export async function POST(request: Request) {
 
     // 이미 있는 이메일이면 identities 가 비어 돌아온다 — 남의 계정에 값을 쓰지 않는다.
     // 저장에 실패해도 가입은 유지하고, 첫 로그인 때 한 번 더 묻는다.
-    if (data.user?.id && (data.user.identities?.length ?? 1) > 0) {
+    if (legal && legal.ok && data.user?.id && (data.user.identities?.length ?? 1) > 0) {
       await saveServerProfile(data.user.id, legal.metadata)
     }
 

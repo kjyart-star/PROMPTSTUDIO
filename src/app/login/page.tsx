@@ -13,9 +13,7 @@ import {
   type BirthParts,
 } from '@/components/auth/LegalFields'
 import { LEGAL_LINKS } from '@/lib/legal/consent'
-
-/** 구글 가입은 화면을 떠났다가 돌아오므로, 입력한 생년월일을 잠깐 들고 있는다. */
-const PENDING_LEGAL_KEY = 'cookieplay_legal_pending'
+import { birthdateRequired } from '@/lib/legal/flags'
 
 /**
  * 쿠키플레이 통합 로그인 관문.
@@ -38,6 +36,10 @@ function LoginContent() {
   // `?switch=1` 은 "세션이 있어도 폼을 보여달라" — 계정을 바꾸려는 사람의 길이다.
   const forceForm = searchParams.get('switch') === '1'
 
+  // 생년월일 입력·만 14세 차단은 스위치가 켜졌을 때만(기본 꺼짐).
+  const BIRTH_ON = birthdateRequired()
+  // 이메일 가입·로그인은 접어 두고, 구글 한 번으로 시작하게 한다.
+  const [emailOpen, setEmailOpen] = useState(false)
   const [mode, setMode] = useState<'login' | 'signup'>(
     searchParams.get('mode') === 'signup' ? 'signup' : 'login'
   )
@@ -52,7 +54,7 @@ function LoginContent() {
   // 제출 전에 생년월일을 한 번 확인받는다. 어떤 동작을 이어서 할지 들고 있는다.
   const [confirmFor, setConfirmFor] = useState<'email' | 'google' | 'legal' | null>(null)
   // 생년월일이 아직 없는 계정(기존 회원·구글)은 로그인 뒤 이 단계만 보여 준다.
-  const [needsLegal, setNeedsLegal] = useState(searchParams.get('step') === 'legal')
+  const [needsLegal, setNeedsLegal] = useState(BIRTH_ON && searchParams.get('step') === 'legal')
   const router = useRouter()
   const supabase = createClient()
 
@@ -64,7 +66,9 @@ function LoginContent() {
       const { data: { user } } = await supabase.auth.getUser()
       if (user) {
         // 판정은 서버 저장값으로만 한다(브라우저의 user_metadata 는 믿지 않는다).
-        const st = await fetch('/api/auth/legal-state').then((r) => r.json()).catch(() => ({ state: 'needs' }))
+        const st = BIRTH_ON
+          ? await fetch('/api/auth/legal-state').then((r) => r.json()).catch(() => ({ state: 'needs' }))
+          : { state: 'ok' }
         if (st.state === 'under14') {
           setNeedsLegal(false)
           return
@@ -72,7 +76,6 @@ function LoginContent() {
         if (st.state !== 'ok') {
           // 자동으로 보내지 않고 한 번만 묻는다. 구글 가입에서 넘어온 값이 있으면 바로 저장한다.
           setNeedsLegal(true)
-          await submitPendingLegal()
           return
         }
         // 목적지가 다른 오리진(쿠키플레이 허브)일 수 있어 router.push 로는 못 간다.
@@ -95,24 +98,6 @@ function LoginContent() {
     if (!res.ok) {
       if (res.status === 403) setNeedsLegal(false)
       throw new Error(data.error || '저장에 실패했어요. 잠시 뒤 다시 시도해 주세요.')
-    }
-  }
-
-  /** 구글 가입 직전에 담아 둔 생년월일이 있으면 로그인 직후 한 번에 저장한다. */
-  const submitPendingLegal = async () => {
-    let pending: { birthDate: string; marketing: boolean } | null = null
-    try {
-      const raw = sessionStorage.getItem(PENDING_LEGAL_KEY)
-      pending = raw ? JSON.parse(raw) : null
-    } catch { pending = null }
-    if (!pending) return
-    try {
-      await saveLegalProfile(pending.birthDate, !!pending.marketing)
-      try { sessionStorage.removeItem(PENDING_LEGAL_KEY) } catch { /* 저장소를 못 쓰면 그냥 넘어간다 */ }
-      window.location.href = withBase(nextPath)
-    } catch (err: any) {
-      try { sessionStorage.removeItem(PENDING_LEGAL_KEY) } catch { /* 위와 같다 */ }
-      setError(err.message)
     }
   }
 
@@ -148,7 +133,7 @@ function LoginContent() {
   const birthIso = birthToIso(birth)
   const bState = birthState(birth)
   // 가입 모드에서 생년월일(만 14세 이상)과 약관이 갖춰져야 가입·구글 버튼이 열린다.
-  const legalReady = bState === 'ok' && termsAgreed
+  const legalReady = !BIRTH_ON || (bState === 'ok' && termsAgreed)
 
   const handleSignup = async () => {
     setConfirmFor(null)
@@ -160,7 +145,11 @@ function LoginContent() {
       const res = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, next: nextPath, birthDate: birthIso, termsAgreed, marketingOptIn: marketing }),
+        body: JSON.stringify(
+          BIRTH_ON
+            ? { email, password, next: nextPath, birthDate: birthIso, termsAgreed, marketingOptIn: marketing }
+            : { email, password, next: nextPath }
+        ),
       })
 
       const data = await res.json()
@@ -191,11 +180,6 @@ function LoginContent() {
   const handleGoogleLogin = async () => {
     setConfirmFor(null)
     setError(null)
-    if (mode === 'signup' && birthIso) {
-      try {
-        sessionStorage.setItem(PENDING_LEGAL_KEY, JSON.stringify({ birthDate: birthIso, marketing }))
-      } catch { /* 저장소를 못 쓰면 로그인 뒤 단계에서 다시 묻는다 */ }
-    }
     try {
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: 'google',
@@ -350,14 +334,12 @@ function LoginContent() {
             <h2 className="text-2xl font-extrabold text-white mb-2">
               {needsLegal
                 ? '생년월일을 한 번만 알려 주세요'
-                : isSignup ? '쿠키플레이 계정 만들기' : '쿠키플레이 계정으로 로그인'}
+                : '쿠키플레이 시작하기'}
             </h2>
             <p className="text-[#a1a1a1] text-xs">
               {needsLegal
                 ? '한 번만 입력하면 이어서 바로 쓸 수 있어요'
-                : isSignup
-                  ? '이메일만 있으면 바로 시작할 수 있습니다'
-                  : '계정 하나로 쿠키플레이의 모든 서비스를 씁니다'}
+                : 'Google 계정으로 바로 시작할 수 있어요'}
             </p>
           </div>
 
@@ -399,7 +381,40 @@ function LoginContent() {
             </form>
           ) : (
           <>
-          {isSignup && (
+          {/* 구글 버튼은 흰 배경 유지 — 구글 브랜드 관례다. 처음부터 열려 있고, 가입과 로그인이 한 번에 끝난다 */}
+          <button
+            id="btn-google-login"
+            onClick={handleGoogleLogin}
+            type="button"
+            className="w-full py-4 px-4 rounded-[8px] bg-white text-[#1f2328] font-bold hover:bg-[#f1f1f1] transition-colors flex items-center justify-center gap-3 text-[15px] cursor-pointer"
+          >
+            <svg className="w-5 h-5" viewBox="0 0 24 24" width="24" height="24" xmlns="http://www.w3.org/2000/svg">
+              <path d="M21.35,11.1H12v2.7h5.38C17.15,15.11,15.42,16.5,12,16.5c-3.59,0-6.5-2.91-6.5-6.5S8.41,3.5,12,3.5c1.72,0,3.28,0.67,4.45,1.75l2.02-2.02C16.65,1.55,14.48,0.8,12,0.8C6.92,0.8,2.8,4.92,2.8,10s4.12,9.2,9.2,9.2c5.3,0,9.23-3.72,9.23-9.2C21.23,11.75,21.31,11.1,21.35,11.1z" fill="currentColor" />
+            </svg>
+            Google로 시작하기
+          </button>
+
+          <p className="mt-3 text-center text-[#8a8a8a] text-[11px] leading-relaxed">
+            계속하면{' '}
+            <a href={LEGAL_LINKS.terms} target="_blank" rel="noreferrer noopener" className="underline hover:text-[#dedede] transition-colors">이용약관</a>·
+            <a href={LEGAL_LINKS.privacy} target="_blank" rel="noreferrer noopener" className="underline hover:text-[#dedede] transition-colors">개인정보처리방침</a>
+            에 동의하는 것으로 봐요.
+          </p>
+
+          <button
+            id="btn-email-toggle"
+            type="button"
+            aria-expanded={emailOpen}
+            aria-controls="email-section"
+            onClick={() => setEmailOpen((v) => !v)}
+            className="mt-6 text-[#a1a1a1] text-xs hover:text-white underline underline-offset-2 transition-colors cursor-pointer"
+          >
+            {emailOpen ? '이메일 접기' : '또는 이메일로'}
+          </button>
+
+          {emailOpen && (
+          <div id="email-section" className="w-full mt-5">
+          {isSignup && BIRTH_ON && (
             <div className="w-full space-y-4 mb-5">
               <BirthDateFields value={birth} onChange={setBirth} />
               <ConsentFields
@@ -412,31 +427,13 @@ function LoginContent() {
             </div>
           )}
 
-          {/* 구글 버튼은 흰 배경 유지 — 구글 브랜드 관례다 */}
-          <button
-            id="btn-google-login"
-            onClick={() => (isSignup ? setConfirmFor('google') : handleGoogleLogin())}
-            type="button"
-            disabled={isSignup && !legalReady}
-            className="w-full disabled:opacity-50 disabled:cursor-not-allowed py-3.5 px-4 rounded-[8px] bg-white text-[#1f2328] font-bold hover:bg-[#f1f1f1] transition-colors flex items-center justify-center gap-3 text-sm cursor-pointer"
-          >
-            <svg className="w-4 h-4" viewBox="0 0 24 24" width="24" height="24" xmlns="http://www.w3.org/2000/svg">
-              <path d="M21.35,11.1H12v2.7h5.38C17.15,15.11,15.42,16.5,12,16.5c-3.59,0-6.5-2.91-6.5-6.5S8.41,3.5,12,3.5c1.72,0,3.28,0.67,4.45,1.75l2.02-2.02C16.65,1.55,14.48,0.8,12,0.8C6.92,0.8,2.8,4.92,2.8,10s4.12,9.2,9.2,9.2c5.3,0,9.23-3.72,9.23-9.2C21.23,11.75,21.31,11.1,21.35,11.1z" fill="currentColor" />
-            </svg>
-            {isSignup ? 'Google로 가입' : 'Google로 로그인'}
-          </button>
-
-          <div className="relative flex py-5 items-center w-full">
-            <div className="flex-grow border-t border-[#292929]" />
-            <span className="flex-shrink mx-4 text-[#a1a1a1] text-[10px] tracking-wide">또는 이메일로 계속하기</span>
-            <div className="flex-grow border-t border-[#292929]" />
-          </div>
-
           <form
             onSubmit={(e) => {
               if (!isSignup) return handleLogin(e)
               e.preventDefault()
-              if (legalReady) setConfirmFor('email')
+              if (!legalReady) return
+              if (BIRTH_ON) setConfirmFor('email')
+              else handleSignup()
             }}
             className="space-y-4 w-full"
           >
@@ -481,12 +478,12 @@ function LoginContent() {
             >
               {loading
                 ? isSignup ? '가입 중...' : '로그인 중...'
-                : isSignup ? '가입하기' : '로그인'}
+                : isSignup ? '이메일로 가입하기' : '이메일로 로그인'}
               {!loading && <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />}
             </button>
           </form>
 
-          <div className="text-center mt-6 w-full">
+          <div className="text-center mt-5 w-full">
             {isSignup ? (
               <p className="text-[#a1a1a1] text-xs">
                 이미 계정이 있으신가요?{' '}
@@ -506,24 +503,19 @@ function LoginContent() {
                   onClick={() => switchMode('signup')}
                   className="text-white font-bold hover:text-[var(--suite-primary)] hover:underline transition-colors cursor-pointer"
                 >
-                  무료 가입하기
+                  이메일로 가입하기
                 </button>
               </p>
             )}
           </div>
+          </div>
+          )}
 
           </>
           )}
 
           <div className="mt-8 w-full flex justify-center">
-            {!isSignup && !needsLegal && (
-              <p className="text-center text-[#8a8a8a] text-[11px] leading-relaxed">
-                계속 진행 시 다음 내용에 동의하게 됩니다.<br />
-                <a href={LEGAL_LINKS.terms} target="_blank" rel="noreferrer noopener" className="underline hover:text-[#dedede] transition-colors">이용약관</a> 및{' '}
-                <a href={LEGAL_LINKS.privacy} target="_blank" rel="noreferrer noopener" className="underline hover:text-[#dedede] transition-colors">개인정보처리방침</a>
-              </p>
-            )}
-            {(isSignup || needsLegal) && (
+            {(
               <p className="text-center text-[#8a8a8a] text-[11px] leading-relaxed">
                 쿠키플레이는 생성형 AI로 이미지·영상·음악·대화를 만드는 서비스예요.
               </p>

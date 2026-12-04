@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { checkLegalInput } from '@/lib/legal/consent'
+import { birthdateRequired } from '@/lib/legal/flags'
 import { resolveLegalState, saveServerProfile } from '@/lib/legal/serverProfile'
 
 /**
@@ -11,6 +12,9 @@ import { resolveLegalState, saveServerProfile } from '@/lib/legal/serverProfile'
  * - 이미 생년월일이 있으면 덮어쓰지 않고 거부한다(나이를 고쳐 쓰는 길을 막는다).
  */
 export async function POST(request: Request) {
+  if (!birthdateRequired()) {
+    return NextResponse.json({ error: 'not_enabled' }, { status: 404 })
+  }
   try {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
