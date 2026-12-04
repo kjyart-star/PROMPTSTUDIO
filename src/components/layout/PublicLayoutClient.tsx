@@ -14,8 +14,6 @@ import { NowPlayingPanel } from '@/components/player/NowPlayingPanel'
 import { usePlayerStore, NOW_PLAYING_KEY } from '@/stores/playerStore'
 import { withBase } from '@/lib/basePath'
 import { SuiteBar } from '@/components/layout/SuiteBar'
-import { FreeBadge } from '@/components/common/FreeBadge'
-import { isFreeNav } from '@/lib/freeLabel'
 import { LegalFooterLinks } from '@/components/auth/LegalFields'
 
 interface PublicLayoutClientProps {
@@ -289,7 +287,6 @@ export function PublicLayoutClient({
             >
               <Home className="w-5 h-5 text-current shrink-0 stroke-[2.2px]" />
               <span className="leading-none">{uiLanguage === 'KO' ? '홈' : uiLanguage === 'JA' ? 'ホーム' : 'Home'}</span>
-              {isFreeNav('home') && <FreeBadge className="ml-auto" />}
             </Link>
 
             {/* 실시간 차트 (HOT 배지) */}
@@ -305,7 +302,6 @@ export function PublicLayoutClient({
             >
               <Trophy className="w-5 h-5 text-current shrink-0 stroke-[2.2px]" />
               <span className="leading-none">{uiLanguage === 'KO' ? '실시간 차트' : uiLanguage === 'JA' ? 'ライブチャート' : 'Live Charts'}</span>
-              {isFreeNav('charts') && <FreeBadge className="ml-auto" />}
               {hasHot && (
                 <span className="ml-1.5 text-[10px] font-black italic px-2 py-0.5 rounded-[5px] bg-[#0284c7] text-white leading-none shadow-sm">
                   HOT
@@ -326,7 +322,6 @@ export function PublicLayoutClient({
             >
               <Sparkles className="w-5 h-5 text-current shrink-0 stroke-[2.2px]" />
               <span className="leading-none">{uiLanguage === 'KO' ? '최신 음원' : uiLanguage === 'JA' ? '最新のトラック' : 'Latest Tracks'}</span>
-              {isFreeNav('latest') && <FreeBadge className="ml-auto" />}
               {hasNew && (
                 <span className="ml-1.5 text-[10px] font-black italic px-2 py-0.5 rounded-[5px] bg-[#a3e635] text-black leading-none shadow-sm">
                   NEW
@@ -347,7 +342,6 @@ export function PublicLayoutClient({
             >
               <Search className="w-5 h-5 text-current shrink-0 stroke-[2.2px]" />
               <span className="leading-none">{uiLanguage === 'KO' ? '카테고리' : uiLanguage === 'JA' ? 'カテゴリー' : 'Category'}</span>
-              {isFreeNav('search') && <FreeBadge className="ml-auto" />}
             </Link>
 
             {/* 커뮤니티 */}
@@ -363,7 +357,6 @@ export function PublicLayoutClient({
             >
               <MessagesSquare className="w-5 h-5 text-current shrink-0 stroke-[2.2px]" />
               <span className="leading-none">{uiLanguage === 'KO' ? '커뮤니티' : uiLanguage === 'JA' ? 'コミュニティ' : 'Community'}</span>
-              {isFreeNav('community') && <FreeBadge className="ml-auto" />}
             </Link>
 
             {/* 내 채널 */}
@@ -379,7 +372,6 @@ export function PublicLayoutClient({
             >
               <User className="w-5 h-5 text-current shrink-0 stroke-[2.2px]" />
               <span className="leading-none">{uiLanguage === 'KO' ? '내 채널' : uiLanguage === 'JA' ? 'マイチャンネル' : 'My Channel'}</span>
-              {isFreeNav('profile') && <FreeBadge className="ml-auto" />}
             </Link>
 
             {/* 채널 및 음원 관리 */}
@@ -395,7 +387,6 @@ export function PublicLayoutClient({
             >
               <Music className="w-5 h-5 text-current shrink-0 stroke-[2.2px]" />
               <span className="leading-none">{uiLanguage === 'KO' ? '음원 관리' : uiLanguage === 'JA' ? 'オーディオ管理' : 'Audio Management'}</span>
-              {isFreeNav('audio-management') && <FreeBadge className="ml-auto" />}
             </Link>
 
             {/* 멤버십·크리에이터 요금제 안내 — 이벤트 기간 무료 */}
@@ -432,7 +423,6 @@ export function PublicLayoutClient({
               >
                 <Library className="w-5 h-5 text-current shrink-0 stroke-[2.2px]" />
                 <span className="leading-none">{uiLanguage === 'KO' ? '플레이리스트' : uiLanguage === 'JA' ? 'プレイリスト' : 'Playlist'}</span>
-              {isFreeNav('library') && <FreeBadge className="ml-auto" />}
               </Link>
 
               {/* Nested playlists (subfolder style) */}
