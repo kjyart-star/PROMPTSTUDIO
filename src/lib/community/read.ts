@@ -145,6 +145,18 @@ export const getHotPosts = unstable_cache(async (): Promise<HotItem[]> => {
   return db ? computeHot(db).catch(() => []) : []
 }, ['community-hot-v1'], { revalidate: 300 })
 
+/** 말머리별 보이는 글 수(전체 포함) — 1분 캐시. */
+export async function computeCategoryCounts(db: Db): Promise<Record<string, number>> {
+  const { data } = await db.from('community_posts').select('category').eq('status', 'visible').limit(5000)
+  const out: Record<string, number> = { all: 0 }
+  for (const r of (data ?? []) as any[]) { out[r.category] = (out[r.category] ?? 0) + 1; out.all += 1 }
+  return out
+}
+export const getCategoryCounts = unstable_cache(async (): Promise<Record<string, number>> => {
+  const db = serviceDb()
+  return db ? computeCategoryCounts(db).catch(() => ({})) : {}
+}, ['community-counts-v1'], { revalidate: 60 })
+
 export interface MyActivity { posts: PostItem[]; comments: { id: string; body: string; createdAt: string; postId: string; postTitle: string }[]; liked: PostItem[] }
 export async function loadMyActivity(db: Db, userId: string): Promise<MyActivity> {
   const [pr, cr, lr] = await Promise.all([

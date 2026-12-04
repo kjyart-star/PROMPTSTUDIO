@@ -7,7 +7,7 @@ import { withBase } from '@/lib/basePath'
 interface HiddenPost { id: string; title: string; category: string; hidden_reason: string | null; report_count: number; created_at: string }
 interface HiddenComment { id: string; post_id: string; body: string; hidden_reason: string | null; report_count: number; created_at: string }
 
-/** 커뮤니티 관리 — 공지 쓰기, 신고로 가려진 글·댓글 복구/삭제. 모든 요청은 서버가 관리자 2차 인증까지 확인한다. */
+/** 커뮤니티 관리 — 소식 쓰기, 신고로 가려진 글·댓글 복구/삭제. 모든 요청은 서버가 관리자 2차 인증까지 확인한다. */
 export function CommunityAdminClient() {
   const [posts, setPosts] = useState<HiddenPost[]>([])
   const [comments, setComments] = useState<HiddenComment[]>([])
@@ -33,7 +33,7 @@ export function CommunityAdminClient() {
     e.preventDefault()
     const r = await fetch(withBase('/api/community/posts'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category: 'notice', title, body }) })
     const d = await r.json().catch(() => ({}))
-    setMsg(r.ok ? '공지를 올렸어요.' : d.error || '올리지 못했어요.')
+    setMsg(r.ok ? '소식을 올렸어요.' : d.error || '올리지 못했어요.')
     if (r.ok) { setTitle(''); setBody('') }
   }
   const btn = 'cursor-pointer rounded-lg border border-[#232323] px-3 py-1.5 text-xs font-bold text-slate-300 hover:border-primary/50 hover:text-white'
@@ -45,11 +45,11 @@ export function CommunityAdminClient() {
       {msg && <p role="status" className="text-xs font-semibold text-slate-300">{msg}</p>}
 
       <section className="space-y-3 rounded-xl border border-[#232323] bg-[#161616] p-5">
-        <h2 className="text-sm font-bold text-white">공지 쓰기</h2>
+        <h2 className="text-sm font-bold text-white">소식 쓰기</h2>
         <form onSubmit={postNotice} className="space-y-3">
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} required placeholder="제목" className={field} />
           <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={5000} required rows={6} placeholder="내용" className={field} />
-          <button type="submit" className="cursor-pointer rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white hover:brightness-110">공지 올리기</button>
+          <button type="submit" className="cursor-pointer rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white hover:brightness-110">소식 올리기</button>
         </form>
       </section>
 

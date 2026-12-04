@@ -32,7 +32,7 @@ export default async function WritePage({ searchParams }: PageProps) {
     <div className="mx-auto max-w-2xl px-4 py-8 sm:px-8">
       <p className="mb-4 text-xs"><Link href="/community" className="font-semibold text-on-surface-variant hover:text-primary">← 커뮤니티</Link></p>
       <h1 className="mb-6 text-2xl font-black text-on-surface">{initial ? '글 수정' : '글쓰기'}</h1>
-      <PostForm initial={initial} defaultCategory={category === 'promo' || category === 'tips' ? category : 'free'} />
+      <PostForm initial={initial} defaultCategory={category === 'promo' || category === 'tips' || category === 'question' ? category : 'free'} />
     </div>
   )
 }

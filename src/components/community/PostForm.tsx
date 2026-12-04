@@ -101,7 +101,7 @@ export function PostForm({ initial, defaultCategory = 'free' }: { initial?: Init
             <input type="checkbox" checked={wantsFeedback} onChange={(e) => setWantsFeedback(e.target.checked)} className="h-4 w-4 accent-[var(--color-primary)]" />
             피드백 원해요
           </label>
-          <p className="mt-2 text-[11px] text-on-surface-variant/70">곡 홍보는 계정당 24시간에 1번, 같은 곡은 7일에 1번까지 올릴 수 있어요.</p>
+          <p className="mt-2 text-[11px] text-on-surface-variant/70">「내 곡 들어봐요」는 계정당 24시간에 1번, 같은 곡은 7일에 1번까지 올릴 수 있어요.</p>
         </fieldset>
       )}
 

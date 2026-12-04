@@ -65,6 +65,10 @@ describe('인증·권한', () => {
     expect((await createPost(req(free()))).status).toBe(403)
     expect((await addComment(req({ body: '댓글' }), ctx('66666666-6666-4666-8666-666666666666'))).status).toBe(403)
   })
+  it('새 말머리 「질문」으로 글을 쓸 수 있다', async () => {
+    expect((await createPost(req(free({ category: 'question' })))).status).toBe(201)
+    expect(db.t('community_posts')[0].category).toBe('question')
+  })
   it('타인 글 수정·삭제는 403, 본인은 수정되고 삭제는 소프트 삭제', async () => {
     const id = await makePost()
     user = { id: U2 }

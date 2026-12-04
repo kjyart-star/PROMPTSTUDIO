@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 vi.mock('next/cache', () => ({ unstable_cache: (fn: any) => fn }))
 import { FakeDb } from './fakeDb'
-import { listPosts, computeHot, getPostDetail, listComments } from './read'
+import { listPosts, computeCategoryCounts, computeHot, getPostDetail, listComments } from './read'
 
 const NOW = Date.parse('2026-12-04T12:00:00Z')
 const iso = (msAgo: number) => new Date(NOW - msAgo).toISOString()
@@ -83,5 +83,11 @@ describe('글 상세 접근', () => {
     expect((await getPostDetail(db, 'p2', null))?.songGone).toBe(true)
     db.t('community_comments').push({ id: 'c1', post_id: 'p1', author_id: 'u1', body: 'a', status: 'visible', created_at: iso(10) }, { id: 'c2', post_id: 'p1', author_id: 'u1', body: 'b', status: 'hidden', created_at: iso(5) })
     expect((await listComments(db, 'p1')).map((c) => c.id)).toEqual(['c1'])
+  })
+})
+
+describe('말머리별 개수', () => {
+  it('보이는 글만 말머리별·전체로 센다(숨김·삭제 제외)', async () => {
+    expect(await computeCategoryCounts(mk() as any)).toEqual({ all: 4, notice: 1, free: 2, promo: 1 })
   })
 })

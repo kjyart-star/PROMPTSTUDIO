@@ -15,7 +15,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
   if (!post || post.status === 'deleted') return json({ error: '글을 찾을 수 없어요.' }, 404)
   if (post.author_id !== actor.id) return json({ error: '내가 쓴 글만 고칠 수 있어요.' }, 403)
   if (post.status === 'hidden') return json({ error: '가려진 글은 고칠 수 없어요.' }, 403)
-  if (post.category === 'notice' && !(actor.isAdmin && actor.adminVerified)) return json({ error: '공지는 관리자만 고칠 수 있어요.' }, 403)
+  if (post.category === 'notice' && !(actor.isAdmin && actor.adminVerified)) return json({ error: '소식은 관리자만 고칠 수 있어요.' }, 403)
 
   let body: any
   try { body = await req.json() } catch { return json({ error: '요청 형식이 올바르지 않아요.' }, 400) }

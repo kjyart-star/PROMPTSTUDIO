@@ -7,7 +7,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh, back: vi.
 vi.mock('next/form', () => ({ default: ({ children, action, ...r }: any) => <form action={action} {...r}>{children}</form> }))
 vi.mock('@/stores/playerStore', () => ({ usePlayerStore: () => ({ currentTrack: null, isPlaying: false, playTrack: vi.fn(), togglePlay: vi.fn(), setNowPlayingOpen: vi.fn() }) }))
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ storage: { from: () => ({ createSignedUrl: async () => ({ data: { signedUrl: 'x' }, error: null }) }) } }) }))
-import { CategoryChips, SortAndSearch, PostTable, EmptyState, Sidebar, HotCard } from './CommunityParts'
+import { CategoryTabs, SortAndSearch, PostTable, EmptyState, Sidebar, HotCard } from './CommunityParts'
 import { PostForm } from './PostForm'
 import { PostDetailClient } from './PostDetailClient'
 
@@ -19,16 +19,17 @@ beforeEach(() => { fetchMock.mockReset(); push.mockClear(); refresh.mockClear();
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('목록 화면 부품', () => {
-  it('말머리 칩: 전체·공지·자유·곡 홍보·노하우, 현재 선택 표시', () => {
-    const { getByLabelText } = render(<CategoryChips query={{ category: 'promo' }} />)
+  it('말머리 탭: 전체·소식·질문·수다·내 곡 들어봐요·만드는 법, 현재 선택 표시, 개수', () => {
+    const { getByLabelText } = render(<CategoryTabs query={{ category: 'promo' }} counts={{ all: 9, promo: 4 }} />)
     const links = Array.from(getByLabelText('말머리').querySelectorAll('a'))
-    expect(links.map((a) => a.textContent)).toEqual(['전체', '공지', '자유', '곡 홍보', '노하우'])
-    expect(links.find((a) => a.getAttribute('aria-current'))?.textContent).toBe('곡 홍보')
-    expect(links[3].getAttribute('href')).toBe('/community?category=promo')
+    expect(links.map((a) => a.textContent)).toEqual(['전체9', '소식', '질문', '수다', '내 곡 들어봐요4', '만드는 법'])
+    expect(links.find((a) => a.getAttribute('aria-current'))?.textContent).toBe('내 곡 들어봐요4')
+    expect(links[4].getAttribute('href')).toBe('/community?category=promo')
+    expect(getByLabelText('말머리').innerHTML).not.toMatch(/rounded-full/)
   })
   it('정렬·검색(2자 이상 입력칸)', () => {
     const { getByLabelText, getByRole } = render(<SortAndSearch query={{ sort: 'hot', category: 'tips' }} />)
-    expect(Array.from(getByLabelText('정렬').querySelectorAll('a')).map((a) => a.textContent)).toEqual(['최신', '인기', '댓글 많은'])
+    expect(Array.from(getByLabelText('정렬').querySelectorAll('a')).map((a) => a.textContent)).toEqual(['새 글', '반응 좋은', '이야기 많은'])
     const input = getByRole('search').querySelector('input[name="q"]') as HTMLInputElement
     expect(input.minLength).toBe(2)
     expect(getByRole('search').querySelector('input[name="category"]')?.getAttribute('value')).toBe('tips')
@@ -47,16 +48,16 @@ describe('목록 화면 부품', () => {
     expect(getByText('아직 글이 없어요')).toBeTruthy()
     expect(getByText('첫 글 쓰기').getAttribute('href')).toBe('/community/write')
   })
-  it('오른쪽 열: 글쓰기·처음이세요·규칙, 인기 데이터 없으면 인기 카드 숨김, 로그인 시 내 활동', () => {
+  it('오른쪽 열: 글쓰기·처음 오셨나요·약속, 인기 데이터 없으면 카드 숨김, 로그인 시 내 활동', () => {
     const { getByLabelText, queryByLabelText, getByText, rerender } = render(<Sidebar writeHref="/community/write" signedIn={false} hot={[]} />)
     expect(getByText('글쓰기')).toBeTruthy()
-    expect(getByLabelText('처음이세요?')).toBeTruthy()
-    expect(getByLabelText('커뮤니티 규칙').textContent).toContain('24시간에 1번')
-    expect(queryByLabelText('지금 인기')).toBeNull()
+    expect(getByLabelText('처음 오셨나요')).toBeTruthy()
+    expect(getByLabelText('함께 지키는 약속').textContent).toContain('24시간에 1번')
+    expect(queryByLabelText('요즘 많이 본 글')).toBeNull()
     expect(queryByLabelText('내 활동')).toBeNull()
     rerender(<Sidebar writeHref="/community/write" signedIn hot={[{ id: 'h', title: '인기 글', commentCount: 2, likeCount: 1 }]} />)
     expect(getByText('내 활동').getAttribute('href')).toBe('/community/me')
-    expect(getByLabelText('지금 인기').querySelectorAll('li').length).toBe(1)
+    expect(getByLabelText('요즘 많이 본 글').querySelectorAll('li').length).toBe(1)
   })
   it('HotCard 빈 배열이면 렌더 없음', () => { expect(render(<HotCard items={[]} />).container.innerHTML).toBe('') })
 })
@@ -68,7 +69,7 @@ describe('글쓰기 폼', () => {
       return { ok: true, json: async () => ({ id: 'newpost' }) }
     })
     const { getByText, getByPlaceholderText, findByText, getByLabelText } = render(<PostForm />)
-    fireEvent.click(getByText('곡 홍보'))
+    fireEvent.click(getByText('내 곡 들어봐요'))
     fireEvent.click(await findByText('내 첫 곡'))
     fireEvent.click(getByLabelText('피드백 원해요'))
     fireEvent.change(getByPlaceholderText('제목을 입력하세요'), { target: { value: '신곡 들어 주세요' } })
@@ -79,10 +80,10 @@ describe('글쓰기 폼', () => {
     expect(call[0]).toContain('/api/community/posts')
     expect(JSON.parse(call[1].body)).toMatchObject({ category: 'promo', songId: 's1', wantsFeedback: true, title: '신곡 들어 주세요' })
   })
-  it('공지 말머리는 일반 글쓰기에 없다 · 서버 거절 사유를 그대로 보여 준다', async () => {
-    fetchMock.mockResolvedValue({ ok: false, json: async () => ({ error: '곡 홍보는 24시간에 1번만 올릴 수 있어요.' }) })
+  it('소식 말머리는 일반 글쓰기에 없다 · 서버 거절 사유를 그대로 보여 준다', async () => {
+    fetchMock.mockResolvedValue({ ok: false, json: async () => ({ error: '「내 곡 들어봐요」는 24시간에 1번만 올릴 수 있어요.' }) })
     const { queryByText, getByText, getByPlaceholderText, findByRole } = render(<PostForm />)
-    expect(queryByText('공지')).toBeNull()
+    expect(queryByText('소식')).toBeNull()
     fireEvent.change(getByPlaceholderText('제목을 입력하세요'), { target: { value: '제목이에요' } })
     fireEvent.change(getByPlaceholderText(/내용을 입력하세요/), { target: { value: '내용' } })
     fireEvent.click(getByText('올리기'))
@@ -92,7 +93,7 @@ describe('글쓰기 폼', () => {
   it('공개 곡이 없으면 안내', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ songs: [] }) })
     const { getByText, findByText } = render(<PostForm />)
-    fireEvent.click(getByText('곡 홍보'))
+    fireEvent.click(getByText('내 곡 들어봐요'))
     expect(await findByText(/공개된 내 곡이 없어요/)).toBeTruthy()
   })
 })

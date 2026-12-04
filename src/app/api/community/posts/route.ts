@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   const category = typeof body?.category === 'string' ? body.category : ''
   const cat = CATEGORIES.find((c) => c.id === category)
   if (!cat) return json({ error: '말머리를 골라 주세요.' }, 400)
-  if (category === 'notice' && !(actor.isAdmin && actor.adminVerified)) return json({ error: '공지는 관리자만 쓸 수 있어요.' }, 403)
+  if (category === 'notice' && !(actor.isAdmin && actor.adminVerified)) return json({ error: '소식은 관리자만 쓸 수 있어요.' }, 403)
 
   const title = normalizeText(body?.title, LIMITS.titleMax)
   const text = normalizeText(body?.body, LIMITS.bodyMax)
@@ -43,7 +43,7 @@ export async function POST(req: Request) {
     const { data: song } = await db.from('song_history').select('id').eq('id', sid).eq('user_id', actor.id)
       .eq('is_published', true).eq('status', 'completed').is('trashed_at', null).maybeSingle()
     if (!song) return json({ error: '내가 올린 공개 곡만 홍보할 수 있어요.' }, 403)
-    if (recent.some((r) => r.category === 'promo' && within(r, LIMITS.promoPerAccountMs))) return json({ error: '곡 홍보는 24시간에 1번만 올릴 수 있어요.' }, 429)
+    if (recent.some((r) => r.category === 'promo' && within(r, LIMITS.promoPerAccountMs))) return json({ error: '「내 곡 들어봐요」는 24시간에 1번만 올릴 수 있어요.' }, 429)
     songId = sid
     if (recent.some((r) => r.song_id === sid)) return json({ error: '같은 곡은 7일에 1번만 홍보할 수 있어요.' }, 429)
     wantsFeedback = body?.wantsFeedback === true

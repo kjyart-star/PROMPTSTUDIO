@@ -1,25 +1,26 @@
 import Link from 'next/link'
 import Form from 'next/form'
-import { MessageSquare, Heart, Eye, Search, PenLine, Music, MessagesSquare } from 'lucide-react'
+import { MessageSquare, Heart, Eye, Search, PenLine, Music, MessagesSquare, ChevronDown } from 'lucide-react'
 import { CATEGORIES, SORTS, RULES, FIRST_TIME_FAQ, categoryLabel } from '@/lib/community/constants'
 import { communityHref, timeAgo, fmt, type ListQuery } from '@/lib/community/format'
 import type { PostItem, HotItem } from '@/lib/community/read'
 
 /** 서버·클라이언트 어디서든 쓸 수 있는 순수 표시 부품(상태 없음). */
 
-export function CategoryChips({ query }: { query: ListQuery }) {
+export function CategoryTabs({ query, counts }: { query: ListQuery; counts?: Record<string, number> }) {
   const cur = query.category || 'all'
   const items = [{ id: 'all', label: '전체' }, ...CATEGORIES.map((c) => ({ id: c.id, label: c.label }))]
   return (
-    <nav aria-label="말머리" className="flex flex-wrap gap-2">
+    <nav aria-label="말머리" className="flex flex-wrap gap-x-5 gap-y-1 border-b border-outline-variant/15">
       {items.map((c) => (
         <Link
           key={c.id}
           href={communityHref({ ...query, category: c.id, page: 1 })}
           aria-current={cur === c.id ? 'page' : undefined}
-          className={`rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors ${cur === c.id ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant/20 bg-surface-container-low text-on-surface-variant hover:border-primary/40 hover:text-on-surface'}`}
+          className={`-mb-px border-b-2 py-2.5 text-sm font-bold transition-colors ${cur === c.id ? 'border-primary text-on-surface' : 'border-transparent text-on-surface-variant hover:text-on-surface'}`}
         >
           {c.label}
+          {counts && typeof counts[c.id] === 'number' && <span data-count className="ml-1.5 text-[11px] font-semibold text-on-surface-variant/60">{counts[c.id]}</span>}
         </Link>
       ))}
     </nav>
@@ -29,19 +30,7 @@ export function CategoryChips({ query }: { query: ListQuery }) {
 export function SortAndSearch({ query }: { query: ListQuery }) {
   const cur = query.sort || 'new'
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <nav aria-label="정렬" className="flex gap-1">
-        {SORTS.map((s) => (
-          <Link
-            key={s.id}
-            href={communityHref({ ...query, sort: s.id, page: 1 })}
-            aria-current={cur === s.id ? 'page' : undefined}
-            className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${cur === s.id ? 'bg-surface-container-high text-on-surface' : 'text-on-surface-variant hover:text-on-surface'}`}
-          >
-            {s.label}
-          </Link>
-        ))}
-      </nav>
+    <div className="flex flex-wrap items-center gap-3">
       <Form action="/community" className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:max-w-xs sm:flex-1" role="search">
         {query.category && query.category !== 'all' && <input type="hidden" name="category" value={query.category} />}
         {query.sort && query.sort !== 'new' && <input type="hidden" name="sort" value={query.sort} />}
@@ -59,6 +48,25 @@ export function SortAndSearch({ query }: { query: ListQuery }) {
         </label>
         <button type="submit" className="shrink-0 cursor-pointer rounded-lg border border-outline-variant/20 bg-surface-container-low px-3 py-2 text-xs font-bold text-on-surface hover:border-primary/40">검색</button>
       </Form>
+      <details className="group relative ml-auto">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold text-on-surface-variant marker:content-none hover:text-on-surface">
+          <span className="text-on-surface-variant/60">보기</span>
+          <span className="text-on-surface">{SORTS.find((s) => s.id === cur)?.label ?? SORTS[0].label}</span>
+          <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+        </summary>
+        <nav aria-label="정렬" className="absolute right-0 z-10 mt-1 w-36 rounded-xl border border-outline-variant/20 bg-surface-container-high p-1 shadow-lg">
+          {SORTS.map((s) => (
+            <Link
+              key={s.id}
+              href={communityHref({ ...query, sort: s.id, page: 1 })}
+              aria-current={cur === s.id ? 'page' : undefined}
+              className={`block rounded-lg px-3 py-2 text-xs font-bold ${cur === s.id ? 'text-primary' : 'text-on-surface-variant hover:text-on-surface'}`}
+            >
+              {s.label}
+            </Link>
+          ))}
+        </nav>
+      </details>
     </div>
   )
 }
@@ -73,7 +81,7 @@ function CategoryTag({ id }: { id: string }) {
 
 function Row({ p, pinned }: { p: PostItem; pinned?: boolean }) {
   return (
-    <li className={`grid items-center gap-x-3 gap-y-1 border-b border-outline-variant/10 px-3 py-3 last:border-b-0 md:grid-cols-[64px_minmax(0,1fr)_120px_84px_48px_48px] ${pinned ? 'bg-primary/[0.04]' : ''}`}>
+    <li className={`grid items-center gap-x-3 gap-y-1 border-b border-outline-variant/10 px-3 py-3 last:border-b-0 md:grid-cols-[112px_minmax(0,1fr)_120px_84px_48px_48px] ${pinned ? 'bg-primary/[0.04]' : ''}`}>
       <div className="flex items-center gap-2 md:block"><CategoryTag id={p.category} /></div>
       <div className="flex min-w-0 items-center gap-2.5">
         {p.song?.coverUrl && <img src={p.song.coverUrl} alt="" className="h-9 w-9 shrink-0 rounded-md object-cover" />}
@@ -99,7 +107,7 @@ function Row({ p, pinned }: { p: PostItem; pinned?: boolean }) {
 export function PostTable({ notices, posts }: { notices: PostItem[]; posts: PostItem[] }) {
   return (
     <div className="overflow-hidden rounded-xl border border-outline-variant/15 bg-surface-container-low">
-      <div className="hidden grid-cols-[64px_minmax(0,1fr)_120px_84px_48px_48px] gap-x-3 border-b border-outline-variant/15 px-3 py-2 text-[11px] font-bold text-on-surface-variant/70 md:grid" aria-hidden="true">
+      <div className="hidden grid-cols-[112px_minmax(0,1fr)_120px_84px_48px_48px] gap-x-3 border-b border-outline-variant/15 px-3 py-2 text-[11px] font-bold text-on-surface-variant/70 md:grid" aria-hidden="true">
         <span>말머리</span><span>제목</span><span>글쓴이</span><span>작성</span><span className="text-right">좋아요</span><span className="text-right">조회</span>
       </div>
       <ul>
@@ -141,8 +149,8 @@ export function WriteButton({ href }: { href: string }) {
 
 export function FirstTimeCard() {
   return (
-    <section aria-label="처음이세요?" className={card}>
-      <h2 className="mb-2 text-sm font-bold text-on-surface">처음이세요?</h2>
+    <section aria-label="처음 오셨나요" className={card}>
+      <h2 className="mb-2 text-sm font-bold text-on-surface">처음 오셨나요</h2>
       <div className="space-y-1">
         {FIRST_TIME_FAQ.map((f) => (
           <details key={f.q} className="group rounded-lg px-1 py-1.5 text-xs">
@@ -158,8 +166,8 @@ export function FirstTimeCard() {
 export function HotCard({ items }: { items: HotItem[] }) {
   if (items.length === 0) return null
   return (
-    <section aria-label="지금 인기" className={card}>
-      <h2 className="mb-2 text-sm font-bold text-on-surface">지금 인기</h2>
+    <section aria-label="요즘 많이 본 글" className={card}>
+      <h2 className="mb-2 text-sm font-bold text-on-surface">요즘 많이 본 글</h2>
       <ol className="space-y-1.5">
         {items.map((h, i) => (
           <li key={h.id} className="flex items-baseline gap-2 text-xs">
@@ -175,8 +183,8 @@ export function HotCard({ items }: { items: HotItem[] }) {
 
 export function RulesCard() {
   return (
-    <section aria-label="커뮤니티 규칙" className={card}>
-      <h2 className="mb-2 text-sm font-bold text-on-surface">커뮤니티 규칙</h2>
+    <section aria-label="함께 지키는 약속" className={card}>
+      <h2 className="mb-2 text-sm font-bold text-on-surface">함께 지키는 약속</h2>
       <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-on-surface-variant">
         {RULES.map((r) => <li key={r}>{r}</li>)}
       </ul>

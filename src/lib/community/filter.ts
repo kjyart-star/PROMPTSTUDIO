@@ -25,7 +25,7 @@ export function checkContent(text: string): string | null {
   const t = text.normalize('NFC')
   if (hasBadWord(t)) return '욕설이 들어 있어서 올릴 수 없어요.'
   if (PHONE.test(t) || EMAIL.test(t) || RRN.test(t) || ADDRESS.test(t)) return '전화번호·이메일·주소 같은 개인정보는 올릴 수 없어요.'
-  if (externalLinks(t).length > 0) return '외부 링크는 올릴 수 없어요. 내 곡은 「곡 홍보」로 붙여 주세요.'
+  if (externalLinks(t).length > 0) return '외부 링크는 올릴 수 없어요. 내 곡은 「내 곡 들어봐요」로 붙여 주세요.'
   if (/(.)\1{9,}/.test(t) || /(\S{2,})(?:\s*\1){5,}/.test(t)) return '같은 글자·문구가 반복돼 도배로 보여요.'
   if (/(맞스밍|맞팔\s*스밍|품앗이|스밍\s*(?:교환|품앗이|모집)|서로\s*재생)/.test(t)) return '맞스밍·품앗이 모집은 금지예요.'
   return null
