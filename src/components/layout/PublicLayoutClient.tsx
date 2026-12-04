@@ -15,6 +15,7 @@ import { usePlayerStore, NOW_PLAYING_KEY } from '@/stores/playerStore'
 import { withBase } from '@/lib/basePath'
 import { SuiteBar } from '@/components/layout/SuiteBar'
 import { LegalFooterLinks } from '@/components/auth/LegalFields'
+import { usePageReveal } from '@/components/layout/usePageReveal'
 
 interface PublicLayoutClientProps {
   children: React.ReactNode
@@ -38,6 +39,8 @@ export function PublicLayoutClient({
 }: PublicLayoutClientProps) {
   const router = useRouter()
   const pathname = usePathname()
+  const pageRef = useRef<HTMLDivElement>(null)
+  usePageReveal(pageRef, pathname)
   const supabase = createClient()
   const { isNowPlayingOpen, setNowPlayingOpen } = usePlayerStore()
   const [isWideForPanel, setIsWideForPanel] = useState(false)
@@ -720,7 +723,7 @@ export function PublicLayoutClient({
 
         {/* Content Children */}
         <main className="flex-1 px-[32px] py-[24px]">
-          <div key={pathname} className="animate-fade-in-up w-full">
+          <div key={pathname} ref={pageRef} className="rv-page w-full">
             {children}
           </div>
         </main>
