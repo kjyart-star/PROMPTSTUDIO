@@ -263,16 +263,14 @@ export function PublicLayoutClient({
       {/* 아래 패딩은 고정 플레이어(h-24) 높이만큼 비운다 — 안 그러면 사이드바 맨 아래가 가린다 */}
       <aside className="hidden md:flex flex-col pt-[24px] pb-[24px] px-[16px] h-[calc(100vh-184px)] w-64 rounded-lg border border-outline-variant bg-surface-container-low fixed left-3 top-[76px] z-50 justify-between overflow-y-auto custom-scrollbar">
         <div className="flex flex-col gap-[24px]">
-          <div className="flex justify-center">
-            {/* 캐릭터와 아치 글씨가 한 장으로 그려진 로고(대표 2026-08-29:
-                "이미지 생성으로 캐릭터와 겹쳐야 함"). 글씨가 그림 안에 있으므로
-                아래에 텍스트를 따로 두지 않는다 — 두면 이름이 두 번 나온다. */}
-            <Link href="/" className="select-none block">
-              <img
-                src={withBase('/images/cookiemusic-logo.png')}
-                alt="쿠키뮤직"
-                className="h-36 w-36 shrink-0 object-contain"
-              />
+          <div className="flex justify-center pt-[4px]">
+            {/* 로고 그림 대신 글자 로고(대표 2026-12-05). */}
+            <Link
+              href="/"
+              aria-label="쿠키뮤직"
+              className="select-none block text-[26px] font-black leading-none tracking-tight text-[var(--cm-brand)]"
+            >
+              쿠키뮤직
             </Link>
           </div>
 
