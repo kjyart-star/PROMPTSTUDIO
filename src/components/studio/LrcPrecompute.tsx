@@ -49,7 +49,9 @@ export default function LrcPrecompute({ userId, history, lang, onSaved, onReview
   historyRef.current = history
   const onSavedRef = useRef(onSaved)
   onSavedRef.current = onSaved
-  const pendingIds = useMemo(() => pendingLrcSongs(history, recentlyFailed).map((it) => it.id as string), [history])
+  // 공개 대기 곡은 최근 실패 기록과 상관없이 이어서 맞춘다(공개 의무)
+  const skipFailed = (id: string) => recentlyFailed(id) && !historyRef.current.find((x) => x?.id === id)?.form?.publish_pending
+  const pendingIds = useMemo(() => pendingLrcSongs(history, skipFailed).map((it) => it.id as string), [history])
   const hasPending = pendingIds.length > 0
   // 새로 맞출 곡이 생겼는지(생성·업로드 완료) — 큐가 쉬고 있으면 바로 다시 띄운다
   const seenRef = useRef<Set<string> | null>(null)
@@ -70,7 +72,7 @@ export default function LrcPrecompute({ userId, history, lang, onSaved, onReview
     if (!userId || !hasPending || !canAlignForPublish()) return
     const queue = new LrcPrecomputeQueue({
       getHistory: () => historyRef.current,
-      skip: recentlyFailed,
+      skip: skipFailed,
       acquire: acquireAlignLock,
       release: releaseAlignLock,
       onProgress: () => { /* 백그라운드 — 진행 표시 없음 */ },

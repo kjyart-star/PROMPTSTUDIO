@@ -5,13 +5,12 @@ import { alignLineTexts, validateAutoLrc } from '@/lib/player/lrcValidate'
 import { finalizeAlignment, lowConfidenceOf, ONSET_LEAD_SEC } from '@/lib/player/lyricAlign'
 import { freeJobsOf } from '@/lib/lyricsSync/freeQueue'
 import { localFix, matchWords, type Word } from '@/lib/lyricsSync/match'
-import { holdExpired, releaseIfSynced } from '@/lib/lyricsSync/publishGate'
+import { releaseIfSynced } from '@/lib/lyricsSync/publishGate'
 
 /**
  * Workers AI 무료 큐(Cloudflare 워커 cookiemusic-lrc-free) 전용. 헤더 x-lrc-free-token 이 LRC_FREE_TOKEN 과 같아야 한다.
  * 뉴런 상한(하루 9,000)은 워커가 D1 로 지킨다 — 이 라우트는 Workers AI 를 부르지 않는다.
  * GET  ?limit=          — 채우기(공개 대기·폰에서 만든 곡 먼저)와 검수 작업, 음원 주소
- * POST {action:'sweep'} — 공개 대기 24시간이 지난 곡을 싱크 없이 공개(일반 가사만 표시)
  * GET  ?probe=<id>     — 운영 검증용: 결과가 이미 있는 곡도 작업으로 돌려준다(kind 'probe')
  * POST {song_id, kind:'fill'|'audit'|'probe', words:[{word,start,end}], neurons}
  *   probe: fill 과 같은 계산을 하되 저장하지 않고 결과만 돌려준다(저장된 결과를 비우지도 바꾸지도 않는다)
@@ -92,20 +91,6 @@ export async function POST(request: Request) {
   try {
     const db = admin()
     const body = await request.json().catch(() => null)
-
-    if (body?.action === 'sweep') {
-      const { data, error } = await db.from('song_history').select('id, form').not('form->publish_pending', 'is', null).limit(1000)
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-      let released = 0
-      for (const r of data ?? []) {
-        if (!holdExpired((r as any).form)) continue
-        const form = { ...(r as any).form, lrc_sync_skipped: { at: new Date().toISOString() } }
-        delete form.publish_pending
-        const up = await db.from('song_history').update({ is_published: true, form }).eq('id', (r as any).id)
-        if (!up.error) released++
-      }
-      return NextResponse.json({ ok: true, released })
-    }
 
     const songId = body?.song_id
     if (typeof songId !== 'string' || !UUID.test(songId)) return NextResponse.json({ error: 'bad song_id' }, { status: 400 })

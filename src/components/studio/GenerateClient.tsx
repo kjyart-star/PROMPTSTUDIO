@@ -670,7 +670,7 @@ export function GenerateClient({
     if (!selectedPublishGenre) return
     setPublishError('')
     const item = publishConfirmItem
-    await lyricSync.run(item, historyList, () => doPublish(item))
+    await lyricSync.run(item, historyList, () => doPublish(item), () => { setPublishedLink((p) => (p ? { ...p, pending: false } : p)); void refreshHistoryList() })
   }
 
   const doPublish = async (track: any) => {
@@ -1404,13 +1404,13 @@ export function GenerateClient({
 
             {publishNeedsSyncStep(publishConfirmItem, historyList) && syncPct === null && (
               <p className="text-[11px] text-zinc-400 leading-relaxed bg-white/5 border border-white/10 rounded-lg p-2.5">
-                {uiLanguage === 'KO' ? '공개 전에 가사 싱크를 확인합니다 — ① 장르·채널 → ② 가사 싱크 확인(미리 듣기·고치기) → 공개' : 'Before publishing you will check the lyric sync: ① genre & channel → ② check lyric sync → publish'}
+                {uiLanguage === 'KO' ? '공개하면 가사 시간을 자동으로 맞춥니다(1~2분). 맞춰지면 바로 공개돼요 — 창을 닫아도 다시 열 때 이어서 맞춥니다.' : 'Publishing syncs the lyrics automatically (1–2 min). It goes public as soon as it is synced; if you close the page it resumes next time.'}
               </p>
             )}
 
             {syncPct !== null && (
               <p role="status" className="text-[11px] text-zinc-300 leading-relaxed bg-white/5 border border-white/10 rounded-lg p-2.5 tabular-nums">
-                {uiLanguage === 'KO' ? `가사 싱크 맞추는 중${syncPct ? ` · ${syncPct}%` : ''} — 1~2분 걸릴 수 있어요. 끝나면 확인 화면이 열립니다` : `Syncing lyrics${syncPct ? ` · ${syncPct}%` : ''} — may take 1–2 min`}
+                {uiLanguage === 'KO' ? `가사 싱크 맞추는 중${syncPct ? ` · ${syncPct}%` : ''} — 1~2분 걸릴 수 있어요. 끝나면 바로 공개됩니다` : `Syncing lyrics${syncPct ? ` · ${syncPct}%` : ''} — may take 1–2 min`}
               </p>
             )}
 
@@ -1437,7 +1437,7 @@ export function GenerateClient({
                 disabled={!selectedPublishGenre || syncPct !== null}
                 className="flex-1 py-2 bg-primary hover:bg-primary text-black disabled:opacity-50 rounded-lg text-xs font-bold transition-colors cursor-pointer"
               >
-                {publishNeedsSyncStep(publishConfirmItem, historyList) ? (uiLanguage === 'KO' ? '다음: 가사 싱크 확인' : 'Next: check lyric sync') : (uiLanguage === 'KO' ? '차트에 올리기' : 'Publish')}
+                {uiLanguage === 'KO' ? '차트에 올리기' : 'Publish'}
               </button>
             </div>
           </div>

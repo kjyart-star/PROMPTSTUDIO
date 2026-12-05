@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { hasSyncedLrc, holdExpired, needsSync, releaseIfSynced } from './publishGate'
+import * as gate from './publishGate'
+import { hasSyncedLrc, needsSync, releaseIfSynced } from './publishGate'
 
 const lrc = [{ t: 1, text: '첫째 줄' }, { t: 9, text: '둘째 줄' }]
 
@@ -22,9 +23,10 @@ describe('공개 전 가사 싱크 보장', () => {
     expect(releaseIfSynced({ publish_pending: { at: 'x' } })).toEqual({})
     expect(releaseIfSynced({ lrc_auto: lrc, lrc_auto_v: 5 })).toEqual({})
   })
-  it('공개 대기는 24시간이 지나면 끝난다', () => {
-    const at = '2026-11-02T00:00:00Z'
-    expect(holdExpired({ publish_pending: { at } }, Date.parse('2026-11-02T23:59:00Z'))).toBe(false)
-    expect(holdExpired({ publish_pending: { at } }, Date.parse('2026-11-03T00:00:01Z'))).toBe(true)
+  it('기한 경과로 시간표 없이 공개하는 경로가 없다(2026-12-05 의무화)', () => {
+    expect((gate as any).holdExpired).toBeUndefined()
+    expect((gate as any).PUBLISH_HOLD_MS).toBeUndefined()
+    // 한 달이 지난 공개 대기여도 시간표가 없으면 공개로 바뀌지 않는다
+    expect(releaseIfSynced({ publish_pending: { at: '2026-01-01T00:00:00Z' } })).toEqual({})
   })
 })

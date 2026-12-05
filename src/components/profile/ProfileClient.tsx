@@ -1122,7 +1122,7 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
             body: JSON.stringify({ is_published: true, genre }),
           })
           if (res.ok) fetchHistory()
-        })
+        }, () => fetchHistory())
       }
     } catch (err: any) {
       console.error(err)
@@ -1743,7 +1743,7 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
             showToast('장르 카테고리를 선택해야 퍼블리싱할 수 있습니다.', 'error')
             return
           }
-          // 가사가 있는 곡은 「가사 싱크 확인」 단계를 거쳐 공개한다(공개 API 사용 — DB 트리거·공개 대기 규칙 적용)
+          // 가사가 있는 곡은 가사 싱크가 맞춰져야 공개된다(공개 API 사용 — DB 트리거·공개 대기 규칙 적용)
           try {
             await lyricSync.run(song ?? { id: historyId }, history, async () => {
               const res = await fetch(`/api/song-history/${historyId}`, {
@@ -1751,7 +1751,7 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                 body: JSON.stringify({ is_published: true, genre: selectedGenre }),
               })
               if (res.ok) fetchHistory()
-            })
+            }, () => fetchHistory())
           } catch (e) { console.error(e) }
         }
       })
@@ -5399,7 +5399,7 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
       {lyricSync.element}
       {lyricSync.syncPct !== null && (
         <p role="status" className="fixed bottom-24 left-1/2 z-[110] -translate-x-1/2 rounded-lg border border-white/10 bg-black/80 px-3 py-2 text-xs text-zinc-200 tabular-nums">
-          {uiLanguage === 'KO' ? `가사 싱크 맞추는 중${lyricSync.syncPct ? ` · ${lyricSync.syncPct}%` : ''} — 끝나면 확인 화면이 열립니다` : `Syncing lyrics${lyricSync.syncPct ? ` · ${lyricSync.syncPct}%` : ''}…`}
+          {uiLanguage === 'KO' ? `가사 싱크 맞추는 중${lyricSync.syncPct ? ` · ${lyricSync.syncPct}%` : ''} — 끝나면 바로 공개됩니다` : `Syncing lyrics${lyricSync.syncPct ? ` · ${lyricSync.syncPct}%` : ''}…`}
         </p>
       )}
 

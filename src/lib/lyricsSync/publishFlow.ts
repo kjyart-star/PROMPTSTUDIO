@@ -1,39 +1,44 @@
 'use client';
 
 /**
- * 공개(퍼블리싱) 단계의 가사 싱크 준비 — 「생성·작업 중엔 일반 가사, 공개할 때 싱크를 계산하고 확인한 뒤 공개」.
- * 공개 = 공개하는 사람 기기의 계산 완료 또는 수동 싱크 완료(2026-11-02 결정 — 서버 무료 큐는 보조).
- *   none   : 싱크가 필요 없음(경음악·가사 없음·시간 표시 가사) 또는 사람이 이미 확인한 시간표가 있음 → 바로 공개
- *   confirm: 자동 시간표가 준비됨(이미 있던 것 재사용 또는 지금 이 기기가 계산) → 「가사 싱크 확인」 화면을 거쳐 공개
- *   manual : 이 기기에서 끝내 계산하지 못함(WebGPU → WASM q8 재시도까지 실패) → 탭으로 줄을 찍는 수동 싱크 편집기로 공개
- * 태블릿도 계산한다(폰·태블릿 「계산 안 함」 규칙은 듣기 단계에만). 공개 단계는 1~2분 기다릴 수 있다.
+ * 공개(퍼블리싱) 단계의 가사 싱크 — 가사가 있는 곡은 시간표 없이는 공개되지 않는다(2026-12-05 의무화).
+ * 정렬은 공개하는 사람의 브라우저가 한다(우리 서버 비용 0). 공개 요청은 먼저 서버에 「공개 대기」로 기록되고,
+ * 정렬 결과가 검증을 통과해 저장되면 서버가 그때 공개한다. 탭을 닫으면 대기가 유지되고 다시 열 때 이어서 정렬한다.
+ *   none  : 싱크가 필요 없음(경음악·가사 없음·시간 표시 가사) 또는 시간표가 이미 있음
+ *   ready : 이 기기가 정렬해 검증·저장까지 마침 → 서버가 공개함
+ *   failed: 정렬·검증·저장 중 하나가 실패 → 공개되지 않음(다시 시도)
  */
 import { resolveStudioAudioUrl } from '@/lib/studio/audioUrl';
 import { historyAudioPath } from '@/lib/studio/playQueue';
 import { withCorsCacheKey } from '@/lib/audio/corsUrl';
 import { LRC_AUTO_VERSION, lyricsOfItem } from '@/lib/studio/lyricsOf';
-import { alignLineTexts } from '@/lib/player/lrcValidate';
+import { alignLineTexts, validateAutoLrc } from '@/lib/player/lrcValidate';
 import { autoAlign, canAlignForPublish, type AlignOutcome } from '@/lib/player/lyricSyncClient';
 import { saveOwnLrc } from '@/lib/player/lrcShareClient';
 import { runAlignJob, watchAlignJob } from '@/lib/player/alignJobs';
 import { hasSyncedLrc, needsSync } from './publishGate';
 
-export type PublishSyncPrep = { status: 'none' } | { status: 'manual'; song: any } | { status: 'confirm'; song: any };
+export type PublishSyncPrep = { status: 'none' } | { status: 'ready' } | { status: 'failed' };
+
+/** 저장 응답에서 서버가 실제로 시간표를 받아 갔는지 확인한다(검증에 걸리면 서버는 조용히 저장하지 않는다) */
+async function savedOk(res: Response): Promise<boolean> {
+  if (!res.ok) return false;
+  const row = typeof (res as any).json === 'function' ? await res.json().catch(() => null) : null;
+  return !!row && hasSyncedLrc(row.form);
+}
 
 export async function prepareSyncForPublish(item: any, all: any[], onPct?: (pct: number) => void, signal?: AbortSignal): Promise<PublishSyncPrep> {
   if (!needsSync(item, all)) return { status: 'none' };
   const f = item?.form ?? {};
-  if (f.lrc_by === 'user' && Array.isArray(f.lrc) && f.lrc.length >= 2) return { status: 'none' };
-  if (hasSyncedLrc(f)) return { status: 'confirm', song: item };
-  const manual = { status: 'manual' as const, song: item };
-  const confirm = (lrc: { t: number; text: string }[]) => ({ status: 'confirm' as const, song: { ...item, form: { ...f, lrc_auto: lrc, lrc_auto_v: LRC_AUTO_VERSION } } });
+  if (hasSyncedLrc(f)) return { status: 'none' };
+  const failed = { status: 'failed' as const };
   // 생성 직후 백그라운드 계산이 아직 돌고 있으면 그것을 기다리며 남은 진행률만 보여 준다
   const running = watchAlignJob(item.id, (p) => onPct?.(p));
   if (running) {
     const lrc = await running.catch(() => null);
-    if (lrc) return confirm(lrc);
+    if (lrc) return { status: 'ready' };
   }
-  if (!canAlignForPublish()) return manual;
+  if (!canAlignForPublish()) return failed;
   const lrc = await runAlignJob(item.id, async (onJob) => {
     const base = await resolveStudioAudioUrl(historyAudioPath(item)).catch(() => null);
     if (!base) return null;
@@ -54,9 +59,11 @@ export async function prepareSyncForPublish(item: any, all: any[], onPct?: (pct:
     let out = await run(false);
     if (!out?.ok) out = await run(true); // 재시도: WebGPU 를 끄고 가장 가벼운 WASM q8(77MB)로 30초 창씩
     if (!out?.ok || !out.lrc) return null;
-    // 초안 저장 — 확인 화면에서 닫아도 남겨 둔다(다음 공개 때 다시 계산하지 않는다)
-    await saveOwnLrc(item.id, out.lrc, !!out.lowConfidence).catch(() => undefined);
-    return out.lrc;
-  });
-  return lrc ? confirm(lrc) : manual;
+    // 저장 전 검증 — 줄 수·글·시간 순서·곡 길이가 맞아야 한다
+    if (!validateAutoLrc(out.lrc, { expectedTexts: lines }).ok) return null;
+    // 저장하면 서버가 같은 검증을 하고, 공개 대기 중이면 이때 공개한다
+    const res = await saveOwnLrc(item.id, out.lrc, !!out.lowConfidence).catch(() => null);
+    return res && (await savedOk(res)) ? out.lrc : null;
+  }).catch((e) => { if (signal?.aborted) throw e; return null; });
+  return lrc ? { status: 'ready' } : failed;
 }

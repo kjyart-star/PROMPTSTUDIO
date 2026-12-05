@@ -63,7 +63,6 @@ function toBase64(buf: ArrayBuffer): string {
 
 async function runOnce(env: Env, probe?: string): Promise<Record<string, unknown>> {
   const log: Record<string, unknown> = {}
-  if (!probe) log.sweep = (await api(env, 'POST', '/api/lrc-free', { action: 'sweep' })).data
   const store = new D1BudgetStore(env.DB)
   const day = dayKeyUTC()
   const before = await store.usage(day)
