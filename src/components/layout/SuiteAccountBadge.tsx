@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Coins, FolderOpen, LifeBuoy, LogOut, Plug, Settings, UserRound } from 'lucide-react'
+import { Coins, FolderOpen, Disc3, LifeBuoy, LogOut, Plug, Settings, SlidersHorizontal, UserRound } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { BASE_PATH, suiteHref, withBase } from '@/lib/basePath'
 
@@ -57,6 +57,12 @@ const MENU_LINKS = [
   { href: suiteHref('/connect'), icon: Plug, label: 'MCP 연결' },
   { href: suiteHref('/account/settings'), icon: Settings, label: '설정' },
   { href: suiteHref('/support'), icon: LifeBuoy, label: '고객지원' },
+] as const
+
+/* 쿠키뮤직 전용 항목 — 이 앱의 basePath 를 붙인다(옛 쿠키뮤직 머리줄 프로필 메뉴에서 옮김) */
+const MUSIC_LINKS = [
+  { href: withBase('/profile'), icon: Disc3, label: '내 채널' },
+  { href: withBase('/settings'), icon: SlidersHorizontal, label: '음악 설정·관리' },
 ] as const
 
 export function SuiteAccountBadge() {
@@ -122,9 +128,12 @@ export function SuiteAccountBadge() {
     }
     void load()
     window.addEventListener('focus', load)
+    /* 내 채널에서 사진·이름을 바꾸면 바로 반영 */
+    window.addEventListener('profileUpdated', load)
     return () => {
       alive = false
       window.removeEventListener('focus', load)
+      window.removeEventListener('profileUpdated', load)
     }
   }, [authed])
 
@@ -205,6 +214,12 @@ export function SuiteAccountBadge() {
               {profile.displayName}
             </p>
           )}
+          {MUSIC_LINKS.map(({ href, icon: Icon, label: text }) => (
+            <a key={text} role="menuitem" href={href} className={MENU_ITEM}>
+              <Icon size={15} strokeWidth={1.75} aria-hidden />
+              {text}
+            </a>
+          ))}
           {MENU_LINKS.map(({ href, icon: Icon, label: text }) => (
             <a key={text} role="menuitem" href={href} className={MENU_ITEM}>
               <Icon size={15} strokeWidth={1.75} aria-hidden />

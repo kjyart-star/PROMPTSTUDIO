@@ -31,6 +31,13 @@ interface AnnouncementRow {
   link?: string | null
 }
 
+/** 호출한 서비스 자체의 공지 — 공용 공지 뒤에 이어 붙는다(쿠키뮤직 공지사항 등) */
+export interface ExtraNotice {
+  id: string
+  title: string
+  body?: string | null
+}
+
 interface PublicStatusResponse {
   announcements: AnnouncementRow[]
 }
@@ -58,7 +65,17 @@ function readDismissed(): string[] {
   }
 }
 
-export function SuiteNoticeBell({ activeId }: { activeId?: string }) {
+export function SuiteNoticeBell({
+  activeId,
+  extraNotices = [],
+  extraUnread = false,
+  onExtraOpen,
+}: {
+  activeId?: string
+  extraNotices?: ExtraNotice[]
+  extraUnread?: boolean
+  onExtraOpen?: () => void
+}) {
   const [data, setData] = useState<PublicStatusResponse | null>(null)
   const [dismissed, setDismissed] = useState<string[]>([])
   const [open, setOpen] = useState(false)
@@ -104,9 +121,14 @@ export function SuiteNoticeBell({ activeId }: { activeId?: string }) {
   }
 
   /* 이 화면 범위(scope)에 맞고 닫지 않은 것만. 순서는 서버가 준 그대로다. */
-  const notices = (data?.announcements ?? []).filter(
+  const shared = (data?.announcements ?? []).filter(
     (a) => (a.scope === 'all' || a.scope === activeId) && !dismissed.includes(a.id)
   )
+  /* 서비스 자체 공지는 안 읽은 상태일 때만 숫자에 센다 — 열어 보면 읽음 처리된다 */
+  const own: AnnouncementRow[] = extraUnread
+    ? extraNotices.filter((a) => !dismissed.includes(a.id)).map((a) => ({ ...a, scope: 'own' }))
+    : []
+  const notices = [...shared, ...own]
   const count = notices.length
   const label = count > 0 ? `공지 ${count}건` : '공지'
 
@@ -114,7 +136,10 @@ export function SuiteNoticeBell({ activeId }: { activeId?: string }) {
     <div ref={ref} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (!open) onExtraOpen?.()
+          setOpen((v) => !v)
+        }}
         aria-haspopup="dialog"
         aria-expanded={open}
         title={label}

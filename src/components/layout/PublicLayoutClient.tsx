@@ -5,9 +5,9 @@ import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { 
-  Home, Library, Trophy, Bell, Shield, LogOut, 
+  Home, Library, Trophy, Shield, 
   Trash2, Globe, ChevronDown, Check, ChevronLeft, ChevronRight, User,
-  Search, Settings, Heart, ListMusic, Music, Disc, Sparkles, MessagesSquare, Gift
+  Search, Heart, ListMusic, Music, Disc, Sparkles, MessagesSquare, Gift
 } from 'lucide-react'
 import { PersistentPlayer } from '@/components/player/PersistentPlayer'
 import { NowPlayingPanel } from '@/components/player/NowPlayingPanel'
@@ -63,13 +63,10 @@ export function PublicLayoutClient({
 
   // UI 상태
   const [uiLanguage, setUiLanguage] = useState('KO')
-  const [isAuthMenuOpen, setIsAuthMenuOpen] = useState(false)
   const [isAnnouncementsOpen, setIsAnnouncementsOpen] = useState(false)
   const [announcements, setAnnouncements] = useState(initialAnnouncements)
   const [hasUnread, setHasUnread] = useState(false)
-  const [profile, setProfile] = useState<{ display_name?: string, avatar_url?: string } | null>(null)
 
-  const authDropdownRef = useRef<HTMLDivElement>(null)
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
@@ -202,39 +199,6 @@ export function PublicLayoutClient({
   }
 
   // 드롭다운 외부 클릭 시 닫기
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (authDropdownRef.current && !authDropdownRef.current.contains(event.target as Node)) {
-        setIsAuthMenuOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
-
-  // Fetch profile
-  useEffect(() => {
-    const fetchProfile = async () => {
-      if (user) {
-        try {
-          const res = await fetch('/api/profile', { cache: 'no-store' })
-          if (res.ok) setProfile(await res.json())
-        } catch (e) {
-          console.error(e)
-        }
-      }
-    }
-    fetchProfile()
-
-    const handleProfileUpdate = (e: any) => {
-      setProfile(e.detail)
-    }
-    window.addEventListener('profileUpdated', handleProfileUpdate)
-    return () => window.removeEventListener('profileUpdated', handleProfileUpdate)
-  }, [user])
-
-  const displayAvatar = profile?.avatar_url || serverAvatarUrl || user?.user_metadata?.avatar_url || user?.user_metadata?.picture;
-
   // 공지사항 열기 핸들러
   const handleOpenAnnouncements = () => {
     setIsAnnouncementsOpen(true)
@@ -242,22 +206,18 @@ export function PublicLayoutClient({
     localStorage.setItem('announcements_last_read', new Date().toISOString())
   }
 
-  // 로그아웃
-  const handleSignOut = async () => {
-    setIsAuthMenuOpen(false)
-    try {
-      await fetch('/api/auth/signout', { method: 'POST' })
-      await supabase.auth.signOut()
-    } catch (err) {
-      console.error('SignOut error:', err)
-    }
-    window.location.href = withBase('/')
-  }
-
   return (
     <div className="min-h-screen bg-background md:h-screen md:min-h-0 md:overflow-hidden md:flex md:flex-col md:bg-surface-container-lowest text-on-background font-body-md selection:bg-primary selection:text-on-primary">
       {/* 스위트 공통 상단 바 — 아래 고정/스티키 요소는 전부 이 높이(md 64px)만큼 내려간다 */}
-      <SuiteBar active="cookiemusic" />
+      <SuiteBar
+        active="cookiemusic"
+        extraNotices={announcements.map((a: any) => ({ id: `music-${a.id}`, title: a.title, body: a.content }))}
+        extraUnread={hasUnread}
+        onExtraOpen={() => {
+          setHasUnread(false)
+          localStorage.setItem('announcements_last_read', new Date().toISOString())
+        }}
+      />
       
       {/* Shell: Side Navigation (Desktop Only) */}
       {/* 아래 패딩은 고정 플레이어(h-24) 높이만큼 비운다 — 안 그러면 사이드바 맨 아래가 가린다 */}
@@ -579,108 +539,6 @@ export function PublicLayoutClient({
                 >
                   JA
                 </button>
-              </div>
-
-              {/* Notification (Bell) */}
-              <div className="relative">
-                <button 
-                  onClick={handleOpenAnnouncements}
-                  className="text-on-surface-variant hover:bg-surface-variant/50 p-[8px] rounded-full transition-all relative cursor-pointer flex items-center justify-center"
-                >
-                  <Bell className="w-5 h-5" />
-                  {hasUnread && (
-                    <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-primary"></span>
-                  )}
-                </button>
-              </div>
-
-              {/* User Dropdown */}
-              <div className="relative flex items-center" ref={authDropdownRef}>
-                {user ? (
-                  <button 
-                    onClick={() => setIsAuthMenuOpen(!isAuthMenuOpen)}
-                    className="w-8 h-8 rounded-full overflow-hidden border border-outline-variant/30 flex items-center justify-center cursor-pointer transition-all hover:scale-105 bg-surface-container-high shrink-0"
-                  >
-                    {displayAvatar ? (
-                      <img 
-                        src={displayAvatar}
-                        alt="User profile"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <User className="w-4 h-4 text-on-surface-variant" />
-                    )}
-                  </button>
-                ) : (
-                  <Link 
-                    href="/login"
-                    className="w-8 h-8 rounded-full overflow-hidden border border-outline-variant/30 flex items-center justify-center cursor-pointer transition-all hover:scale-105 bg-surface-container-high"
-                  >
-                    <User className="w-4 h-4 text-on-surface-variant" />
-                  </Link>
-                )}
-
-                {/* User Dropdown Menu */}
-                {isAuthMenuOpen && user && (
-                  <div className="absolute right-0 top-full mt-2 w-60 rounded-2xl border border-outline-variant/15 bg-surface-container-highest/95 p-3 shadow-2xl backdrop-blur-xl z-[100] ring-1 ring-white/5 animate-dropdown-in">
-                    <div className="flex flex-col">
-                      <div className="flex items-center gap-3 border-b border-outline-variant/10 pb-4 mb-2 px-2 pt-1">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-container-high border-2 border-primary overflow-hidden">
-                          {displayAvatar ? (
-                            <img src={displayAvatar} alt="Profile" className="w-full h-full object-cover" />
-                          ) : (
-                            <span className="text-[#070709] font-black">{user.email?.[0]?.toUpperCase() || 'U'}</span>
-                          )}
-                        </div>
-                        <div className="flex flex-col overflow-hidden">
-                          <div className="flex items-center gap-1.5 mb-0.5">
-                            <span className="relative flex h-1.5 w-1.5">
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-                              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-primary"></span>
-                            </span>
-                            <span className="text-[8px] text-primary font-extrabold tracking-wider">ONLINE</span>
-                          </div>
-                          <p className="text-xs font-bold text-on-surface truncate" title={profile?.display_name || user.email}>
-                            {profile?.display_name || user.email}
-                          </p>
-                          {isAdmin && (
-                            <span className="inline-flex w-fit mt-1 text-[8px] bg-primary/10 border border-primary/25 text-primary px-1.5 py-0.5 rounded font-extrabold tracking-wider">
-                              ADMINISTRATOR
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      
-                      <div className="flex flex-col gap-0.5">
-                        <Link 
-                          href="/profile" 
-                          onClick={() => setIsAuthMenuOpen(false)}
-                          className="flex items-center gap-2.5 w-full px-3 py-2 text-xs font-bold text-on-surface-variant hover:text-on-surface hover:bg-white/[0.05] rounded-xl transition-all group text-left cursor-pointer"
-                        >
-                          <User className="w-4 h-4 text-zinc-400 group-hover:text-white transition-colors" />
-                          {uiLanguage === 'KO' ? '내 채널' : uiLanguage === 'JA' ? 'マイチャンネル' : 'My Channel'}
-                        </Link>
-
-                        <Link 
-                          href="/settings" 
-                          onClick={() => setIsAuthMenuOpen(false)}
-                          className="flex items-center gap-2.5 w-full px-3 py-2 text-xs font-bold text-on-surface-variant hover:text-on-surface hover:bg-white/[0.05] rounded-xl transition-all group text-left cursor-pointer"
-                        >
-                          <Settings className="w-4 h-4 text-zinc-400 group-hover:text-white transition-colors" />
-                          {uiLanguage === 'KO' ? '설정 및 관리' : uiLanguage === 'JA' ? '設定と管理' : 'Settings & Management'}
-                        </Link>
-
-                        <button 
-                          onClick={handleSignOut} 
-                          className="flex items-center gap-2.5 w-full px-3 py-2 text-xs font-bold text-on-surface-variant hover:text-on-surface hover:bg-white/[0.05] rounded-xl transition-all group text-left cursor-pointer"
-                        >
-                          <LogOut className="w-4 h-4 text-zinc-400 group-hover:text-white transition-colors" />
-                          {uiLanguage === 'KO' ? '로그아웃' : uiLanguage === 'JA' ? 'ログアウト' : 'Log Out'}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
           </div>

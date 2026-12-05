@@ -5,9 +5,9 @@ import { SUITE_STATUS_LABEL } from '@/lib/suite/services'
 import { useSuiteMenu } from '@/lib/suite/menu'
 import { SuiteCreditPill } from './SuiteCreditPill'
 import { SuiteFloorMenu } from './SuiteFloorMenu'
-import { FreeBadge, PartialPaidBadge } from '@/components/common/FreeBadge'
-import { isFreeProduct, isPartialPaidProduct } from '@/lib/freeLabel'
-import { SuiteNoticeBell } from './SuiteNoticeBell'
+import { FreeBadge } from '@/components/common/FreeBadge'
+import { isFreeProduct } from '@/lib/freeLabel'
+import { SuiteNoticeBell, type ExtraNotice } from './SuiteNoticeBell'
 import { SuiteAccountBadge } from './SuiteAccountBadge'
 
 /**
@@ -53,7 +53,18 @@ export type SuiteServiceId =
   | 'cookiechat'
   | 'cookiephotostudio'
 
-export function SuiteBar({ active }: { active?: SuiteServiceId }) {
+export function SuiteBar({
+  active,
+  extraNotices,
+  extraUnread,
+  onExtraOpen,
+}: {
+  active?: SuiteServiceId
+  /** 이 서비스 자체 공지(쿠키뮤직 공지사항) — 공용 종 목록에 같이 보인다 */
+  extraNotices?: ExtraNotice[]
+  extraUnread?: boolean
+  onExtraOpen?: () => void
+}) {
   /* 층 · 서비스 · 주소는 쿠키플레이 suite-menu.json 한 곳에서 온다(`@/lib/suite/menu`) */
   const { nav, services, hrefOf } = useSuiteMenu()
   const current = services.find((s) => s.id === active)
@@ -156,7 +167,6 @@ export function SuiteBar({ active }: { active?: SuiteServiceId }) {
               {e.short && <span className="mr-1.5 text-[11px] text-[#a1a1a1]">{e.short}</span>}
               {e.name}
               {isFreeProduct(s.id) && <FreeBadge className="ml-1.5" />}
-              {isPartialPaidProduct(s.id) && <PartialPaidBadge className="ml-1.5" />}
             </a>
           )
         })}
@@ -165,7 +175,7 @@ export function SuiteBar({ active }: { active?: SuiteServiceId }) {
       <div className="contents min-[768px]:ml-auto md:flex min-[768px]:shrink-0 md:items-center md:gap-2 min-[1360px]:ml-0 min-[1360px]:flex-1 min-[1360px]:basis-0 min-[1360px]:justify-end">
         <div className="order-3 ml-auto flex shrink-0 items-center gap-1 md:order-4 md:ml-0 md:gap-2">
           <SuiteCreditPill />
-          <SuiteNoticeBell activeId={active} />
+          <SuiteNoticeBell activeId={active} extraNotices={extraNotices} extraUnread={extraUnread} onExtraOpen={onExtraOpen} />
           <SuiteAccountBadge />
         </div>
 
