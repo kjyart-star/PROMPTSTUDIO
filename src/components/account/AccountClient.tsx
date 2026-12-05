@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Camera, Check, AlertCircle, LogOut, ArrowLeft } from 'lucide-react'
 import { suiteHref, withBase } from '@/lib/basePath'
@@ -39,10 +39,17 @@ function StatusLine({ status }: { status: Status }) {
   )
 }
 
+// 쿠키플레이 브랜드색 — 이 화면의 강조색은 여기 한 곳에서만 바꾼다.
+const BRAND_VARS = {
+  '--cp-brand': '#c6d748',
+  '--cp-brand-hover': '#d4e45f',
+  '--cp-on-brand': '#0d0f0a',
+} as CSSProperties
+
 const inputCls =
-  'w-full px-4 py-3 rounded-[8px] bg-[#0d0d0d] border border-[#292929] text-white placeholder-[#5a5a5a] focus:outline-none focus:border-[#8251f6] focus:ring-1 focus:ring-[#8251f6]/50 transition-colors text-sm'
+  'w-full px-4 py-3 rounded-[8px] bg-[#0d0d0d] border border-[#292929] text-white placeholder-[#5a5a5a] focus:outline-none focus:border-[var(--cp-brand)] focus:ring-1 focus:ring-[var(--cp-brand)]/50 transition-colors text-sm'
 const buttonCls =
-  'py-2.5 px-5 rounded-[8px] bg-[#8251f6] hover:bg-[#7042e0] text-white font-bold transition-colors disabled:opacity-50 text-sm cursor-pointer disabled:cursor-not-allowed'
+  'py-2.5 px-5 rounded-[8px] bg-[var(--cp-brand)] hover:bg-[var(--cp-brand-hover)] text-[var(--cp-on-brand)] font-bold transition-colors disabled:opacity-50 text-sm cursor-pointer disabled:cursor-not-allowed'
 
 export default function AccountClient({ user }: Props) {
   const supabase = createClient()
@@ -205,7 +212,10 @@ export default function AccountClient({ user }: Props) {
   }
 
   return (
-    <div className="min-h-screen bg-[#0d0d0d] text-white font-sans selection:bg-[#8251f6] selection:text-white">
+    <div
+      className="min-h-screen bg-[#0d0d0d] text-white font-sans selection:bg-[var(--cp-brand)] selection:text-[var(--cp-on-brand)]"
+      style={BRAND_VARS}
+    >
       {/* 상단 — 쿠키플레이 워드마크. 클릭하면 쿠키플레이 메인(origin 루트). */}
       <header className="border-b border-[#292929]">
         <div className="max-w-[560px] mx-auto px-6 py-5 flex items-center justify-between">
@@ -252,7 +262,7 @@ export default function AccountClient({ user }: Props) {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploadingAvatar || loadingProfile}
-              className="relative w-20 h-20 rounded-full overflow-hidden bg-[#181818] border border-[#292929] hover:border-[#8251f6] transition-colors group shrink-0 cursor-pointer disabled:cursor-not-allowed"
+              className="relative w-20 h-20 rounded-full overflow-hidden bg-[#181818] border border-[#292929] hover:border-[var(--cp-brand)] transition-colors group shrink-0 cursor-pointer disabled:cursor-not-allowed"
               aria-label="프로필 사진 변경"
             >
               {avatarUrl ? (
@@ -271,7 +281,7 @@ export default function AccountClient({ user }: Props) {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploadingAvatar || loadingProfile}
-                className="py-2 px-4 rounded-[8px] border border-[#292929] hover:border-[#8251f6] text-xs font-bold text-white transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="py-2 px-4 rounded-[8px] border border-[#292929] hover:border-[var(--cp-brand)] text-xs font-bold text-white transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {uploadingAvatar ? '올리는 중...' : '사진 바꾸기'}
               </button>
@@ -338,7 +348,7 @@ export default function AccountClient({ user }: Props) {
               checked={marketing}
               disabled={marketingSaving}
               onChange={(e) => toggleMarketing(e.target.checked)}
-              className="w-4 h-4"
+              className="w-4 h-4 accent-[var(--cp-brand)]"
             />
             <span>이벤트·혜택 소식을 이메일로 받을게요</span>
           </label>
