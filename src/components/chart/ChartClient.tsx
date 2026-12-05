@@ -2,7 +2,7 @@
 
 import { LpDisc } from '@/components/player/LpDisc'
 import { isNewTrack } from '@/lib/trackBadges'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Track, Album, Artist } from '@/types/music'
@@ -295,6 +295,21 @@ export function ChartClient({
     }
   }
 
+  // 첫 화면 등에서 온 `?play=<곡 id>` — 공개 차트에 있는 곡만 플레이어에 올려 재생하고 그 줄로 이동한다.
+  // 없는 id 는 조용히 무시. 소리 재생이 브라우저에 막히면 플레이어가 재생 버튼 대기로 둔다.
+  const playParamDoneRef = useRef(false)
+  const playParam = searchParams.get('play')
+  useEffect(() => {
+    if (!playParam || playParamDoneRef.current || sortedItems.length === 0) return
+    const idx = sortedItems.findIndex((it) => it.track?.id === playParam)
+    playParamDoneRef.current = true
+    if (idx < 0) return
+    setCurrentPage(Math.floor(idx / itemsPerPage) + 1)
+    void handlePlayTrack(sortedItems[idx].track)
+    setTimeout(() => document.getElementById(`chart-row-${playParam}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playParam, sortedItems.length])
+
   // 전체 재생
   const handlePlayAll = () => {
     if (sortedItems.length === 0) return
@@ -552,7 +567,7 @@ export function ChartClient({
                   const isCurrent = currentTrack?.id === track.id
  
                   return (
-                    <tr key={item.id} className={`hover:bg-white/[0.02] transition-all group ${isCurrent ? 'bg-primary/10' : ''}`}>
+                    <tr key={item.id} id={`chart-row-${item.track?.id}`} className={`hover:bg-white/[0.02] transition-all group ${isCurrent ? 'bg-primary/10' : ''}`}>
                       {/* 순위 및 변동 (세로로 배치) */}
                       <td className="py-4 px-2 sm:px-6 text-center w-20">
                         <div className="flex flex-col items-center justify-center gap-1">

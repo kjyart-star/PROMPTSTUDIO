@@ -207,6 +207,8 @@ export function PersistentPlayer({ hasMobileNav = false, hasSidePanel = false }:
         audioRef.current.play().catch((err) => {
           // CORS 로 못 불러 실패한 경우는 onError 의 폴백(분석 없이 재생)이 이어받는다.
           if ((err as Error)?.name === 'NotSupportedError' && audioRef.current?.crossOrigin === 'anonymous' && !corsFallbackRef.current) return;
+          // 자동재생 정책으로 소리 재생이 막힌 것 — 오류 없이 곡만 올려 두고 재생 버튼을 기다린다.
+          if ((err as Error)?.name === 'NotAllowedError') { switchingRef.current = false; _setIsPlaying(false); return; }
           console.error('Autoplay blocked:', err);
           void retryWithFreshSign();
         });
