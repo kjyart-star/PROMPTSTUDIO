@@ -507,7 +507,8 @@ export function PublicLayoutClient({
               rel="noreferrer noopener"
               className="text-[11px] font-semibold text-on-surface-variant hover:text-on-surface transition-colors w-fit"
             >
-              🍪 CookiePlay
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={withBase('/brand/cookieplay-lockup.png')} alt="CookiePlay" width={1439} height={216} className="h-[22px] w-auto select-none" />
             </a>
             <span className="text-[10px] text-on-surface-variant/60">© 2026 APPLESEED</span>
             <LegalFooterLinks className="mt-1 !text-on-surface-variant/60" />

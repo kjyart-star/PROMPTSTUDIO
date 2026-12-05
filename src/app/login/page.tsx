@@ -532,7 +532,8 @@ function LoginContent() {
               rel="noreferrer noopener"
               className="text-[11px] font-semibold text-[#a1a1a1] hover:text-[var(--suite-primary)] transition-colors"
             >
-              🍪 CookiePlay
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={withBase('/brand/cookieplay-lockup.png')} alt="CookiePlay" width={1439} height={216} className="h-[22px] w-auto select-none" />
             </a>
             <span className="text-[10px] text-[#8a8a8a]">© 2026 APPLESEED</span>
             <LegalFooterLinks className="mt-1 justify-center" />
