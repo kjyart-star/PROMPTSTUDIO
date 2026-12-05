@@ -27,7 +27,7 @@ type Status = { type: 'success' | 'error'; message: string } | null
 function StatusLine({ status }: { status: Status }) {
   if (!status) return null
   return status.type === 'success' ? (
-    <p className="flex items-center gap-1.5 text-[11px] text-primary mt-2">
+    <p className="flex items-center gap-1.5 text-[11px] text-[var(--cp-brand)] mt-2">
       <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={3} />
       {status.message}
     </p>
@@ -232,7 +232,7 @@ export default function AccountClient({ user }: Props) {
               <span className="text-white">PLAY</span>
             </span>
           </a>
-          <a href={suiteHref('/')} className="flex items-center gap-1.5 text-[11px] font-semibold text-[#a1a1a1] hover:text-primary transition-colors">
+          <a href={suiteHref('/')} className="flex items-center gap-1.5 text-[11px] font-semibold text-[#a1a1a1] hover:text-[var(--cp-brand)] transition-colors">
             <ArrowLeft className="w-3.5 h-3.5" />
             쿠키플레이 홈
           </a>
