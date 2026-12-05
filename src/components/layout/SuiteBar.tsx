@@ -5,6 +5,8 @@ import { SUITE_STATUS_LABEL } from '@/lib/suite/services'
 import { useSuiteMenu } from '@/lib/suite/menu'
 import { SuiteCreditPill } from './SuiteCreditPill'
 import { SuiteFloorMenu } from './SuiteFloorMenu'
+import { SuiteMegaMenu } from './SuiteMegaMenu'
+import { MEGA_MENUS, megaDream } from './suiteMegaContent'
 import { FreeBadge } from '@/components/common/FreeBadge'
 import { isFreeProduct } from '@/lib/freeLabel'
 import { SuiteNoticeBell, type ExtraNotice } from './SuiteNoticeBell'
@@ -52,6 +54,9 @@ export type SuiteServiceId =
   | 'cookiemusic'
   | 'cookiechat'
   | 'cookiephotostudio'
+
+/* 본 사이트와 같은 메가 메뉴 — 칸 키(group-make 등)로 묶음·문구를 찾는다. 모르는 칸은 옛 접힌 메뉴로 그린다. */
+const dream = megaDream(suiteHref)
 
 export function SuiteBar({
   active,
@@ -139,6 +144,19 @@ export function SuiteBar({
               >
                 {e.name}
               </a>
+            )
+          }
+          const mega = MEGA_MENUS.find((m) => e.key === `group-${m.id}`)
+          if (mega && e.items.length > 1) {
+            return (
+              <SuiteMegaMenu
+                key={e.key}
+                menu={mega}
+                items={e.items}
+                activeId={active}
+                hrefOf={hrefOf}
+                dream={mega.dream ? dream : undefined}
+              />
             )
           }
           if (e.items.length > 1) {
