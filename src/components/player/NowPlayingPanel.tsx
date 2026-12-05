@@ -11,6 +11,7 @@ import type { Track } from '@/types/music';
 import { parsePlaylistDescription, serializePlaylistDescription } from '@/lib/utils';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { withBase } from '@/lib/basePath'
+import { PanelLyrics } from './PanelLyrics';
 
 export function NowPlayingPanel() {
   const {
@@ -691,15 +692,14 @@ export function NowPlayingPanel() {
                 {lang === 'KO' ? '가사' : 'Lyrics'}
               </h4>
             </div>
-            <div className="max-h-64 overflow-y-auto custom-scrollbar text-sm font-bold leading-relaxed text-zinc-300 pr-1 select-text whitespace-pre-wrap">
-              {track.lyrics ? (
-                track.lyrics
-              ) : (
+            <PanelLyrics
+              track={track}
+              empty={
                 <span className="text-xs text-on-surface-variant/60 font-semibold italic">
                   {lang === 'KO' ? '등록된 가사가 없습니다.' : 'No lyrics available for this track.'}
                 </span>
-              )}
-            </div>
+              }
+            />
           </div>
 
 
