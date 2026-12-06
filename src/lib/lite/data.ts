@@ -1,6 +1,7 @@
 import 'server-only'
 import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
+import { createPublicClient } from '@/lib/supabase/public'
 import { parsePlaylistDescription } from '@/lib/utils'
 import { DEFAULT_COVER } from '@/lib/lite/format'
 import { loadPcChartItems } from '@/lib/charts/pcChart'
@@ -13,7 +14,17 @@ import type { Track } from '@/types/music'
  * 기존 PC 화면과 같은 방식으로 둘 다 읽어 같은 모양(Track)으로 맞춘다.
  */
 
-export type Sb = Awaited<ReturnType<typeof createClient>>
+export type Sb = Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createPublicClient>
+
+/**
+ * 목록용 곡 — 가사·시간 맞춤 가사(lrc)를 뺀다. 곡마다 수 KB 라 차트 100곡이면 HTML 이 400KB 를 넘는다.
+ * 재생이 시작되면 클라이언트가 /api/lite/lyrics 로 그 곡 것만 받아 채운다(LiteShell 의 LyricsHydrator).
+ * `lyrics === undefined` 가 「아직 안 받음」 표시다 — 곡 페이지(TrackHero)는 전체 곡을 쓰므로 이걸 쓰지 않는다.
+ */
+export function withoutLyrics(t: Track): Track {
+  const { lyrics: _l, lrc: _r, ...rest } = t as any
+  return rest as Track
+}
 
 const uniq = <T,>(arr: (T | null | undefined)[]): T[] => [...new Set(arr.filter(Boolean) as T[])]
 
@@ -128,6 +139,7 @@ export async function loadLatestTracks(sb: Sb, limit = 12): Promise<Track[]> {
     .filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)))
     .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())
     .slice(0, limit)
+    .map(withoutLyrics)
 }
 
 export interface ChartItem {
@@ -164,8 +176,6 @@ export async function loadChart(sb: Sb, period: ChartPeriod): Promise<{ items: C
         like_count: t.like_count || 0,
         play_count: t.play_count || 0,
         created_at: t.created_at,
-        lyrics: t.lyrics || '',
-        lrc: t.lrc ?? null,
         image_url: t.image_url || '',
         album: al
           ? {
@@ -214,8 +224,7 @@ export async function loadLatestAlbums(sb: Sb, limit = 8): Promise<LiteAlbum[]> 
 
 /** 곡 하나 — 곡 페이지·OG 메타가 같은 요청 안에서 한 번만 조회되게 cache */
 export const loadTrackById = cache(async (id: string): Promise<Track | null> => {
-  const sb = await createClient()
-  const [track] = await fetchTracksByIds(sb, [id])
+  const [track] = await fetchTracksByIds(createPublicClient(), [id])
   return track || null
 })
 
@@ -255,7 +264,7 @@ export async function searchLite(sb: Sb, raw: string): Promise<{ tracks: Track[]
     const seen = new Set(songRows.map((r) => r.id))
     songRows = [...songRows, ...(data || []).filter((r: any) => !seen.has(r.id))]
   }
-  const tracks = [...(await hydrateSongs(sb, songRows)), ...(dbTracksRes.data || []).map(normalizeDbTrack)]
+  const tracks = [...(await hydrateSongs(sb, songRows)), ...(dbTracksRes.data || []).map(normalizeDbTrack)].map(withoutLyrics)
   const albums = (albumsRes.data || [])
     .filter((p: any) => parsePlaylistDescription(p.description).type === 'album')
     .map((p: any) => ({ id: p.id, title: p.title, cover_url: p.cover_url || DEFAULT_COVER, artistName: '' }))
@@ -273,6 +282,6 @@ export async function loadAlbumWithTracks(sb: Sb, id: string): Promise<{ album: 
   ])
   return {
     album: { id: pl.id, title: pl.title, cover_url: pl.cover_url || DEFAULT_COVER, artistName: prof ? prof.display_name || prof.handle || 'Suno AI' : 'Suno AI' },
-    tracks: await hydrateSongs(sb, songs || []),
+    tracks: (await hydrateSongs(sb, songs || [])).map(withoutLyrics),
   }
 }

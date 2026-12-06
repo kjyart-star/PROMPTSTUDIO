@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { BASE_PATH, withBase } from '@/lib/basePath'
 import type { Track } from '@/types/music'
 
@@ -9,7 +9,8 @@ import type { Track } from '@/types/music'
  * 좋아요는 기존 `/api/likes`(로그인 필요)를 그대로 쓴다.
  */
 interface LiteCtx {
-  signedIn: boolean
+  /** null = 아직 모름(화면이 뜬 직후). 로그인 여부는 서버 렌더가 아니라 클라이언트가 물어봐 정한다 */
+  signedIn: boolean | null
   isLiked: (id: string) => boolean
   likeCount: (t: Track) => number
   toggleLike: (t: Track) => Promise<void>
@@ -49,20 +50,37 @@ export async function goLogout() {
   window.location.href = withBase('/m')
 }
 
-export function LiteProvider({
-  signedIn,
-  initialLikedIds,
-  children,
-}: {
-  signedIn: boolean
-  initialLikedIds: string[]
-  children: React.ReactNode
-}) {
-  const [liked, setLiked] = useState<Set<string>>(() => new Set(initialLikedIds))
+/** 로그인 쿠키가 있는지만 먼저 본다(네트워크 없이) — 확인 응답이 오기 전 헤더가 덜 깜박이게 하는 힌트 */
+function hasAuthCookie(): boolean {
+  try {
+    return /(?:^|;\s*)sb-[^=]*-auth-token/.test(document.cookie)
+  } catch {
+    return false
+  }
+}
+
+export function LiteProvider({ children }: { children: React.ReactNode }) {
+  const [signedIn, setSignedIn] = useState<boolean | null>(null)
+  const [liked, setLiked] = useState<Set<string>>(() => new Set())
   const [counts, setCounts] = useState<Record<string, number>>({})
   const [menuTrack, setMenuTrack] = useState<Track | null>(null)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
   const [timer, setTimer] = useState<ReturnType<typeof setTimeout> | null>(null)
+
+  // 공개 페이지는 서버에서 로그인 여부를 모르는 채로 캐시된다 — 화면이 뜬 뒤 한 번 물어 채운다
+  useEffect(() => {
+    let live = true
+    setSignedIn(hasAuthCookie())
+    fetch(withBase('/api/lite/me'), { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!live || !d) return
+        setSignedIn(!!d.signedIn)
+        setLiked((prev) => new Set([...prev, ...(d.likedIds || [])]))
+      })
+      .catch(() => { if (live) setSignedIn((v) => v ?? false) })
+    return () => { live = false }
+  }, [])
 
   const toast = useCallback((msg: string) => {
     setToastMsg(msg)
@@ -74,7 +92,7 @@ export function LiteProvider({
 
   const toggleLike = useCallback(
     async (t: Track) => {
-      if (!signedIn) {
+      if (signedIn === false) {
         goLogin()
         return
       }

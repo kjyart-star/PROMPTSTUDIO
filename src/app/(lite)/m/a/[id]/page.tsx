@@ -1,14 +1,19 @@
 import { notFound } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { createPublicClient } from '@/lib/supabase/public'
 import { loadAlbumWithTracks } from '@/lib/lite/data'
 import { TrackList } from '@/components/lite/TrackList'
 import { Empty } from '@/components/lite/Section'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 60
+
+// 빌드 때 미리 만들 곡·앨범은 없다 — 처음 열릴 때 만들어 60초 동안 캐시(ISR)
+export function generateStaticParams() {
+  return []
+}
 
 export default async function LiteAlbum({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const data = await loadAlbumWithTracks(await createClient(), id)
+  const data = await loadAlbumWithTracks(createPublicClient(), id)
   if (!data) notFound()
   return (
     <>

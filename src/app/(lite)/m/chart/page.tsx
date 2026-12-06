@@ -1,18 +1,8 @@
-import { createClient } from '@/lib/supabase/server'
-import { loadChart, type ChartPeriod } from '@/lib/lite/data'
-import { ChartView } from '@/components/lite/ChartView'
+import { ChartPage } from '@/components/lite/ChartPage'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 60
 
-export default async function LiteChart({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
-  const { type } = await searchParams
-  const period: ChartPeriod = type === 'weekly' || type === 'monthly' || type === 'rising' || type === 'realtime' ? type : 'daily'
-  const sb = await createClient()
-  const { items, date } = await loadChart(sb, period)
-  return (
-    <>
-      <h1 className="text-[22px] font-extrabold text-on-surface mb-4">차트</h1>
-      <ChartView items={items} period={period} date={date} />
-    </>
-  )
+/** 기본(일간) 차트. ?type=weekly|monthly|rising|realtime 은 next.config 의 rewrite 가 /m/chart/[period] 로 보낸다 */
+export default function LiteChart() {
+  return <ChartPage period="daily" />
 }

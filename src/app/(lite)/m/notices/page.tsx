@@ -1,10 +1,10 @@
-import { createClient } from '@/lib/supabase/server'
+import { createPublicClient } from '@/lib/supabase/public'
 import { Empty } from '@/components/lite/Section'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 60
 
 export default async function LiteNotices() {
-  const sb = await createClient()
+  const sb = createPublicClient()
   const { data } = await sb.from('announcements').select('id, title, content, created_at').order('created_at', { ascending: false }).limit(50)
   return (
     <>

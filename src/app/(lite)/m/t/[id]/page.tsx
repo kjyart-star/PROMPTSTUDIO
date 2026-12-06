@@ -4,7 +4,12 @@ import { loadTrackById } from '@/lib/lite/data'
 import { trackArtist, trackCover } from '@/lib/lite/format'
 import { TrackHero } from '@/components/lite/TrackHero'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 60
+
+// 빌드 때 미리 만들 곡·앨범은 없다 — 처음 열릴 때 만들어 60초 동안 캐시(ISR)
+export function generateStaticParams() {
+  return []
+}
 
 const ORIGIN = 'https://cookieplay.app'
 const abs = (u: string) => (/^https?:\/\//i.test(u) ? u : `${ORIGIN}${u.startsWith('/') ? '' : '/'}${u}`)

@@ -1,14 +1,14 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
-import { createClient } from '@/lib/supabase/server'
+import { createPublicClient } from '@/lib/supabase/public'
 import { loadChart, type ChartItem } from '@/lib/lite/data'
 import { TrackList } from '@/components/lite/TrackList'
 import { ShareSiteButton } from '@/components/lite/ShareSiteButton'
 import { withBase } from '@/lib/basePath'
 
 export const metadata: Metadata = { title: '쿠키뮤직 소개' }
-export const dynamic = 'force-dynamic'
+export const revalidate = 60
 
 const FEATURES = [
   { title: '실시간 차트', body: '곡마다 쌓이는 재생수와 좋아요가 TOP100과 인기 급상승 순위에 바로 반영돼요.', href: '/m/chart', cta: '차트 보기' },
@@ -19,7 +19,7 @@ const FEATURES = [
 
 async function topFive(): Promise<ChartItem[]> {
   try {
-    const sb = await createClient()
+    const sb = createPublicClient()
     const { items } = await loadChart(sb, 'daily')
     return items.slice(0, 5)
   } catch {

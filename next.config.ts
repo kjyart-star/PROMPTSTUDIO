@@ -36,6 +36,23 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: SECURITY_HEADERS }]
   },
+  /**
+   * 라이트 차트의 `?type=` — 쿼리를 읽는 페이지는 요청마다 서버에서 그려지므로(동적),
+   * 기간별로 경로가 있는 /m/chart/[period] 로 안으로만 보내 ISR 캐시를 쓴다(주소창·링크는 그대로 ?type=).
+   * 허용값 밖의 type 은 걸리지 않아 기본(일간) 차트로 간다 — 이전 동작과 같다.
+   */
+  async rewrites() {
+    // beforeFiles — /m/chart 페이지가 실제로 있어서 기본(afterFiles)이면 이 규칙이 적용되지 않는다
+    return {
+      beforeFiles: [
+        {
+          source: '/m/chart',
+          has: [{ type: 'query', key: 'type', value: '(?<period>daily|weekly|monthly|rising|realtime)' }],
+          destination: '/m/chart/:period',
+        },
+      ],
+    }
+  },
   allowedDevOrigins: ['127.0.0.1', 'localhost', '192.168.10.47'],
   /**
    * 서버리스 함수 번들에서 뺄 파일. Vercel 은 API 라우트를 한 함수 그룹으로 묶어서

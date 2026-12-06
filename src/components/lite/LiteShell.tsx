@@ -1,16 +1,28 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Bell, Compass, Home, Info, Library, ListEnd, Monitor, Heart, Search as SearchIcon, Share2, Trophy, User as UserIcon, Disc3 } from 'lucide-react'
 import { LiteProvider, goLogin, goLogout, useLite } from './LiteContext'
 import { AudioEngine, DesktopBar, MiniPlayer } from './LitePlayer'
-import { ImmersivePlayer } from '@/components/player/ImmersivePlayer'
+import dynamic from 'next/dynamic'
 import { usePlayerStore } from '@/stores/playerStore'
 import { shareSite } from '@/lib/share/track'
 import { shareTrack, trackArtist, trackCover } from '@/lib/lite/format'
 import { withBase } from '@/lib/basePath'
+
+/**
+ * 전체 화면 재생 화면(코버플로우·카세트·가사 맞춤 등 큰 코드)은 처음 열릴 때 내려받는다 —
+ * 홈·차트를 열 때마다 받던 초기 자바스크립트를 줄인다. 한 번 열린 뒤에는 계속 붙여 두어 닫힘 애니메이션이 그대로 돈다.
+ */
+const ImmersivePlayer = dynamic(() => import('@/components/player/ImmersivePlayer').then((m) => m.ImmersivePlayer), { ssr: false })
+function LazyImmersivePlayer() {
+  const open = usePlayerStore((s) => s.isImmersiveOpen)
+  const [seen, setSeen] = useState(false)
+  useEffect(() => { if (open) setSeen(true) }, [open])
+  return seen ? <ImmersivePlayer /> : null
+}
 
 const NAV = [
   { href: '/m', label: '홈', Icon: Home, match: (p: string) => p === '/m' },
@@ -57,10 +69,37 @@ function PcSearch() {
   )
 }
 
-function Header({ signedIn }: { signedIn: boolean }) {
-  const { toast } = useLite()
+function PcMenu({ path, type }: { path: string; type: string | null }) {
+  return (
+    <nav className="border-t border-outline-variant" aria-label="주 메뉴">
+      <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
+        <div className="flex items-center gap-8">
+          {PC_MENU.map(({ href, label, match }) => {
+            const on = match(path, type)
+            return (
+              <Link key={href} href={href} aria-current={on ? 'page' : undefined}
+                className={`inline-flex items-center min-h-11 text-[18px] font-extrabold ${on ? 'text-primary' : 'text-on-surface hover:text-primary'}`}>
+                {label}
+              </Link>
+            )
+          })}
+        </div>
+        <Link href="/m/library" aria-current={path.startsWith('/m/library') ? 'page' : undefined}
+          className={`inline-flex items-center min-h-11 text-[18px] font-extrabold ${path.startsWith('/m/library') ? 'text-primary' : 'text-on-surface hover:text-primary'}`}>
+          내 음악
+        </Link>
+      </div>
+    </nav>
+  )
+}
+
+function PcMenuWithType({ path }: { path: string }) {
+  return <PcMenu path={path} type={useSearchParams().get('type')} />
+}
+
+function Header() {
+  const { toast, signedIn } = useLite()
   const path = usePathname()
-  const type = useSearchParams().get('type')
   const btn = 'inline-flex items-center justify-center min-h-11 min-w-11 rounded-[8px] text-on-surface hover:bg-surface-container-high'
   const util = 'inline-flex items-center gap-1.5 min-h-9 px-2.5 rounded-[6px] text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'
   return (
@@ -80,7 +119,7 @@ function Header({ signedIn }: { signedIn: boolean }) {
           {signedIn ? (
             <Link href="/m/library" className={btn} aria-label="내 음악"><UserIcon className="w-5 h-5" /></Link>
           ) : (
-            <button type="button" onClick={goLogin} className="inline-flex items-center justify-center min-h-11 px-3 rounded-[8px] text-[13px] font-semibold text-primary hover:bg-surface-container-high">로그인</button>
+            <button type="button" onClick={goLogin} className={`inline-flex items-center justify-center min-h-11 px-3 rounded-[8px] text-[13px] font-semibold text-primary hover:bg-surface-container-high ${signedIn === null ? 'invisible' : ''}`}>로그인</button>
           )}
         </div>
       </div>
@@ -103,7 +142,7 @@ function Header({ signedIn }: { signedIn: boolean }) {
                   <button type="button" onClick={() => void goLogout()} className={util}>로그아웃</button>
                 </>
               ) : (
-                <button type="button" onClick={goLogin} className={`${util} text-primary`}>로그인</button>
+                <button type="button" onClick={goLogin} className={`${util} text-primary ${signedIn === null ? 'invisible' : ''}`}>로그인</button>
               )}
             </div>
           </div>
@@ -116,25 +155,10 @@ function Header({ signedIn }: { signedIn: boolean }) {
           </Link>
           <PcSearch />
         </div>
-        <nav className="border-t border-outline-variant" aria-label="주 메뉴">
-          <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
-            <div className="flex items-center gap-8">
-              {PC_MENU.map(({ href, label, match }) => {
-                const on = match(path, type)
-                return (
-                  <Link key={href} href={href} aria-current={on ? 'page' : undefined}
-                    className={`inline-flex items-center min-h-11 text-[18px] font-extrabold ${on ? 'text-primary' : 'text-on-surface hover:text-primary'}`}>
-                    {label}
-                  </Link>
-                )
-              })}
-            </div>
-            <Link href="/m/library" aria-current={path.startsWith('/m/library') ? 'page' : undefined}
-              className={`inline-flex items-center min-h-11 text-[18px] font-extrabold ${path.startsWith('/m/library') ? 'text-primary' : 'text-on-surface hover:text-primary'}`}>
-              내 음악
-            </Link>
-          </div>
-        </nav>
+        {/* useSearchParams 는 이 안에만 — 밖으로 나가면 레이아웃 전체가 정적 생성에서 빠진다 */}
+        <Suspense fallback={<PcMenu path={path} type={null} />}>
+          <PcMenuWithType path={path} />
+        </Suspense>
       </div>
     </header>
   )
@@ -207,21 +231,45 @@ function Toast() {
   )
 }
 
-export function LiteShell({
-  signedIn,
-  likedIds,
-  children,
-}: {
-  signedIn: boolean
-  likedIds: string[]
-  children: React.ReactNode
-}) {
+/**
+ * 목록 곡은 가사 없이 내려온다(withoutLyrics) — 재생이 시작되면 그 곡의 가사·시간표를 받아 현재 곡에 채운다.
+ * 큐의 다음 곡으로 넘어가도 같은 규칙으로 다시 채운다(받은 건 기억해 두고 다시 요청하지 않는다).
+ */
+const lyricCache = new Map<string, { lyrics: string; lrc: any }>()
+function LyricsHydrator() {
+  const track = usePlayerStore((s) => s.currentTrack)
+  const id = track?.id
+  const missing = !!track && (track as any).lyrics === undefined
+  useEffect(() => {
+    if (!id || !missing) return
+    let live = true
+    const apply = (d: { lyrics: string; lrc: any }) => {
+      if (!live) return
+      usePlayerStore.setState((s) =>
+        s.currentTrack?.id === id && (s.currentTrack as any).lyrics === undefined
+          ? { currentTrack: { ...s.currentTrack, lyrics: d.lyrics, lrc: d.lrc } as any }
+          : {}
+      )
+    }
+    const hit = lyricCache.get(id)
+    if (hit) { apply(hit); return () => { live = false } }
+    fetch(withBase(`/api/lite/lyrics?id=${encodeURIComponent(id)}`))
+      .then((r) => (r.ok ? r.json() : { lyrics: '', lrc: null }))
+      .catch(() => ({ lyrics: '', lrc: null }))
+      .then((d) => { lyricCache.set(id, d); apply(d) })
+    return () => { live = false }
+  }, [id, missing])
+  return null
+}
+
+export function LiteShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = 'ko'
   }, [])
   return (
-    <LiteProvider signedIn={signedIn} initialLikedIds={likedIds}>
-      <Header signedIn={signedIn} />
+    <LiteProvider>
+      <Header />
+      <LyricsHydrator />
       <main className="pt-[calc(3.5rem+env(safe-area-inset-top))] lg:pt-0 pb-[calc(9rem+env(safe-area-inset-bottom))] lg:pb-28 min-h-screen">
         <div className="max-w-3xl lg:max-w-5xl mx-auto px-4 py-5">{children}</div>
       </main>
@@ -229,7 +277,7 @@ export function LiteShell({
       <MiniPlayer />
       <DesktopBar />
       <TabBar />
-      <ImmersivePlayer />
+      <LazyImmersivePlayer />
       <TrackSheet />
       <Toast />
     </LiteProvider>

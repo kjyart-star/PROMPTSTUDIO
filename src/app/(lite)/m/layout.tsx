@@ -1,9 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { createClient } from '@/lib/supabase/server'
-import { loadLikedIds } from '@/lib/lite/data'
 import { LiteShell } from '@/components/lite/LiteShell'
-
-export const dynamic = 'force-dynamic'
 
 // 테마색은 메타 태그라 CSS 변수를 못 쓴다 — 배경 토큰(--color-background)과 같은 값
 export const viewport: Viewport = {
@@ -34,13 +30,7 @@ export const metadata: Metadata = {
   },
 }
 
-export default async function LiteLayout({ children }: { children: React.ReactNode }) {
-  const sb = await createClient()
-  const { data: { user } } = await sb.auth.getUser()
-  const likedIds = user ? await loadLikedIds(sb, user.id) : []
-  return (
-    <LiteShell signedIn={!!user} likedIds={likedIds}>
-      {children}
-    </LiteShell>
-  )
+/** 쿠키를 읽지 않는다 — 읽는 순간 하위 모든 페이지가 요청마다 서버에서 다시 그려진다. 로그인 여부·좋아요는 LiteProvider 가 클라이언트에서 받는다. */
+export default function LiteLayout({ children }: { children: React.ReactNode }) {
+  return <LiteShell>{children}</LiteShell>
 }

@@ -1,13 +1,13 @@
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/server'
+import { createPublicClient } from '@/lib/supabase/public'
 import { loadArtistChart } from '@/lib/charts/artistChart'
 import { fmtCount } from '@/lib/lite/format'
 import { withBase } from '@/lib/basePath'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 60
 
 export default async function LiteArtistChart() {
-  const sb = await createClient()
+  const sb = createPublicClient()
   const artists = await loadArtistChart(sb)
   return (
     <>

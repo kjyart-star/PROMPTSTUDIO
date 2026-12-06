@@ -1,15 +1,15 @@
 import Link from 'next/link'
 import { Megaphone } from 'lucide-react'
-import { createClient } from '@/lib/supabase/server'
+import { createPublicClient } from '@/lib/supabase/public'
 import { loadChart, loadLatestAlbums, loadLatestTracks } from '@/lib/lite/data'
 import { Section } from '@/components/lite/Section'
 import { TrackList } from '@/components/lite/TrackList'
 import { AlbumGrid } from '@/components/lite/AlbumGrid'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 60
 
 export default async function LiteHome() {
-  const sb = await createClient()
+  const sb = createPublicClient()
   const [noticeRes, rising, chart, latest, albums] = await Promise.all([
     sb.from('announcements').select('id, title').order('created_at', { ascending: false }).limit(1).maybeSingle(),
     loadChart(sb, 'rising').catch(() => ({ items: [], date: null })),
