@@ -489,7 +489,7 @@ export function PublicLayoutClient({
         
         {/* Shell: Top Navigation */}
         {/* Shell: Top Navigation */}
-        <header className="w-full h-16 z-40 bg-surface/80 backdrop-blur-xl sticky top-10 md:top-0 border-b border-outline-variant/10">
+        <header className="w-full h-16 shrink-0 z-40bg-surface/80 backdrop-blur-xl sticky top-10 md:top-0 border-b border-outline-variant/10">
           <div className="max-w-7xl mx-auto w-full h-full flex justify-between items-center px-[32px]">
             <div className="flex items-center gap-[16px] flex-1">
               <div className="hidden md:flex gap-[8px]">

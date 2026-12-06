@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Coins } from 'lucide-react'
 import { suiteHref, withBase } from '@/lib/basePath'
-import { compactCredits, formatCredits } from '@/lib/credits/format'
+import { formatCredits } from '@/lib/credits/format'
 
 /**
  * 스위트 공통 크레딧 알약 — 상단 바의 크레딧 자리는 하나다(대표 지시 2026-09-06).
@@ -89,7 +89,8 @@ export function SuiteCreditPill() {
   return (
     <a href={PRICING_HREF} title={label} aria-label={label} className={CREDIT_PILL}>
       <Coins className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span className="tabular-nums">{compactCredits(balance)}</span>
+      {/* 「187k」처럼 접지 않고 실제 잔액을 그대로(대표 2026-12-06) — 반올림으로 실제보다 크게 보이는 일도 없다 */}
+      <span className="tabular-nums">{formatCredits(balance)}</span>
     </a>
   )
 }
