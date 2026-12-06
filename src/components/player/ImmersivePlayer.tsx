@@ -402,6 +402,12 @@ const IMM_CSS = `
 .imm-ctrl{position:relative;display:flex;justify-content:center;align-items:center;gap:28px;margin-top:10px}
 .imm-ctrl button{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;cursor:pointer;color:#fff}
 .imm-ctrl .imm-play{width:56px;height:56px;background:#fff;color:#111}
+@media (max-width:640px){
+  /* 폰: 볼륨은 기기 버튼으로, 5개 버튼은 고르게 배치(터치 44px 이상) */
+  .imm-vol{display:none}
+  .imm-ctrl{justify-content:space-between;gap:0;padding:0 12px}
+  .imm-ctrl .imm-mode{width:44px;height:44px}
+}
 .imm-root button:focus-visible,.imm-seekrow input:focus-visible{outline:2px solid #fff;outline-offset:3px}
 @media (max-width:820px){
   .imm-now{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:12px;align-content:start;padding:0 20px}
