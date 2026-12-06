@@ -89,7 +89,8 @@ function Header({ signedIn }: { signedIn: boolean }) {
             <a href="/" className="text-on-surface-variant hover:text-on-surface">쿠키플레이</a>
             <div className="flex items-center gap-1">
               <Link href="/m/notices" className={util}><Bell className="w-4 h-4" />공지사항</Link>
-              <a href={withBase('/')} className={util}><Monitor className="w-4 h-4" />PC 버전</a>
+              {/* withBase('/') 는 /music/ (끝 슬래시) 가 되어 운영에서 쿠키플레이 첫 화면으로 떨어진다 */}
+              <a href={withBase('')} className={util}><Monitor className="w-4 h-4" />PC 버전</a>
               {signedIn ? (
                 <>
                   <Link href="/m/library" className={util}><UserIcon className="w-4 h-4" />내 음악</Link>
