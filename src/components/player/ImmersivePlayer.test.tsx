@@ -61,11 +61,14 @@ describe('ImmersivePlayer', () => {
     expect(screen.getByText('등록된 가사가 없습니다')).toBeTruthy()
   })
 
-  it('재생목록이면 커버플로우가 기본이고 옆 커버를 누르면 그 곡을 재생한다', () => {
+  it('열면 지금 재생(가사형)이 기본이고, 재생목록 탭에서 옆 커버를 누르면 그 곡을 재생한다', () => {
     const q = [trk('1'), trk('2'), trk('3')]
     const playTrack = vi.fn()
     usePlayerStore.setState({ isImmersiveOpen: true, currentTrack: q[1], queue: q, queueIndex: 1, playTrack })
     render(<ImmersivePlayer />)
+    expect(screen.getByText('지금 재생').closest('button')!.getAttribute('aria-selected')).toBe('true')
+    expect(screen.queryByTestId('playlist-coverflow')).toBeNull()
+    fireEvent.click(screen.getByText('재생목록'))
     expect(screen.getByText('02 / 03', { exact: false })).toBeTruthy()
     fireEvent.click(screen.getByLabelText('곡 3'))
     expect(playTrack).toHaveBeenCalledWith(q[2], q)
@@ -90,6 +93,7 @@ describe('ImmersivePlayer', () => {
       const playTrack = vi.fn()
       usePlayerStore.setState({ isImmersiveOpen: true, currentTrack: q[1], queue: q, queueIndex: 1, playTrack })
       render(<ImmersivePlayer />)
+      fireEvent.click(screen.getByText('재생목록'))
       act(() => { fireEvent.keyDown(window, { key: 'ArrowRight' }) })
       expect(playTrack).not.toHaveBeenCalled()
       expect(screen.getByText('03 / 03', { exact: false })).toBeTruthy()
@@ -145,18 +149,22 @@ describe('ImmersivePlayer', () => {
     } finally { vi.useRealTimers() }
   })
 
-  it('디자인을 고르면 기억하고 다시 열 때 그 디자인으로 열린다', () => {
+  it('재생목록 쪽 디자인은 기억하고, 지금 재생은 다시 열 때마다 가사형으로 열린다', () => {
     const q = [trk('1'), trk('2'), trk('3')]
     usePlayerStore.setState({ isImmersiveOpen: true, currentTrack: q[1], queue: q, queueIndex: 1 })
     const r = render(<ImmersivePlayer />)
+    fireEvent.click(screen.getByText('재생목록'))
     fireEvent.click(screen.getAllByText('원통형')[0])
-    expect(document.querySelector('.pcf-arc')).toBeTruthy()
-    r.unmount()
-    render(<ImmersivePlayer />)
     expect(document.querySelector('.pcf-arc')).toBeTruthy()
     fireEvent.click(screen.getByText('지금 재생'))
     fireEvent.click(screen.getAllByText('카드형')[0])
     expect(document.querySelector('.imm-framed')).toBeTruthy()
+    r.unmount()
+    render(<ImmersivePlayer />)
+    expect(document.querySelector('.imm-framed')).toBeNull()
+    expect(screen.getByText('지금 재생').closest('button')!.getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(screen.getByText('재생목록'))
+    expect(document.querySelector('.pcf-arc')).toBeTruthy()
   })
 
   it('Esc 로 닫힌다', () => {

@@ -104,13 +104,11 @@ export function ImmersivePlayer() {
   const t = T[lang];
 
   const hasList = queue.length > 1;
-  // 재생목록·앨범을 재생 중이면 커버플로우를 기본으로, 사용자가 고른 보기는 기억한다.
+  // 열 때마다 기본은 「지금 재생 · 가사형」(대표 2026-12-06). 열린 뒤 바꾸는 것은 자유.
   useEffect(() => {
     if (!isImmersiveOpen) return;
-    let saved: string | null = null;
-    try { saved = localStorage.getItem(VIEW_KEY); } catch { /* ignore */ }
-    setView(hasList && saved !== 'now' ? 'list' : 'now');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setView('now');
+    setDesigns((d) => (d.now === 'lyrics' ? d : { ...d, now: 'lyrics' }));
   }, [isImmersiveOpen]);
   const pickView = (v: View) => {
     setView(v);
