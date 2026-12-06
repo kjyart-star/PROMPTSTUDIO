@@ -66,7 +66,7 @@ function Header({ signedIn }: { signedIn: boolean }) {
       <div className="lg:hidden flex items-center justify-between h-14 pl-4 pr-2">
         <Link href="/m" className="flex items-center gap-2 min-h-11" aria-label="쿠키뮤직 홈">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={withBase('/images/cookiemusic-mark.png')} alt="" className="w-8 h-8 object-contain" />
+          <img src={withBase('/brand/cookieplay-mark.png')} alt="" className="w-8 h-8 object-contain" />
           <span className="text-[17px] font-extrabold text-on-surface">쿠키뮤직</span>
         </Link>
         <div className="flex items-center">
@@ -105,7 +105,7 @@ function Header({ signedIn }: { signedIn: boolean }) {
         <div className="max-w-5xl mx-auto px-4 h-24 flex items-center gap-10">
           <Link href="/m" className="flex items-center gap-3 shrink-0" aria-label="쿠키뮤직 홈">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={withBase('/images/cookiemusic-mark.png')} alt="" className="w-11 h-11 object-contain" />
+            <img src={withBase('/brand/cookieplay-mark.png')} alt="" className="w-11 h-11 object-contain" />
             <span className="text-[28px] font-black tracking-tight text-on-surface">쿠키뮤직</span>
           </Link>
           <PcSearch />
