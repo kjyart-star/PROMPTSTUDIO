@@ -15,7 +15,6 @@ import { usePlayerStore, NOW_PLAYING_KEY } from '@/stores/playerStore'
 import { withBase } from '@/lib/basePath'
 import { shareSite } from '@/lib/share/track'
 import { SuiteBar } from '@/components/layout/SuiteBar'
-import { LegalFooterLinks } from '@/components/auth/LegalFields'
 import { usePageReveal } from '@/components/layout/usePageReveal'
 
 interface PublicLayoutClientProps {
@@ -478,20 +477,7 @@ export function PublicLayoutClient({
             <span>{siteShareMsg || '쿠키뮤직 공유'}</span>
           </button>
 
-          {/* 쿠키플레이 소속 표기 — 만드는 회사와 허브로 돌아가는 길 */}
-          <div className="flex flex-col gap-1 border-t border-outline-variant/10 pt-4">
-            <a
-              href="https://cookieplay.app"
-              target="_blank"
-              rel="noreferrer noopener"
-              className="text-[11px] font-semibold text-on-surface-variant hover:text-on-surface transition-colors w-fit"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={withBase('/brand/cookieplay-lockup.png')} alt="CookiePlay" width={1439} height={216} className="h-[22px] w-auto select-none" />
-            </a>
-            <span className="text-[10px] text-on-surface-variant/60">© 2026 APPLESEED</span>
-            <LegalFooterLinks className="mt-1 !text-on-surface-variant/60" />
-          </div>
+          {/* 쿠키플레이 로고·회사·약관 줄은 대표 지시(2026-12-06)로 사이드바에서 뺐다 — 약관은 로그인 화면·쿠키플레이 첫 화면에 있다 */}
         </div>
       </aside>
 
