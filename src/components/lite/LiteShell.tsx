@@ -19,6 +19,7 @@ const NAV = [
 ]
 
 function Header({ signedIn }: { signedIn: boolean }) {
+  const path = usePathname()
   const btn = 'inline-flex items-center justify-center min-h-11 min-w-11 rounded-[8px] text-on-surface hover:bg-surface-container-high'
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-background/95 backdrop-blur border-b border-outline-variant pt-[env(safe-area-inset-top)]">
@@ -28,6 +29,17 @@ function Header({ signedIn }: { signedIn: boolean }) {
           <img src={withBase('/images/cookiemusic-mark.png')} alt="" className="w-8 h-8 object-contain" />
           <span className="text-[17px] font-extrabold text-on-surface">쿠키뮤직</span>
         </Link>
+        <nav className="hidden lg:flex items-center gap-1 ml-8 mr-auto" aria-label="주 메뉴">
+          {NAV.map(({ href, label, Icon, match }) => (
+            <Link
+              key={href} href={href}
+              aria-current={match(path) ? 'page' : undefined}
+              className={`inline-flex items-center gap-2 min-h-10 px-3 rounded-[8px] text-[14px] font-semibold ${match(path) ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:bg-surface-container-high'}`}
+            >
+              <Icon className="w-4 h-4" />{label}
+            </Link>
+          ))}
+        </nav>
         <div className="flex items-center">
           <Link href="/m/search" className={btn} aria-label="검색"><SearchIcon className="w-5 h-5" /></Link>
           <Link href="/m/notices" className={btn} aria-label="공지"><Bell className="w-5 h-5" /></Link>
@@ -42,27 +54,6 @@ function Header({ signedIn }: { signedIn: boolean }) {
         </div>
       </div>
     </header>
-  )
-}
-
-function SideMenu() {
-  const path = usePathname()
-  return (
-    <aside className="hidden lg:flex fixed left-0 top-14 bottom-20 w-56 flex-col justify-between p-3 border-r border-outline-variant bg-background z-30">
-      <nav className="flex flex-col gap-1">
-        {NAV.map(({ href, label, Icon, match }) => (
-          <Link
-            key={href} href={href}
-            className={`flex items-center gap-3 min-h-11 px-3 rounded-[8px] text-[14px] font-semibold ${match(path) ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:bg-surface-container-high'}`}
-          >
-            <Icon className="w-5 h-5" />{label}
-          </Link>
-        ))}
-      </nav>
-      <a href={withBase('/')} className="flex items-center gap-3 min-h-11 px-3 rounded-[8px] text-[13px] text-on-surface-variant hover:bg-surface-container-high">
-        <Monitor className="w-5 h-5" />PC 버전으로 보기
-      </a>
-    </aside>
   )
 }
 
@@ -148,8 +139,7 @@ export function LiteShell({
   return (
     <LiteProvider signedIn={signedIn} initialLikedIds={likedIds}>
       <Header signedIn={signedIn} />
-      <SideMenu />
-      <main className="pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(9rem+env(safe-area-inset-bottom))] lg:pb-28 lg:pl-56 min-h-screen">
+      <main className="pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(9rem+env(safe-area-inset-bottom))] lg:pb-28 min-h-screen">
         <div className="max-w-3xl lg:max-w-5xl mx-auto px-4 py-5">{children}</div>
       </main>
       <AudioEngine />
