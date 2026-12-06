@@ -2,9 +2,10 @@ import { createClient } from '@/lib/supabase/server'
 
 export async function aggregateCharts(
   periodType: 'daily' | 'weekly' | 'monthly',
-  date: Date
+  date: Date,
+  client?: any
 ) {
-  const supabase = await createClient()
+  const supabase = client ?? (await createClient())
   const dateStr = date.toISOString().split('T')[0]
 
   try {
@@ -65,7 +66,7 @@ export async function aggregateCharts(
 
   // 트랙별 횟수 계산
   const playCounts: Record<string, number> = {}
-  ;(playEvents || []).forEach((evt) => {
+  ;(playEvents || []).forEach((evt: any) => {
     if (evt.track_id) {
       playCounts[evt.track_id] = (playCounts[evt.track_id] || 0) + 1
     }
@@ -99,7 +100,7 @@ export async function aggregateCharts(
     .eq('period_date', prevDateStr)
 
   const prevRankMap: Record<string, number> = {}
-  ;(prevSnapshots || []).forEach((snap) => {
+  ;(prevSnapshots || []).forEach((snap: any) => {
     prevRankMap[snap.track_id] = snap.rank
   })
 

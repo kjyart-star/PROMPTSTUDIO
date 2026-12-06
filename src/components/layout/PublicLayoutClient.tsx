@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { 
   Home, Library, Trophy, Shield, 
   Trash2, Globe, ChevronDown, Check, ChevronLeft, ChevronRight, User,
-  Search, Heart, ListMusic, Music, Disc, Sparkles, MessagesSquare, Gift
+  Search, Heart, ListMusic, Music, Disc, Sparkles, MessagesSquare, Gift, Smartphone
 } from 'lucide-react'
 import { PersistentPlayer } from '@/components/player/PersistentPlayer'
 import { NowPlayingPanel } from '@/components/player/NowPlayingPanel'
@@ -456,6 +456,17 @@ export function PublicLayoutClient({
               <span>{uiLanguage === 'KO' ? '어드민 관리자' : uiLanguage === 'JA' ? '管理者' : 'Administrator'}</span>
             </Link>
           )}
+
+          {/* 모바일(라이트) 버전 — 듣기만 담은 가벼운 화면, 링크로 공유하기 좋다 */}
+          <a
+            href={withBase('/m')}
+            target="_blank"
+            rel="noopener"
+            className="flex items-center justify-center gap-2 w-full py-3 bg-surface-container-high border border-outline-variant text-on-surface hover:bg-surface-container-highest text-xs font-bold rounded-xl transition-all"
+          >
+            <Smartphone className="w-4 h-4" />
+            <span>모바일 버전</span>
+          </a>
 
           {/* 쿠키플레이 소속 표기 — 만드는 회사와 허브로 돌아가는 길 */}
           <div className="flex flex-col gap-1 border-t border-outline-variant/10 pt-4">

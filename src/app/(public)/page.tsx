@@ -7,6 +7,7 @@ import { withBase } from '@/lib/basePath'
 import { realFirst } from '@/lib/dummyTracks'
 import { getWindowCounts } from '@/lib/charts/cachedCounts'
 import { buildHomeStrips } from '@/lib/charts/homeStrips'
+import { refreshChartsIfStale } from '@/lib/charts/refreshIfStale'
 
 export const revalidate = 0
 
@@ -64,6 +65,8 @@ export default async function PublicHomePage() {
   const user = userRes.data.user
   const realSongs = realFirst(realSongsRes.data || [])
   const latestSnapshot = latestSnapshotRes.data
+  // 차트가 1시간 넘게 묵었으면 응답 뒤 백그라운드로 갱신(공용 함수, 예약 서버 없음)
+  await refreshChartsIfStale(supabase)
   const dbRecommended = recommendedRes.data || []
   const dbLatest = latestTracksRes.data || []
   const userPlaylistsData = userPlaylistsRes.data || []

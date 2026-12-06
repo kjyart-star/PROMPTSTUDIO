@@ -1,0 +1,349 @@
+'use client'
+
+import { useEffect, useMemo, useRef } from 'react'
+import { Pause, Play, SkipBack, SkipForward, Heart, Volume2, VolumeX } from 'lucide-react'
+import { usePlayerStore, hydrateVolume, hydratePlayMode } from '@/stores/playerStore'
+import { attachSpectrumTap, getSpectrumTap } from '@/lib/audio/spectrumTap'
+import { resolveStudioAudioUrl } from '@/lib/studio/audioUrl'
+import { withCorsCacheKey, bustCorsCacheKey } from '@/lib/audio/corsUrl'
+import { CDN_ORIGINS } from '@/lib/publicTrack'
+import { handlePlayerShortcut } from '@/components/player/playerShortcuts'
+import { withBase } from '@/lib/basePath'
+import { useLite } from './LiteContext'
+import { currentLyricIdx, fmtTime, parseLyrics, trackArtist, trackCover } from '@/lib/lite/format'
+import type { Track } from '@/types/music'
+
+/**
+ * 라이트 전용 플레이어 — PersistentPlayer 의 핵심(서명 URL·30초 재생 기록·다음 곡)만 옮겼다.
+ * 상태는 같은 playerStore 를 쓴다. 화면은 모바일 미니플레이어 / PC 하단 바 두 벌.
+ */
+
+/** 우리 음원 CDN 의 전체 주소는 공개 곡만 내주므로 서버 라우트로 키를 풀어 받는다(운영 audioUrl 과 같은 판정) */
+const isOwnCdnUrl = (u: string) => CDN_ORIGINS.some((o) => u.startsWith(`${o}/`))
+
+export function useCurrentLyric(track: Track | null) {
+  const parsed = useMemo(() => parseLyrics(track?.lyrics), [track?.id, track?.lyrics])
+  const progress = usePlayerStore((s) => s.progress)
+  const currentTime = usePlayerStore((s) => s.currentTime)
+  const lrc = track?.lrc && track.lrc.length >= 2 ? track.lrc : null
+  if (lrc) {
+    // 시간 맞춤 가사가 있으면 그 시간표로 현재 줄을 고른다
+    let k = -1
+    for (let i = 0; i < lrc.length; i++) if (lrc[i].t <= currentTime) k = i
+    return { parsed, idx: k, line: k >= 0 ? lrc[k].text : '' }
+  }
+  const idx = currentLyricIdx(parsed.count, progress)
+  const line = idx >= 0 ? parsed.lines.find((l) => l.idx === idx)?.text ?? '' : ''
+  return { parsed, idx, line }
+}
+
+/** 화면에 안 보이는 오디오 엔진 — PersistentPlayer(운영)와 같은 재생 규칙: 서버 서명 주소·CORS 폴백·유효 재생 세션 */
+export function AudioEngine() {
+  const audioRef = useRef<HTMLAudioElement>(null)
+  const loadedIdRef = useRef<string | null>(null)
+  const switchingRef = useRef(false)
+  const corsFallbackRef = useRef(false)
+  const { toast } = useLite()
+  const track = usePlayerStore((s) => s.currentTrack)
+  const isPlaying = usePlayerStore((s) => s.isPlaying)
+  const volume = usePlayerStore((s) => s.volume)
+  const isMuted = usePlayerStore((s) => s.isMuted)
+  const seekTrigger = usePlayerStore((s) => s.seekTrigger)
+  const currentTime = usePlayerStore((s) => s.currentTime)
+  const duration = usePlayerStore((s) => s.duration)
+  const hasLoggedPlay = usePlayerStore((s) => s.hasLoggedPlay)
+
+  useEffect(() => { hydrateVolume(); hydratePlayMode() }, [])
+
+  // 곡이 바뀌면 src 를 붙이고 재생
+  useEffect(() => {
+    const a = audioRef.current
+    if (!a || !track) return
+    let live = true
+    corsFallbackRef.current = false
+    const st = usePlayerStore.getState
+    if (loadedIdRef.current !== track.id) {
+      switchingRef.current = true
+      a.pause()
+    }
+    const fail = () => {
+      switchingRef.current = false
+      st()._setIsPlaying(false)
+      toast('음원을 재생하지 못했어요')
+    }
+    const start = (url: string) => {
+      if (!live) return
+      loadedIdRef.current = track.id
+      // 스펙트럼 분석은 CORS 로 불러온 음원에서만 된다 — 운영 플레이어와 같은 규칙
+      if (/^https?:/.test(url)) a.crossOrigin = 'anonymous'
+      else if (!getSpectrumTap(a)) a.removeAttribute('crossorigin')
+      a.src = a.crossOrigin === 'anonymous' ? withCorsCacheKey(url) : url
+      a.load()
+      if (st().isPlaying) {
+        a.play().catch((err) => {
+          if ((err as Error)?.name === 'NotSupportedError' && a.crossOrigin === 'anonymous' && !corsFallbackRef.current) return
+          if ((err as Error)?.name === 'NotAllowedError') { switchingRef.current = false; st()._setIsPlaying(false); return }
+          fail()
+        })
+      }
+    }
+    const raw = track.file_url
+    if (!raw) {
+      fail()
+    } else if (/^https?:\/\//i.test(raw) && !isOwnCdnUrl(raw)) {
+      // 절대 주소는 기다리지 않고 바로 — 모바일은 제스처 직후 play() 만 허용한다
+      start(raw)
+    } else {
+      resolveStudioAudioUrl(raw).then((u) => (u ? start(u) : live && fail())).catch(() => live && fail())
+    }
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [track?.id])
+
+  // 재생/정지
+  useEffect(() => {
+    const a = audioRef.current
+    if (!a) return
+    if (isPlaying) {
+      if (track && loadedIdRef.current !== track.id) return
+      a.play().catch(() => usePlayerStore.getState()._setIsPlaying(false))
+    } else {
+      a.pause()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPlaying])
+
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.volume = isMuted ? 0 : volume
+  }, [volume, isMuted])
+
+  useEffect(() => {
+    if (seekTrigger !== null && audioRef.current) audioRef.current.currentTime = usePlayerStore.getState().currentTime
+  }, [seekTrigger])
+
+  // 전역 단축키(운영과 같은 키 목록)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => handlePlayerShortcut(e, audioRef)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // 실제로 들은 시간(건너뛴 구간·음소거·일시정지 제외) — 유효 재생 확인용
+  const listenedRef = useRef<{ id: string | null; sec: number; sent: boolean; last?: number; session?: string | null }>({ id: null, sec: 0, sent: false })
+  const trackListening = (el: HTMLAudioElement, id: string | undefined) => {
+    const L = listenedRef.current
+    if (L.id !== (id ?? null)) {
+      L.id = id ?? null; L.sec = 0; L.sent = false; L.last = el.currentTime; L.session = null
+      if (id) {
+        fetch(withBase('/api/play/start'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track_id: id }) })
+          .then((r) => (r.ok ? r.json() : null)).then((d) => { if (L.id === id) L.session = d?.session ?? null }).catch(() => {})
+      }
+    }
+    const delta = el.currentTime - (L.last ?? el.currentTime)
+    L.last = el.currentTime
+    if (!el.paused && !el.muted && el.volume > 0 && delta > 0 && delta < 1.5) L.sec += delta
+    const need = Math.max(30, (el.duration || 0) * 0.5)
+    if (id && !L.sent && L.sec >= need && Number.isFinite(need)) {
+      L.sent = true
+      fetch(withBase('/api/play'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ track_id: id, duration_played: Math.floor(L.sec), qualify: true, session: L.session ?? undefined, track_duration: Math.floor(el.duration || 0) || undefined }),
+      }).catch(() => {})
+    }
+  }
+
+  // 30초 이상 들으면 재생수 기록 1회
+  useEffect(() => {
+    if (!track || hasLoggedPlay || currentTime < 30) return
+    fetch(withBase('/api/play'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ track_id: track.id, duration_played: Math.floor(currentTime), track_duration: Math.floor(duration || 0) || undefined }),
+    }).catch(() => {})
+    usePlayerStore.getState()._markPlayLogged()
+  }, [currentTime, track?.id, hasLoggedPlay, track])
+
+  // 잠금 화면·이어폰 컨트롤
+  useEffect(() => {
+    if (!track || !('mediaSession' in navigator)) return
+    const ms = navigator.mediaSession
+    try {
+      ms.metadata = new MediaMetadata({
+        title: track.title,
+        artist: trackArtist(track),
+        artwork: [{ src: trackCover(track) }],
+      })
+      const s = usePlayerStore.getState()
+      ms.setActionHandler('play', () => usePlayerStore.setState({ isPlaying: true }))
+      ms.setActionHandler('pause', () => usePlayerStore.setState({ isPlaying: false }))
+      ms.setActionHandler('nexttrack', () => s.next())
+      ms.setActionHandler('previoustrack', () => s.prev())
+    } catch {
+      /* 일부 브라우저는 미지원 */
+    }
+  }, [track?.id, track])
+
+  return (
+    <audio
+      ref={audioRef}
+      preload="metadata"
+      onPlay={() => usePlayerStore.getState()._setIsPlaying(true)}
+      onPlaying={(e) => {
+        const el = e.currentTarget
+        const tap = getSpectrumTap(el)
+        if (tap) { tap.resume(); return }
+        void attachSpectrumTap(el).then((t) => { if (t) usePlayerStore.getState()._setGetFrequencyData(t.getFrequencyData) })
+      }}
+      onLoadStart={() => {
+        switchingRef.current = false
+      }}
+      onPause={() => {
+        if (!switchingRef.current) usePlayerStore.getState()._setIsPlaying(false)
+      }}
+      onError={(e) => {
+        const el = e.currentTarget
+        // CORS 거부(또는 캐시된 비-CORS 응답)로 실패한 것이면 한 번 다시 — 분석 없이라도 소리가 우선
+        if (el.crossOrigin === 'anonymous' && !corsFallbackRef.current && el.src) {
+          corsFallbackRef.current = true
+          const at = el.currentTime || 0
+          const resumePlay = usePlayerStore.getState().isPlaying
+          if (getSpectrumTap(el)) el.src = bustCorsCacheKey(el.src)
+          else { el.removeAttribute('crossorigin'); el.src = el.src }
+          el.load()
+          if (at > 0) el.addEventListener('loadedmetadata', () => { el.currentTime = at }, { once: true })
+          if (resumePlay) el.play().catch(() => usePlayerStore.getState()._setIsPlaying(false))
+          return
+        }
+        switchingRef.current = false
+        usePlayerStore.getState()._setIsPlaying(false)
+        toast('음원을 재생하지 못했어요')
+      }}
+      onTimeUpdate={(e) => {
+        const el = e.currentTarget
+        usePlayerStore.getState()._setProgress(el.currentTime, el.duration || 0)
+        trackListening(el, track?.id)
+      }}
+      onEnded={() => {
+        const s = usePlayerStore.getState()
+        if (s.repeatMode === 'one' && audioRef.current) {
+          listenedRef.current = { id: null, sec: 0, sent: false }
+          audioRef.current.currentTime = 0
+          audioRef.current.play().catch(() => s._setIsPlaying(false))
+          usePlayerStore.setState({ progress: 0, currentTime: 0, playStartTime: Date.now(), hasLoggedPlay: false })
+        } else {
+          s.next()
+        }
+      }}
+    />
+  )
+}
+
+const iconBtn =
+  'inline-flex items-center justify-center min-h-11 min-w-11 rounded-[8px] text-on-surface hover:bg-surface-container-high active:bg-surface-container-high transition-colors disabled:opacity-40'
+
+/** 모바일 미니플레이어 (탭 바 위) — 탭하면 전체 재생 화면 */
+export function MiniPlayer() {
+  const { isLiked, toggleLike } = useLite()
+  const track = usePlayerStore((s) => s.currentTrack)
+  const isPlaying = usePlayerStore((s) => s.isPlaying)
+  const progress = usePlayerStore((s) => s.progress)
+  const togglePlay = usePlayerStore((s) => s.togglePlay)
+  const setOpen = usePlayerStore((s) => s.setImmersiveOpen)
+  const { line } = useCurrentLyric(track)
+  if (!track) return null
+  const liked = isLiked(track.id)
+  return (
+    <div className="lg:hidden fixed left-2 right-2 z-40 bottom-[calc(3.5rem+env(safe-area-inset-bottom)+0.25rem)] rounded-[10px] bg-surface-container-high border border-outline-variant overflow-hidden shadow-lg">
+      <div className="absolute top-0 left-0 right-0 h-[2px] bg-outline-variant">
+        <div className="h-full bg-primary" style={{ width: `${Math.min(100, progress * 100)}%` }} />
+      </div>
+      <div className="flex items-center gap-1 pl-2 pr-1 h-16">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="flex items-center gap-3 flex-1 min-w-0 min-h-11 text-left"
+          aria-label="전체 재생 화면 열기"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={trackCover(track)} alt="" className="w-11 h-11 rounded-[6px] object-cover shrink-0 bg-surface-container-lowest" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] font-semibold text-on-surface truncate">{track.title}</span>
+            <span className="block text-[12px] text-on-surface-variant truncate">{line || trackArtist(track)}</span>
+          </span>
+        </button>
+        <button type="button" onClick={() => toggleLike(track)} className={iconBtn} aria-label={liked ? '좋아요 취소' : '좋아요'}>
+          <Heart className={`w-5 h-5 ${liked ? 'fill-current text-primary' : ''}`} />
+        </button>
+        <button type="button" onClick={togglePlay} className={iconBtn} aria-label={isPlaying ? '일시정지' : '재생'}>
+          {isPlaying ? <Pause className="w-6 h-6 fill-current" /> : <Play className="w-6 h-6 fill-current" />}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** PC 하단 재생 바 */
+export function DesktopBar() {
+  const { isLiked, toggleLike } = useLite()
+  const track = usePlayerStore((s) => s.currentTrack)
+  const isPlaying = usePlayerStore((s) => s.isPlaying)
+  const currentTime = usePlayerStore((s) => s.currentTime)
+  const duration = usePlayerStore((s) => s.duration)
+  const volume = usePlayerStore((s) => s.volume)
+  const isMuted = usePlayerStore((s) => s.isMuted)
+  const { togglePlay, next, prev, seek, setVolume, toggleMute, setImmersiveOpen } = usePlayerStore.getState()
+  if (!track) return null
+  const liked = isLiked(track.id)
+  const total = duration || track.duration_sec || 0
+  return (
+    <div className="hidden lg:flex fixed bottom-0 left-0 right-0 z-40 h-20 items-center gap-6 px-6 bg-surface-container-low border-t border-outline-variant">
+      <button
+        type="button"
+        onClick={() => setImmersiveOpen(true)}
+        className="flex items-center gap-3 w-1/4 min-w-0 text-left"
+        aria-label="전체 재생 화면 열기"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={trackCover(track)} alt="" className="w-14 h-14 rounded-[6px] object-cover shrink-0 bg-surface-container-lowest" />
+        <span className="min-w-0">
+          <span className="block text-[14px] font-semibold text-on-surface truncate">{track.title}</span>
+          <span className="block text-[12px] text-on-surface-variant truncate">{trackArtist(track)}</span>
+        </span>
+      </button>
+      <button type="button" onClick={() => toggleLike(track)} className={iconBtn} aria-label={liked ? '좋아요 취소' : '좋아요'}>
+        <Heart className={`w-5 h-5 ${liked ? 'fill-current text-primary' : ''}`} />
+      </button>
+      <div className="flex-1 flex flex-col items-center gap-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={prev} className={iconBtn} aria-label="이전 곡"><SkipBack className="w-5 h-5 fill-current" /></button>
+          <button type="button" onClick={togglePlay} className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-primary text-on-primary" aria-label={isPlaying ? '일시정지' : '재생'}>
+            {isPlaying ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current" />}
+          </button>
+          <button type="button" onClick={next} className={iconBtn} aria-label="다음 곡"><SkipForward className="w-5 h-5 fill-current" /></button>
+        </div>
+        <div className="flex items-center gap-2 w-full max-w-xl text-[11px] text-on-surface-variant">
+          <span className="w-9 text-right tabular-nums">{fmtTime(currentTime)}</span>
+          <input
+            type="range" min={0} max={total || 1} step={0.1} value={Math.min(currentTime, total || 1)}
+            onChange={(e) => seek(parseFloat(e.target.value))}
+            className="flex-1 accent-[var(--cm-brand)]" aria-label="재생 위치"
+          />
+          <span className="w-9 tabular-nums">{fmtTime(total)}</span>
+        </div>
+      </div>
+      <div className="flex items-center gap-2 w-1/4 justify-end">
+        <button type="button" onClick={toggleMute} className={iconBtn} aria-label={isMuted ? '소리 켜기' : '소리 끄기'}>
+          {isMuted || volume === 0 ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+        </button>
+        <input
+          type="range" min={0} max={1} step={0.01} value={isMuted ? 0 : volume}
+          onChange={(e) => setVolume(parseFloat(e.target.value))}
+          className="w-24 accent-[var(--cm-brand)]" aria-label="볼륨"
+        />
+      </div>
+    </div>
+  )
+}
