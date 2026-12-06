@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
-import { withBase } from '@/lib/basePath'
+import { BASE_PATH, withBase } from '@/lib/basePath'
 import type { Track } from '@/types/music'
 
 /**
@@ -29,8 +29,24 @@ export function useLite(): LiteCtx {
 }
 
 export function goLogin() {
-  const here = window.location.pathname + window.location.search
+  // 로그인 화면이 next 에 basePath 를 다시 붙이므로 여기서는 /music 을 떼고 넘긴다(안 떼면 /music/music/m → 404).
+  const path = window.location.pathname.startsWith(BASE_PATH + '/')
+    ? window.location.pathname.slice(BASE_PATH.length)
+    : window.location.pathname
+  const here = path + window.location.search
   window.location.href = `${withBase('/login')}?next=${encodeURIComponent(here)}`
+}
+
+/** 로그아웃 — 서버 쿠키 지우고 클라이언트 세션도 끊은 뒤 라이트 홈으로 */
+export async function goLogout() {
+  try {
+    await fetch(withBase('/api/auth/signout'), { method: 'POST' })
+    const { createClient } = await import('@/lib/supabase/client')
+    await createClient().auth.signOut()
+  } catch {
+    /* 실패해도 홈으로 보내 상태를 다시 읽게 한다 */
+  }
+  window.location.href = withBase('/m')
 }
 
 export function LiteProvider({

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { readRecentTracks } from '@/stores/playerStore'
-import { goLogin } from './LiteContext'
+import { goLogin, goLogout } from './LiteContext'
 import { Empty, Section } from './Section'
 import { TrackList } from './TrackList'
 import type { Track } from '@/types/music'
@@ -12,7 +12,12 @@ export function LibraryView({ signedIn, liked }: { signedIn: boolean; liked: Tra
   useEffect(() => setRecent(readRecentTracks()), [])
   return (
     <>
-      <h1 className="text-[22px] font-extrabold text-on-surface mb-4">내 음악</h1>
+      <div className="flex items-center justify-between mb-4">
+        <h1 className="text-[22px] font-extrabold text-on-surface">내 음악</h1>
+        {signedIn && (
+          <button type="button" onClick={() => void goLogout()} className="inline-flex items-center min-h-11 px-3 rounded-[8px] text-[13px] font-semibold text-on-surface-variant hover:bg-surface-container-high">로그아웃</button>
+        )}
+      </div>
       <Section title="좋아요한 곡">
         {signedIn ? (
           liked.length ? <TrackList listenAll items={liked.map((track) => ({ track }))} /> : <Empty>하트를 누른 곡이 여기에 모여요</Empty>
