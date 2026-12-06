@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Music } from 'lucide-react'
+import { ShareTrackButton } from '@/components/common/ShareTrackButton'
 import { createClient } from '@/lib/supabase/server'
 import { deriveTags, isSafeTag } from '@/lib/tracks/tags'
 
@@ -48,13 +49,14 @@ export default async function TagPage({ params }: PageProps) {
       ) : (
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
           {songs.map((s: any) => (
-            <li key={s.id}>
+            <li key={s.id} className="relative">
               <Link href={`/tracks/${s.id}`} className="group block">
                 <div className="aspect-square overflow-hidden rounded-xl border border-outline-variant/15 bg-surface-container-lowest">
                   {s.image_url ? <img src={s.image_url} alt="" className="h-full w-full object-cover transition-transform group-hover:scale-105" /> : <div className="flex h-full items-center justify-center"><Music className="h-6 w-6 text-on-surface-variant/40" /></div>}
                 </div>
                 <span className="mt-1.5 block truncate text-xs font-semibold text-on-surface group-hover:text-primary">{s.title}</span>
               </Link>
+              <ShareTrackButton track={{ id: s.id, title: s.title }} className="absolute right-1 top-1 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-background/70 text-on-surface hover:text-primary" />
             </li>
           ))}
         </ul>

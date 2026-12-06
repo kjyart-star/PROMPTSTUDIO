@@ -6,13 +6,14 @@ import { ReportSongButton } from './ReportSongButton'
 import { Play, Pause, Share2, Check, Music, Heart, Headphones, Trophy } from 'lucide-react'
 import { usePlayerStore } from '@/stores/playerStore'
 import { createClient } from '@/lib/supabase/client'
-import { withBase } from '@/lib/basePath'
 import { categoryLabel } from '@/lib/charts/categories'
 import { tagHref } from '@/lib/tracks/tags'
 import { hasCredits } from '@/lib/tracks/credit'
 import type { TrackDetail } from '@/lib/tracks/loadTrackDetail'
 import type { Track } from '@/types/music'
+import { ShareTrackButton } from '@/components/common/ShareTrackButton'
 import { TrackLevelGauge } from './TrackLevelGauge'
+import { shareTrack, trackShareUrl } from '@/lib/share/track'
 
 const fmt = (n: number) => n.toLocaleString('ko-KR')
 
@@ -70,15 +71,13 @@ export function TrackDetailClient({ detail }: { detail: TrackDetail }) {
     }
   }
 
-  const handleShare = async () => {
-    const url = `${window.location.origin}${withBase(`/tracks/${detail.id}`)}`
-    try {
-      await navigator.clipboard.writeText(url)
+  const handleShare = () => {
+    const t = { id: detail.id, title: detail.title, album: { artist: { name: detail.artist.name } } } as unknown as Track
+    void shareTrack(t, (msg) => {
+      if (msg.includes('못했')) { window.prompt('이 주소를 복사해 공유하세요', trackShareUrl(detail.id)); return }
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
-    } catch {
-      window.prompt('이 주소를 복사해 공유하세요', url)
-    }
+    })
   }
 
   const { credits } = detail
@@ -130,7 +129,7 @@ export function TrackDetailClient({ detail }: { detail: TrackDetail }) {
               className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-outline-variant/20 bg-surface-container-lowest px-4 py-2.5 text-xs font-bold text-on-surface transition-all hover:border-primary/40 active:scale-95"
             >
               {copied ? <Check className="h-3.5 w-3.5 text-primary" /> : <Share2 className="h-3.5 w-3.5" />}
-              {copied ? '링크를 복사했어요' : '공유 링크 복사'}
+              {copied ? '링크를 복사했어요' : '공유하기'}
             </button>
             <ReportSongButton songId={detail.id} />
           </div>
@@ -185,13 +184,14 @@ export function TrackDetailClient({ detail }: { detail: TrackDetail }) {
           <h2 className="mb-3 text-sm font-bold text-on-surface">{detail.artist.name}의 다른 곡</h2>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {detail.others.map((o) => (
-              <li key={o.id}>
+              <li key={o.id} className="relative">
                 <Link href={`/tracks/${o.id}`} className="group block">
                   <div className="aspect-square overflow-hidden rounded-xl border border-outline-variant/15 bg-surface-container-lowest">
                     {o.coverUrl ? <img src={o.coverUrl} alt="" className="h-full w-full object-cover transition-transform group-hover:scale-105" /> : <div className="flex h-full items-center justify-center"><Music className="h-6 w-6 text-on-surface-variant/40" /></div>}
                   </div>
                   <span className="mt-1.5 block truncate text-xs font-semibold text-on-surface group-hover:text-primary">{o.title}</span>
                 </Link>
+                <ShareTrackButton track={{ id: o.id, title: o.title, artist: detail.artist.name }} className="absolute right-1 top-1 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-background/70 text-on-surface hover:text-primary" />
               </li>
             ))}
           </ul>

@@ -12,6 +12,7 @@ import { withBase } from '@/lib/basePath'
 import LrcPrecompute from '@/components/studio/LrcPrecompute'
 import { usePublishLyricSync } from '@/components/studio/usePublishLyricSync'
 import { LRC_AUTO_VERSION } from '@/lib/studio/lyricsOf'
+import { ShareTrackButton } from '@/components/common/ShareTrackButton'
 
 
 interface ProfileClientProps {
@@ -2339,7 +2340,10 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
         </div>
       
       <div className="mt-1 flex flex-col gap-1">
-        <h3 className="text-sm font-bold text-on-surface truncate">{item.title}</h3>
+        <div className="flex items-center gap-1 min-w-0">
+          <h3 className="flex-1 min-w-0 text-sm font-bold text-on-surface truncate">{item.title}</h3>
+          <ShareTrackButton track={{ id: item.id, title: item.title, artist: profile?.display_name }} className="inline-flex h-11 w-11 -my-3 -mr-2 shrink-0 cursor-pointer items-center justify-center rounded-lg text-on-surface-variant hover:text-primary" />
+        </div>
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <p className="text-[10px] text-on-surface-variant shrink-0 whitespace-nowrap">{new Date(item.created_at).toLocaleDateString()}</p>
           {item.playlist_id ? (() => {
@@ -2871,6 +2875,8 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                         >
                           <Heart className={`w-4 h-4 ${isSongLiked(track.id) ? 'fill-current' : ''}`} />
                         </button>
+
+                        <ShareTrackButton track={{ id: track.id, title: track.title, artist: profile?.display_name }} className="inline-flex h-11 w-11 -mx-2 cursor-pointer items-center justify-center rounded text-zinc-500 hover:text-primary" />
 
                         {!isPublicView && (
                           <button

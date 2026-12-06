@@ -20,6 +20,7 @@ import { LpDisc } from './LpDisc';
 import { VolumeHud, ModeToast } from './VolumeControl';
 import { withBase } from '@/lib/basePath'
 import { shareTrack } from '@/lib/share/track'
+import { ShareTrackButton } from '@/components/common/ShareTrackButton'
 
 // hasMobileNav — 이 화면에 모바일 하단 내비(md:hidden, h-24)가 있으면 true.
 // 스트리밍 셸만 해당하고, 스튜디오·관리자 화면은 내비가 없어 종전대로 bottom-0 에 붙는다.
@@ -699,6 +700,7 @@ export function PersistentPlayer({ hasMobileNav = false, hasSidePanel = false }:
                         {isCurrent && (
                           <div className="w-3 h-3 rounded-full bg-primary animate-pulse shrink-0" />
                         )}
+                        <ShareTrackButton track={{ id: track.id, title: track.title, artist: track.album?.artist?.name }} className="inline-flex h-11 w-11 -my-2 -mr-2 shrink-0 cursor-pointer items-center justify-center rounded-lg text-on-surface-variant hover:text-primary" />
                       </div>
                     );
                   })}

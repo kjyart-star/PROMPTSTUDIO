@@ -13,6 +13,7 @@ import { parsePlaylistDescription, serializePlaylistDescription } from '@/lib/ut
 import { GENRES } from '@/lib/constants'
 import { AlbumCard } from '@/components/common/AlbumCard'
 import { withBase } from '@/lib/basePath'
+import { ShareTrackButton } from '@/components/common/ShareTrackButton'
 
 
 interface LibraryClientProps {
@@ -1193,6 +1194,10 @@ export function LibraryClient({
                           >
                             <Heart className="w-4 h-4 fill-current" />
                           </button>
+
+                          {!track.id.startsWith('dummy-') && (
+                            <ShareTrackButton track={{ id: track.id, title: track.title, artist: track.album?.artist?.name }} className="inline-flex h-11 w-11 -mx-2 cursor-pointer items-center justify-center rounded text-zinc-500 hover:text-primary" />
+                          )}
 
                           {!track.id.startsWith('dummy-') && (
                             <>

@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { Play, Pause, Music } from 'lucide-react'
+import { ShareTrackButton } from '@/components/common/ShareTrackButton'
 import { usePlayerStore } from '@/stores/playerStore'
 import { createClient } from '@/lib/supabase/client'
 import type { Track } from '@/types/music'
@@ -54,6 +55,7 @@ export function PromoTrack({ song, artistName }: { song: SongRef; artistName: st
             {isCurrent && isPlaying ? '일시정지' : '재생'}
           </button>
           <Link href={`/tracks/${song.id}`} className="inline-flex items-center rounded-lg border border-outline-variant/20 px-3.5 py-1.5 text-xs font-bold text-on-surface hover:border-primary/40">곡 상세 보기</Link>
+          <ShareTrackButton track={{ id: song.id, title: song.title, artist: artistName }} label="공유" className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-outline-variant/20 px-3.5 text-xs font-bold text-on-surface hover:border-primary/40" iconClassName="h-3.5 w-3.5" />
         </div>
       </div>
     </div>
