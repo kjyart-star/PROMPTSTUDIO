@@ -8,7 +8,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CoverImg } from '@/components/common/CoverImg'
-import { Play, Pause, SkipBack, SkipForward, X, Mic2, GalleryHorizontal, HelpCircle, Clock, Shuffle, Repeat, Repeat1 } from 'lucide-react';
+import { Play, Pause, SkipBack, SkipForward, X, Mic2, GalleryHorizontal, HelpCircle, Clock, Shuffle, Repeat, Repeat1, Share2 } from 'lucide-react';
+import { shareTrack } from '@/lib/share/track';
 import { usePlayerStore } from '@/stores/playerStore';
 import { buildTimedLyrics, activePartialIndex, lyricState } from '@/lib/player/lyricTiming';
 import { useLyricSync } from './useLyricSync';
@@ -172,6 +173,17 @@ export function ImmersivePlayer() {
 
   // 닫을 때도 사라지는 움직임이 끝난 뒤에 떼어 낸다
   const [mounted, setMounted] = useState(false);
+  const [shareMsg, setShareMsg] = useState('');
+  const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (shareTimer.current) clearTimeout(shareTimer.current); }, []);
+  const onShare = () => {
+    if (!currentTrack) return;
+    void shareTrack(currentTrack, (msg) => {
+      setShareMsg(msg);
+      if (shareTimer.current) clearTimeout(shareTimer.current);
+      shareTimer.current = setTimeout(() => setShareMsg(''), 2000);
+    });
+  };
   useEffect(() => {
     if (isImmersiveOpen) { setMounted(true); return; }
     if (!mounted) return;
@@ -213,6 +225,9 @@ export function ImmersivePlayer() {
             <option key={d} value={d}>{t[d]}</option>
           ))}
         </select>
+        <button className="imm-close imm-help" onClick={onShare} aria-label="공유" title="공유">
+          <Share2 size={17} />
+        </button>
         <button className="imm-close imm-help" onClick={() => window.dispatchEvent(new CustomEvent(CLOCK_EVENT))} aria-label="시계 보이기·숨기기 (C)" title="시계 보이기·숨기기 (C)">
           <Clock size={17} />
         </button>
@@ -223,6 +238,7 @@ export function ImmersivePlayer() {
           <X size={20} />
         </button>
       </header>
+      {shareMsg && <div className="imm-share-msg" role="status" aria-live="polite">{shareMsg}</div>}
 
       {view === 'now' && designs.now === 'cassette' ? (
         <CassettePlayer reduced={reduced} />
@@ -356,11 +372,14 @@ const IMM_CSS = `
   .imm-tabs button{padding:6px 9px;font-size:12px;gap:4px}
   .imm-designs{display:none}
   .imm-top .imm-close{order:1;width:34px;height:34px;flex-shrink:0}
+  .imm-help{margin-right:0}
+  .imm-share-msg{top:56px;right:12px}
   .imm-design-select{display:block;order:2;flex:0 0 auto;min-width:120px}
 }
 .imm-framed .imm-now{grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;text-align:center;margin:var(--clk-t,0px) clamp(16px,4vw,64px) calc(8px + var(--clk-b,0px));border:1px solid rgba(255,255,255,.16);border-radius:28px;background:rgba(0,0,0,.28);backdrop-filter:blur(18px);padding:clamp(16px,3vw,40px) clamp(20px,4vw,64px)}
 .imm-close{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);cursor:pointer}
 .imm-help{margin-right:8px}
+.imm-share-msg{position:absolute;top:68px;right:20px;z-index:5;padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.72);color:#fff;font-size:13px;pointer-events:none}
 .imm-close:hover{background:rgba(255,255,255,.22)}
 .imm-now{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,5vw,80px);align-items:center;padding:0 clamp(20px,6vw,96px)}
 .imm-framed .imm-left{align-items:center;text-align:center}

@@ -5,7 +5,7 @@ import { CoverImg } from '@/components/common/CoverImg'
 import Link from 'next/link';
 import {
   Play, Pause, SkipBack, SkipForward,
-  Volume2, VolumeX, Shuffle, Repeat, Mic, ListMusic, PictureInPicture2, Heart, PanelRight, Music, Maximize2
+  Volume2, VolumeX, Shuffle, Repeat, Mic, ListMusic, PictureInPicture2, Heart, PanelRight, Music, Maximize2, Share2
 } from 'lucide-react';
 import { usePlayerStore, hydrateVolume, hydratePlayMode } from '@/stores/playerStore';
 import { createClient } from '@/lib/supabase/client';
@@ -19,6 +19,7 @@ import { withCorsCacheKey, bustCorsCacheKey } from '@/lib/audio/corsUrl';
 import { LpDisc } from './LpDisc';
 import { VolumeHud, ModeToast } from './VolumeControl';
 import { withBase } from '@/lib/basePath'
+import { shareTrack } from '@/lib/share/track'
 
 // hasMobileNav — 이 화면에 모바일 하단 내비(md:hidden, h-24)가 있으면 true.
 // 스트리밍 셸만 해당하고, 스튜디오·관리자 화면은 내비가 없어 종전대로 bottom-0 에 붙는다.
@@ -43,6 +44,7 @@ export function PersistentPlayer({ hasMobileNav = false, hasSidePanel = false }:
   useEffect(() => { hydrateVolume(); hydratePlayMode(); }, []);
   const [isLiked, setIsLiked] = useState(false);
   const [isPipOpen, setIsPipOpen] = useState(false);
+  const [shareMsg, setShareMsg] = useState('');
   const [isQueueOpen, setIsQueueOpen] = useState(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const playbackErrorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -513,6 +515,21 @@ export function PersistentPlayer({ hasMobileNav = false, hasSidePanel = false }:
           >
             <Maximize2 className="w-5 h-5" />
           </button>
+          <button
+            type="button"
+            onClick={() => { if (currentTrack) void shareTrack(currentTrack, (m) => { setShareMsg(m); setTimeout(() => setShareMsg(''), 2000) }) }}
+            disabled={!currentTrack}
+            className="hidden sm:flex w-11 h-11 -my-2 items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-default"
+            title="공유"
+            aria-label="공유"
+          >
+            <Share2 className="w-5 h-5" />
+          </button>
+          {shareMsg && (
+            <div role="status" aria-live="polite" className="fixed bottom-[104px] left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-surface-container-high text-on-surface text-[13px] shadow-lg pointer-events-none">
+              {shareMsg}
+            </div>
+          )}
         </div>
 
         {/* 중: 컨트롤 + 진행바 */}

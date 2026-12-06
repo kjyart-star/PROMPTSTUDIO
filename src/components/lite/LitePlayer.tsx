@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef } from 'react'
-import { Pause, Play, SkipBack, SkipForward, Heart, Volume2, VolumeX } from 'lucide-react'
+import { Pause, Play, SkipBack, SkipForward, Heart, Volume2, VolumeX, Share2 } from 'lucide-react'
 import { usePlayerStore, hydrateVolume, hydratePlayMode } from '@/stores/playerStore'
 import { attachSpectrumTap, getSpectrumTap } from '@/lib/audio/spectrumTap'
 import { resolveStudioAudioUrl } from '@/lib/studio/audioUrl'
@@ -10,7 +10,7 @@ import { CDN_ORIGINS } from '@/lib/publicTrack'
 import { handlePlayerShortcut } from '@/components/player/playerShortcuts'
 import { withBase } from '@/lib/basePath'
 import { useLite } from './LiteContext'
-import { currentLyricIdx, fmtTime, parseLyrics, trackArtist, trackCover } from '@/lib/lite/format'
+import { currentLyricIdx, fmtTime, parseLyrics, shareTrack, trackArtist, trackCover } from '@/lib/lite/format'
 import type { Track } from '@/types/music'
 
 /**
@@ -287,7 +287,7 @@ export function MiniPlayer() {
 
 /** PC 하단 재생 바 */
 export function DesktopBar() {
-  const { isLiked, toggleLike } = useLite()
+  const { isLiked, toggleLike, toast } = useLite()
   const track = usePlayerStore((s) => s.currentTrack)
   const isPlaying = usePlayerStore((s) => s.isPlaying)
   const currentTime = usePlayerStore((s) => s.currentTime)
@@ -315,6 +315,9 @@ export function DesktopBar() {
       </button>
       <button type="button" onClick={() => toggleLike(track)} className={iconBtn} aria-label={liked ? '좋아요 취소' : '좋아요'}>
         <Heart className={`w-5 h-5 ${liked ? 'fill-current text-primary' : ''}`} />
+      </button>
+      <button type="button" onClick={() => { void shareTrack(track, toast) }} className={iconBtn} aria-label="공유">
+        <Share2 className="w-5 h-5" />
       </button>
       <div className="flex-1 flex flex-col items-center gap-1 min-w-0">
         <div className="flex items-center gap-2">

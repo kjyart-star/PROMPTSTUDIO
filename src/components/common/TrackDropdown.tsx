@@ -6,6 +6,7 @@ import { Track } from '@/types/music'
 import { usePlayerStore } from '@/stores/playerStore'
 import { useRouter } from 'next/navigation'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { trackShareUrl } from '@/lib/share/track'
 import { ShareDialog } from '@/components/common/ShareDialog'
 import { createPortal } from 'react-dom'
 
@@ -301,7 +302,7 @@ export function TrackDropdown({
         isOpen={showShare}
         onClose={() => setShowShare(false)}
         title={track.title}
-        url={typeof window !== 'undefined' ? `${window.location.origin}/tracks/${track.id}` : ''}
+        url={typeof window !== 'undefined' ? trackShareUrl(track.id) : ''}
         uiLanguage={uiLanguage}
       />
     </div>
