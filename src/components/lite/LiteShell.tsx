@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Bell, Compass, Home, Library, ListEnd, Monitor, Heart, Search as SearchIcon, Share2, Trophy, User as UserIcon, Disc3 } from 'lucide-react'
+import { Bell, Compass, Home, Info, Library, ListEnd, Monitor, Heart, Search as SearchIcon, Share2, Trophy, User as UserIcon, Disc3 } from 'lucide-react'
 import { LiteProvider, goLogin, goLogout, useLite } from './LiteContext'
 import { AudioEngine, DesktopBar, MiniPlayer } from './LitePlayer'
 import { ImmersivePlayer } from '@/components/player/ImmersivePlayer'
@@ -24,6 +24,7 @@ const PC_MENU = [
   { href: '/m/chart?type=rising', label: '인기 급상승', match: (p: string, t: string | null) => p === '/m/chart' && t === 'rising' },
   { href: '/m/chart/artists', label: '아티스트', match: (p: string) => p.startsWith('/m/chart/artists') },
   { href: '/m/search', label: '탐색', match: (p: string) => p.startsWith('/m/search') },
+  { href: '/m/about', label: '소개', match: (p: string) => p.startsWith('/m/about') },
   { href: '/m/notices', label: '공지사항', match: (p: string) => p.startsWith('/m/notices') },
 ]
 
@@ -71,6 +72,7 @@ function Header({ signedIn }: { signedIn: boolean }) {
         </Link>
         <div className="flex items-center">
           <Link href="/m/search" className={btn} aria-label="검색"><SearchIcon className="w-5 h-5" /></Link>
+          <Link href="/m/about" className={btn} aria-label="쿠키뮤직 소개"><Info className="w-5 h-5" /></Link>
           <Link href="/m/notices" className={btn} aria-label="공지"><Bell className="w-5 h-5" /></Link>
           {signedIn ? (
             <Link href="/m/library" className={btn} aria-label="내 음악"><UserIcon className="w-5 h-5" /></Link>
