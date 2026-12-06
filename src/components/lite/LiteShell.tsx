@@ -8,6 +8,7 @@ import { LiteProvider, goLogin, goLogout, useLite } from './LiteContext'
 import { AudioEngine, DesktopBar, MiniPlayer } from './LitePlayer'
 import { ImmersivePlayer } from '@/components/player/ImmersivePlayer'
 import { usePlayerStore } from '@/stores/playerStore'
+import { shareSite } from '@/lib/share/track'
 import { shareTrack, trackArtist, trackCover } from '@/lib/lite/format'
 import { withBase } from '@/lib/basePath'
 
@@ -57,6 +58,7 @@ function PcSearch() {
 }
 
 function Header({ signedIn }: { signedIn: boolean }) {
+  const { toast } = useLite()
   const path = usePathname()
   const type = useSearchParams().get('type')
   const btn = 'inline-flex items-center justify-center min-h-11 min-w-11 rounded-[8px] text-on-surface hover:bg-surface-container-high'
@@ -73,6 +75,7 @@ function Header({ signedIn }: { signedIn: boolean }) {
         <div className="flex items-center">
           <Link href="/m/search" className={btn} aria-label="검색"><SearchIcon className="w-5 h-5" /></Link>
           <Link href="/m/about" className={btn} aria-label="쿠키뮤직 소개"><Info className="w-5 h-5" /></Link>
+          <button type="button" onClick={() => void shareSite(toast)} className={btn} aria-label="쿠키뮤직 공유"><Share2 className="w-5 h-5" /></button>
           <Link href="/m/notices" className={btn} aria-label="공지"><Bell className="w-5 h-5" /></Link>
           {signedIn ? (
             <Link href="/m/library" className={btn} aria-label="내 음악"><UserIcon className="w-5 h-5" /></Link>
@@ -90,6 +93,7 @@ function Header({ signedIn }: { signedIn: boolean }) {
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a href="/" className="text-on-surface-variant hover:text-on-surface">쿠키플레이</a>
             <div className="flex items-center gap-1">
+              <button type="button" onClick={() => void shareSite(toast)} className={util}><Share2 className="w-4 h-4" />쿠키뮤직 공유</button>
               <Link href="/m/notices" className={util}><Bell className="w-4 h-4" />공지사항</Link>
               {/* withBase('/') 는 /music/ (끝 슬래시) 가 되어 운영에서 쿠키플레이 첫 화면으로 떨어진다 */}
               <a href={withBase('')} className={util}><Monitor className="w-4 h-4" />PC 버전</a>

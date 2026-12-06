@@ -7,12 +7,13 @@ import { createClient } from '@/lib/supabase/client'
 import { 
   Home, Library, Trophy, Shield, 
   Trash2, Globe, ChevronDown, Check, ChevronLeft, ChevronRight, User,
-  Search, Heart, ListMusic, Music, Disc, Sparkles, MessagesSquare, Gift, Smartphone
+  Search, Heart, ListMusic, Music, Disc, Sparkles, MessagesSquare, Gift, Smartphone, Share2
 } from 'lucide-react'
 import { PersistentPlayer } from '@/components/player/PersistentPlayer'
 import { NowPlayingPanel } from '@/components/player/NowPlayingPanel'
 import { usePlayerStore, NOW_PLAYING_KEY } from '@/stores/playerStore'
 import { withBase } from '@/lib/basePath'
+import { shareSite } from '@/lib/share/track'
 import { SuiteBar } from '@/components/layout/SuiteBar'
 import { LegalFooterLinks } from '@/components/auth/LegalFields'
 import { usePageReveal } from '@/components/layout/usePageReveal'
@@ -63,6 +64,7 @@ export function PublicLayoutClient({
 
   // UI 상태
   const [uiLanguage, setUiLanguage] = useState('KO')
+  const [siteShareMsg, setSiteShareMsg] = useState('')
   const [isAnnouncementsOpen, setIsAnnouncementsOpen] = useState(false)
   const [announcements, setAnnouncements] = useState(initialAnnouncements)
   const [hasUnread, setHasUnread] = useState(false)
@@ -467,6 +469,14 @@ export function PublicLayoutClient({
             <Smartphone className="w-4 h-4" />
             <span>모바일 버전</span>
           </a>
+          <button
+            type="button"
+            onClick={() => { void shareSite((m) => { setSiteShareMsg(m); setTimeout(() => setSiteShareMsg(''), 2000) }) }}
+            className="flex items-center justify-center gap-2 w-full py-3 bg-surface-container-high border border-outline-variant text-on-surface hover:bg-surface-container-highest text-xs font-bold rounded-xl transition-all"
+          >
+            <Share2 className="w-4 h-4" />
+            <span>{siteShareMsg || '쿠키뮤직 공유'}</span>
+          </button>
 
           {/* 쿠키플레이 소속 표기 — 만드는 회사와 허브로 돌아가는 길 */}
           <div className="flex flex-col gap-1 border-t border-outline-variant/10 pt-4">

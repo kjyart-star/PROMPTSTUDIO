@@ -18,6 +18,8 @@ const geistMono = Geist_Mono({
 const DESCRIPTION =
   "AI로 만든 음원을 듣고, 차트에서 순위를 보고, 내 채널에 올립니다. 쿠키플레이의 음악 서비스입니다."
 
+const OG_IMAGE = "https://cookieplay.app/music/brand/cookiemusic-og.png";
+
 export const metadata: Metadata = {
   // 정식 주소는 https://cookieplay.app/music — 배포 원본(music.cookieplay.app)으로 열려도 canonical·og:url 은 정식 주소를 가리킨다.
   metadataBase: new URL("https://cookieplay.app/music/"),
@@ -32,12 +34,13 @@ export const metadata: Metadata = {
     locale: "ko_KR",
     title: "쿠키뮤직 — AI 음원 차트",
     description: DESCRIPTION,
+    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: "쿠키뮤직" }],
   },
   twitter: {
-    // 전용 공유 이미지가 아직 없어서 카드 종류는 summary 로 둔다 — 없는 걸 있는 척하지 않는다
-    card: "summary",
+    card: "summary_large_image",
     title: "쿠키뮤직 — AI 음원 차트",
     description: DESCRIPTION,
+    images: [OG_IMAGE],
   },
 };
 

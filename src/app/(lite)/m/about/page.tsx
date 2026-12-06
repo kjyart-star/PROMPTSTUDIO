@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { loadChart, type ChartItem } from '@/lib/lite/data'
 import { TrackList } from '@/components/lite/TrackList'
+import { ShareSiteButton } from '@/components/lite/ShareSiteButton'
 import { withBase } from '@/lib/basePath'
 
 export const metadata: Metadata = { title: '쿠키뮤직 소개' }
@@ -77,6 +78,7 @@ export default async function LiteAbout() {
         <Link href="/m/chart" className="flex items-center justify-center min-h-12 rounded-[8px] bg-primary text-on-primary text-[15px] font-semibold">
           지금 차트 듣기
         </Link>
+        <ShareSiteButton />
       </aside>
     </div>
   )

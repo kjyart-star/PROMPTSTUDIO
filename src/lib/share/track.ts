@@ -43,3 +43,22 @@ export async function shareTrack(track: Track, onDone?: (msg: string) => void): 
   const ok = await copyText(url)
   onDone?.(ok ? '링크를 복사했어요' : '링크를 복사하지 못했어요')
 }
+
+/** 쿠키뮤직 사이트 공유 — 링크 정본은 로그인 없이 바로 듣는 라이트 첫 화면 `/music/m` */
+export function siteShareUrl(): string {
+  return `${window.location.origin}${BASE_PATH}/m`
+}
+
+export async function shareSite(onDone?: (msg: string) => void): Promise<void> {
+  const url = siteShareUrl()
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: '쿠키뮤직 — AI 음원 차트', text: 'AI로 만든 음악을 무료로 들어보세요', url })
+      return
+    } catch (e: any) {
+      if (e?.name === 'AbortError') return
+    }
+  }
+  const ok = await copyText(url)
+  onDone?.(ok ? '링크를 복사했어요' : '링크를 복사하지 못했어요')
+}
