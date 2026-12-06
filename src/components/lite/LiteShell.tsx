@@ -1,10 +1,10 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Bell, Compass, Home, Library, ListEnd, Monitor, Heart, Search as SearchIcon, Share2, Trophy, User as UserIcon, Disc3 } from 'lucide-react'
-import { LiteProvider, goLogin, useLite } from './LiteContext'
+import { LiteProvider, goLogin, goLogout, useLite } from './LiteContext'
 import { AudioEngine, DesktopBar, MiniPlayer } from './LitePlayer'
 import { ImmersivePlayer } from '@/components/player/ImmersivePlayer'
 import { usePlayerStore } from '@/stores/playerStore'
@@ -18,28 +18,57 @@ const NAV = [
   { href: '/m/library', label: '내 음악', Icon: Library, match: (p: string) => p.startsWith('/m/library') },
 ]
 
+/** PC 상단 큰 메뉴(차트 사이트형) — 모바일은 하단 탭바를 그대로 쓴다 */
+const PC_MENU = [
+  { href: '/m/chart', label: '차트', match: (p: string, t: string | null) => p === '/m/chart' && t !== 'rising' },
+  { href: '/m/chart?type=rising', label: '인기 급상승', match: (p: string, t: string | null) => p === '/m/chart' && t === 'rising' },
+  { href: '/m/chart/artists', label: '아티스트', match: (p: string) => p.startsWith('/m/chart/artists') },
+  { href: '/m/search', label: '탐색', match: (p: string) => p.startsWith('/m/search') },
+  { href: '/m/notices', label: '공지사항', match: (p: string) => p.startsWith('/m/notices') },
+]
+
+function PcSearch() {
+  const router = useRouter()
+  const [q, setQ] = useState('')
+  return (
+    <form
+      role="search"
+      className="flex-1 max-w-xl"
+      onSubmit={(e) => {
+        e.preventDefault()
+        router.push(`/m/search${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`)
+      }}
+    >
+      <label className="flex items-center h-14 pl-5 pr-2 rounded-[10px] border-2 border-primary bg-background focus-within:bg-surface-container-low">
+        <span className="sr-only">곡·아티스트 검색</span>
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="곡이나 아티스트를 찾아보세요"
+          className="flex-1 min-w-0 bg-transparent text-[16px] text-on-surface placeholder:text-on-surface-variant outline-none"
+        />
+        <button type="submit" className="inline-flex items-center justify-center w-11 h-11 rounded-[8px] text-primary hover:bg-surface-container-high" aria-label="검색">
+          <SearchIcon className="w-6 h-6" />
+        </button>
+      </label>
+    </form>
+  )
+}
+
 function Header({ signedIn }: { signedIn: boolean }) {
   const path = usePathname()
+  const type = useSearchParams().get('type')
   const btn = 'inline-flex items-center justify-center min-h-11 min-w-11 rounded-[8px] text-on-surface hover:bg-surface-container-high'
+  const util = 'inline-flex items-center gap-1.5 min-h-9 px-2.5 rounded-[6px] text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-background/95 backdrop-blur border-b border-outline-variant pt-[env(safe-area-inset-top)]">
-      <div className="flex items-center justify-between h-14 pl-4 pr-2">
+    <header className="fixed lg:static top-0 left-0 right-0 z-50 bg-background/95 lg:bg-background backdrop-blur lg:backdrop-blur-none border-b border-outline-variant pt-[env(safe-area-inset-top)] lg:pt-0">
+      {/* 모바일 한 줄 */}
+      <div className="lg:hidden flex items-center justify-between h-14 pl-4 pr-2">
         <Link href="/m" className="flex items-center gap-2 min-h-11" aria-label="쿠키뮤직 홈">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={withBase('/images/cookiemusic-mark.png')} alt="" className="w-8 h-8 object-contain" />
           <span className="text-[17px] font-extrabold text-on-surface">쿠키뮤직</span>
         </Link>
-        <nav className="hidden lg:flex items-center gap-1 ml-8 mr-auto" aria-label="주 메뉴">
-          {NAV.map(({ href, label, Icon, match }) => (
-            <Link
-              key={href} href={href}
-              aria-current={match(path) ? 'page' : undefined}
-              className={`inline-flex items-center gap-2 min-h-10 px-3 rounded-[8px] text-[14px] font-semibold ${match(path) ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:bg-surface-container-high'}`}
-            >
-              <Icon className="w-4 h-4" />{label}
-            </Link>
-          ))}
-        </nav>
         <div className="flex items-center">
           <Link href="/m/search" className={btn} aria-label="검색"><SearchIcon className="w-5 h-5" /></Link>
           <Link href="/m/notices" className={btn} aria-label="공지"><Bell className="w-5 h-5" /></Link>
@@ -48,10 +77,57 @@ function Header({ signedIn }: { signedIn: boolean }) {
           ) : (
             <button type="button" onClick={goLogin} className="inline-flex items-center justify-center min-h-11 px-3 rounded-[8px] text-[13px] font-semibold text-primary hover:bg-surface-container-high">로그인</button>
           )}
-          <a href={withBase('/')} className="hidden sm:inline-flex items-center justify-center gap-1 min-h-11 px-3 rounded-[8px] text-[13px] font-semibold text-on-surface-variant hover:bg-surface-container-high">
-            <Monitor className="w-4 h-4" />PC 버전
-          </a>
         </div>
+      </div>
+
+      {/* PC 3단 — 유틸 줄 / 로고·검색 / 큰 메뉴 */}
+      <div className="hidden lg:block">
+        <div className="border-b border-outline-variant">
+          <div className="max-w-5xl mx-auto px-4 h-11 flex items-center justify-between text-[13px] font-semibold">
+            {/* 쿠키플레이 루트(basePath 밖) — Link 를 쓰면 /music 이 붙는다 */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/" className="text-on-surface-variant hover:text-on-surface">쿠키플레이</a>
+            <div className="flex items-center gap-1">
+              <Link href="/m/notices" className={util}><Bell className="w-4 h-4" />공지사항</Link>
+              <a href={withBase('/')} className={util}><Monitor className="w-4 h-4" />PC 버전</a>
+              {signedIn ? (
+                <>
+                  <Link href="/m/library" className={util}><UserIcon className="w-4 h-4" />내 음악</Link>
+                  <button type="button" onClick={() => void goLogout()} className={util}>로그아웃</button>
+                </>
+              ) : (
+                <button type="button" onClick={goLogin} className={`${util} text-primary`}>로그인</button>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="max-w-5xl mx-auto px-4 h-24 flex items-center gap-10">
+          <Link href="/m" className="flex items-center gap-3 shrink-0" aria-label="쿠키뮤직 홈">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={withBase('/images/cookiemusic-mark.png')} alt="" className="w-11 h-11 object-contain" />
+            <span className="text-[28px] font-black tracking-tight text-on-surface">쿠키뮤직</span>
+          </Link>
+          <PcSearch />
+        </div>
+        <nav className="border-t border-outline-variant" aria-label="주 메뉴">
+          <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
+            <div className="flex items-center gap-8">
+              {PC_MENU.map(({ href, label, match }) => {
+                const on = match(path, type)
+                return (
+                  <Link key={href} href={href} aria-current={on ? 'page' : undefined}
+                    className={`inline-flex items-center min-h-11 text-[18px] font-extrabold ${on ? 'text-primary' : 'text-on-surface hover:text-primary'}`}>
+                    {label}
+                  </Link>
+                )
+              })}
+            </div>
+            <Link href="/m/library" aria-current={path.startsWith('/m/library') ? 'page' : undefined}
+              className={`inline-flex items-center min-h-11 text-[18px] font-extrabold ${path.startsWith('/m/library') ? 'text-primary' : 'text-on-surface hover:text-primary'}`}>
+              내 음악
+            </Link>
+          </div>
+        </nav>
       </div>
     </header>
   )
@@ -139,7 +215,7 @@ export function LiteShell({
   return (
     <LiteProvider signedIn={signedIn} initialLikedIds={likedIds}>
       <Header signedIn={signedIn} />
-      <main className="pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(9rem+env(safe-area-inset-bottom))] lg:pb-28 min-h-screen">
+      <main className="pt-[calc(3.5rem+env(safe-area-inset-top))] lg:pt-0 pb-[calc(9rem+env(safe-area-inset-bottom))] lg:pb-28 min-h-screen">
         <div className="max-w-3xl lg:max-w-5xl mx-auto px-4 py-5">{children}</div>
       </main>
       <AudioEngine />
