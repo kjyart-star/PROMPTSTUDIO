@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { Pause, Play, SkipBack, SkipForward, Heart, Volume2, VolumeX, Share2 } from 'lucide-react'
 import { usePlayerStore, hydrateVolume, hydratePlayMode } from '@/stores/playerStore'
 import { attachSpectrumTap, getSpectrumTap } from '@/lib/audio/spectrumTap'
-import { resolveStudioAudioUrl } from '@/lib/studio/audioUrl'
+import { resolveStudioAudioUrl, cachedAudioUrl } from '@/lib/studio/audioUrl'
 import { withCorsCacheKey, bustCorsCacheKey } from '@/lib/audio/corsUrl'
 import { CDN_ORIGINS } from '@/lib/publicTrack'
 import { handlePlayerShortcut } from '@/components/player/playerShortcuts'
@@ -43,6 +43,7 @@ export function AudioEngine() {
   const loadedIdRef = useRef<string | null>(null)
   const switchingRef = useRef(false)
   const corsFallbackRef = useRef(false)
+  const endedLoadedIdRef = useRef<string | null>(null)
   const { toast } = useLite()
   const track = usePlayerStore((s) => s.currentTrack)
   const isPlaying = usePlayerStore((s) => s.isPlaying)
@@ -55,10 +56,34 @@ export function AudioEngine() {
 
   useEffect(() => { hydrateVolume(); hydratePlayMode() }, [])
 
+  // 곡 하나를 audio 에 붙이고 재생 — 곡 변경 effect 와 곡 끝(onEnded)이 같이 쓴다
+  const startTrack = (a: HTMLAudioElement, t: Track, url: string) => {
+    const st = usePlayerStore.getState
+    corsFallbackRef.current = false
+    switchingRef.current = true
+    loadedIdRef.current = t.id
+    // 스펙트럼 분석은 CORS 로 불러온 음원에서만 된다 — 운영 플레이어와 같은 규칙
+    if (/^https?:/.test(url)) a.crossOrigin = 'anonymous'
+    else if (!getSpectrumTap(a)) a.removeAttribute('crossorigin')
+    a.src = a.crossOrigin === 'anonymous' ? withCorsCacheKey(url) : url
+    a.load()
+    if (st().isPlaying) {
+      a.play().catch((err) => {
+        if ((err as Error)?.name === 'NotSupportedError' && a.crossOrigin === 'anonymous' && !corsFallbackRef.current) return
+        if ((err as Error)?.name === 'NotAllowedError') { switchingRef.current = false; st()._setIsPlaying(false); return }
+        switchingRef.current = false
+        st()._setIsPlaying(false)
+        toast('음원을 재생하지 못했어요')
+      })
+    }
+  }
+
   // 곡이 바뀌면 src 를 붙이고 재생
   useEffect(() => {
     const a = audioRef.current
     if (!a || !track) return
+    // 곡이 끝난 순간 onEnded 안에서 이미 붙였다(백그라운드·잠금 화면에선 effect·타이머가 늦어져 재생이 막힌다)
+    if (endedLoadedIdRef.current === track.id) { endedLoadedIdRef.current = null; return }
     let live = true
     corsFallbackRef.current = false
     const st = usePlayerStore.getState
@@ -71,36 +96,26 @@ export function AudioEngine() {
       st()._setIsPlaying(false)
       toast('음원을 재생하지 못했어요')
     }
-    const start = (url: string) => {
-      if (!live) return
-      loadedIdRef.current = track.id
-      // 스펙트럼 분석은 CORS 로 불러온 음원에서만 된다 — 운영 플레이어와 같은 규칙
-      if (/^https?:/.test(url)) a.crossOrigin = 'anonymous'
-      else if (!getSpectrumTap(a)) a.removeAttribute('crossorigin')
-      a.src = a.crossOrigin === 'anonymous' ? withCorsCacheKey(url) : url
-      a.load()
-      if (st().isPlaying) {
-        a.play().catch((err) => {
-          if ((err as Error)?.name === 'NotSupportedError' && a.crossOrigin === 'anonymous' && !corsFallbackRef.current) return
-          if ((err as Error)?.name === 'NotAllowedError') { switchingRef.current = false; st()._setIsPlaying(false); return }
-          fail()
-        })
-      }
-    }
     const raw = track.file_url
     if (!raw) {
       fail()
     } else if (/^https?:\/\//i.test(raw) && !isOwnCdnUrl(raw)) {
       // 절대 주소는 기다리지 않고 바로 — 모바일은 제스처 직후 play() 만 허용한다
-      start(raw)
+      if (live) startTrack(a, track, raw)
     } else {
-      resolveStudioAudioUrl(raw).then((u) => (u ? start(u) : live && fail())).catch(() => live && fail())
+      resolveStudioAudioUrl(raw).then((u) => { if (!live) return; if (u) startTrack(a, track, u); else fail() }).catch(() => live && fail())
     }
     return () => {
       live = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track?.id])
+
+  // 다음 곡 주소를 미리 받아 둔다 — 곡이 끝나는 순간 기다리지 않고 바로 붙이려고
+  const nextRaw = usePlayerStore((s) => s.queue[s.queueIndex + 1]?.file_url)
+  useEffect(() => {
+    if (nextRaw) void resolveStudioAudioUrl(nextRaw)
+  }, [nextRaw, track?.id])
 
   // 재생/정지
   useEffect(() => {
@@ -166,31 +181,105 @@ export function AudioEngine() {
     usePlayerStore.getState()._markPlayLogged()
   }, [currentTime, track?.id, hasLoggedPlay, track])
 
-  // 잠금 화면·이어폰 컨트롤
-  useEffect(() => {
-    if (!track || !('mediaSession' in navigator)) return
+  // 잠금 화면·이어폰 컨트롤 — 미지원 브라우저는 조용히 건너뜀
+  const syncMediaState = () => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return
+    const a = audioRef.current
+    if (!a) return
     const ms = navigator.mediaSession
     try {
-      ms.metadata = new MediaMetadata({
+      ms.playbackState = a.paused ? 'paused' : 'playing'
+      const d = a.duration
+      if ('setPositionState' in ms && Number.isFinite(d) && d > 0) {
+        ms.setPositionState({ duration: d, playbackRate: a.playbackRate || 1, position: Math.min(Math.max(a.currentTime || 0, 0), d) })
+      }
+    } catch {
+      /* 값이 어긋나면 브라우저가 던진다 — 무시 */
+    }
+  }
+
+  useEffect(() => {
+    if (!track || typeof navigator === 'undefined' || !('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return
+    try {
+      const cover = new URL(trackCover(track), window.location.href).href
+      const ext = (cover.split(/[?#]/)[0].split('.').pop() || '').toLowerCase()
+      const type = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'gif' ? 'image/gif' : 'image/jpeg'
+      navigator.mediaSession.metadata = new MediaMetadata({
         title: track.title,
         artist: trackArtist(track),
-        artwork: [{ src: trackCover(track) }],
+        album: track.album?.title || 'Cookie Music',
+        artwork: [96, 128, 192, 256, 384, 512].map((n) => ({ src: cover, sizes: `${n}x${n}`, type })),
       })
-      const s = usePlayerStore.getState()
-      ms.setActionHandler('play', () => usePlayerStore.setState({ isPlaying: true }))
-      ms.setActionHandler('pause', () => usePlayerStore.setState({ isPlaying: false }))
-      ms.setActionHandler('nexttrack', () => s.next())
-      ms.setActionHandler('previoustrack', () => s.prev())
     } catch {
       /* 일부 브라우저는 미지원 */
     }
   }, [track?.id, track])
 
+  // 액션 핸들러는 한 번만 — 호출 시점에 스토어·audio 를 읽는다
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return
+    const ms = navigator.mediaSession
+    const set = (action: MediaSessionAction, fn: MediaSessionActionHandler | null) => {
+      try { ms.setActionHandler(action, fn) } catch { /* 이 동작은 미지원 */ }
+    }
+    const jump = (t: number) => {
+      const a = audioRef.current
+      if (!a) return
+      const d = Number.isFinite(a.duration) ? a.duration : Infinity
+      const to = Math.min(Math.max(t, 0), d)
+      a.currentTime = to
+      usePlayerStore.getState().seek(to)
+      syncMediaState()
+    }
+    set('play', () => { usePlayerStore.setState({ isPlaying: true }); audioRef.current?.play().catch(() => {}) })
+    set('pause', () => { usePlayerStore.setState({ isPlaying: false }); audioRef.current?.pause() })
+    set('nexttrack', () => usePlayerStore.getState().next())
+    set('previoustrack', () => usePlayerStore.getState().prev())
+    set('seekto', (d) => { if (typeof d.seekTime === 'number') jump(d.seekTime) })
+    set('seekbackward', (d) => jump((audioRef.current?.currentTime || 0) - (d.seekOffset || 10)))
+    set('seekforward', (d) => jump((audioRef.current?.currentTime || 0) + (d.seekOffset || 10)))
+    return () => {
+      for (const act of ['play', 'pause', 'nexttrack', 'previoustrack', 'seekto', 'seekbackward', 'seekforward'] as MediaSessionAction[]) set(act, null)
+    }
+  }, [])
+
+  // 전체 재생(가사) 화면이 열려 있고 재생 중일 때만 화면 꺼짐 방지 — 안 되는 브라우저는 조용히 건너뜀
+  const immersiveOpen = usePlayerStore((s) => s.isImmersiveOpen)
+  const keepAwake = immersiveOpen && isPlaying
+  useEffect(() => {
+    if (!keepAwake || typeof navigator === 'undefined' || !('wakeLock' in navigator)) return
+    let sentinel: WakeLockSentinel | null = null
+    let cancelled = false
+    const request = async () => {
+      if (cancelled || document.visibilityState !== 'visible' || (sentinel && !sentinel.released)) return
+      try {
+        const s = await navigator.wakeLock.request('screen')
+        if (cancelled) { s.release().catch(() => {}); return }
+        sentinel = s
+      } catch {
+        /* 거부·미지원은 무시 */
+      }
+    }
+    const onVisible = () => { if (document.visibilityState === 'visible') void request() }
+    void request()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', onVisible)
+      sentinel?.release().catch(() => {})
+      sentinel = null
+    }
+  }, [keepAwake])
+
   return (
     <audio
       ref={audioRef}
       preload="metadata"
-      onPlay={() => usePlayerStore.getState()._setIsPlaying(true)}
+      onPlay={() => { usePlayerStore.getState()._setIsPlaying(true); syncMediaState() }}
+      onLoadedMetadata={syncMediaState}
+      onDurationChange={syncMediaState}
+      onSeeked={syncMediaState}
+      onRateChange={syncMediaState}
       onPlaying={(e) => {
         const el = e.currentTarget
         const tap = getSpectrumTap(el)
@@ -202,6 +291,7 @@ export function AudioEngine() {
       }}
       onPause={() => {
         if (!switchingRef.current) usePlayerStore.getState()._setIsPlaying(false)
+        syncMediaState()
       }}
       onError={(e) => {
         const el = e.currentTarget
@@ -234,7 +324,16 @@ export function AudioEngine() {
           audioRef.current.play().catch(() => s._setIsPlaying(false))
           usePlayerStore.setState({ progress: 0, currentTime: 0, playStartTime: Date.now(), hasLoggedPlay: false })
         } else {
+          const prevId = s.currentTrack?.id
           s.next()
+          // 잠금 화면에선 React effect 가 늦어 다음 곡 재생이 막히므로, 같은 audio 요소에 여기서 바로 src 교체+play
+          const a = audioRef.current
+          const st = usePlayerStore.getState()
+          const nt = st.currentTrack
+          if (a && nt && st.isPlaying && nt.id !== prevId && nt.file_url) {
+            const url = cachedAudioUrl(nt.file_url)
+            if (url) { endedLoadedIdRef.current = nt.id; startTrack(a, nt, url) }
+          }
         }
       }}
     />
