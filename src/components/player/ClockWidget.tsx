@@ -23,10 +23,11 @@ function load(): Cfg {
 }
 
 /** 시계가 차지하는 영역만큼 본문(기기·카드)을 밀어내기 위한 여백(px). 위쪽 시계면 위 여백, 아래쪽이면 아래 여백. */
-export function clockReserve(c: { hidden: boolean; pos: Pos; fy: number }, boxH: number, rootH: number, geo: { top: number; foot: number } = { top: TOP_SAFE, foot: FOOTER_H }): { t: number; b: number } {
+export function clockReserve(c: { hidden: boolean; pos: Pos; fy: number }, boxH: number, rootH: number, geo: { top: number; foot: number; clkTop?: number } = { top: TOP_SAFE, foot: FOOTER_H }): { t: number; b: number } {
   if (c.hidden || !boxH) return { t: 0, b: 0 };
   const gap = 8;
-  if (c.pos === 'tl' || c.pos === 'tr' || c.pos === 'tc') return { t: Math.round(boxH + gap), b: 0 };
+  // clkTop: 시계가 머리줄 안(폰에서 접힌 둘째 줄 옆)에서 시작하면, 머리줄 아래로 삐져나온 만큼만 민다
+  if (c.pos === 'tl' || c.pos === 'tr' || c.pos === 'tc') return { t: Math.max(0, Math.round((geo.clkTop ?? geo.top) + boxH + gap - geo.top)), b: 0 };
   if (c.pos === 'bl' || c.pos === 'br') return { t: 0, b: Math.round(boxH + FOOT_GAP + gap) };
   const y = c.fy * rootH;
   if (y + boxH / 2 < rootH / 2) return { t: Math.max(0, Math.round(y + boxH - geo.top + gap)), b: 0 };
@@ -57,7 +58,7 @@ export function ClockWidget({ onLayout }: { onLayout?: (c: { hidden: boolean; po
       const wrapped = !!(sel && sel.offsetParent && sel.offsetTop > 20);
       const g = { top: hdr ? hdr.offsetHeight : TOP_SAFE, foot: par && ftr ? par.clientHeight - ftr.offsetTop : FOOTER_H, tr: wrapped && hdr && sel ? hdr.offsetTop + sel.offsetTop : 0 };
       setGeo((o) => (o.top === g.top && o.foot === g.foot && o.tr === g.tr ? o : g));
-      const r = clockReserve(cfg, el ? el.offsetHeight : 0, par ? par.clientHeight : 0, cfg.pos === 'tr' && g.tr ? { top: g.tr, foot: g.foot } : g);
+      const r = clockReserve(cfg, el ? el.offsetHeight : 0, par ? par.clientHeight : 0, cfg.pos === 'tr' && g.tr ? { top: g.top, foot: g.foot, clkTop: g.tr } : g);
       onLayout?.({ hidden: cfg.hidden, pos: cfg.pos, ...r });
     };
     report();
