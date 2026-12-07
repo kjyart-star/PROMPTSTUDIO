@@ -21,7 +21,7 @@ function LazyImmersivePlayer() {
   const open = usePlayerStore((s) => s.isImmersiveOpen)
   const [seen, setSeen] = useState(false)
   useEffect(() => { if (open) setSeen(true) }, [open])
-  return seen ? <ImmersivePlayer /> : null
+  return seen ? <ImmersivePlayer noSpectrum /> : null
 }
 
 const NAV = [

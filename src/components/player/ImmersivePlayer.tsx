@@ -61,7 +61,8 @@ function usePrefersReducedMotion() {
   return r;
 }
 
-export function ImmersivePlayer() {
+/** noSpectrum: 아래 스펙트럼 그래프를 그리지 않는다(쿠키뮤직 라이트) */
+export function ImmersivePlayer({ noSpectrum = false }: { noSpectrum?: boolean } = {}) {
   const {
     isImmersiveOpen, setImmersiveOpen, currentTrack, queue, queueIndex,
     isPlaying, currentTime, duration, togglePlay, next, prev, seek,
@@ -312,7 +313,7 @@ export function ImmersivePlayer() {
       <ClockWidget onLayout={onClock} />
 
       <footer className="imm-bottom">
-        <SpectrumCanvas mode={view === 'list' ? 'mirror' : designs.now === 'card' ? 'line' : 'thin'} playing={isPlaying} reduced={reduced} color={coverColor} glow={view === 'list' ? 0.4 : designs.now === 'card' ? 0.7 : 0.5} />
+        {!noSpectrum && <SpectrumCanvas mode={view === 'list' ? 'mirror' : designs.now === 'card' ? 'line' : 'thin'} playing={isPlaying} reduced={reduced} color={coverColor} glow={view === 'list' ? 0.4 : designs.now === 'card' ? 0.7 : 0.5} />}
         <div className="imm-seekrow">
           <span>{fmt(currentTime)}</span>
           <input
