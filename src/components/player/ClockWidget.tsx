@@ -157,7 +157,10 @@ export function ClockWidget({ onLayout }: { onLayout?: (c: { hidden: boolean; po
               <button type="button" aria-pressed={cfg.sec} onClick={() => update({ sec: !cfg.sec })}>초</button>
               <button type="button" aria-pressed={cfg.date} onClick={() => update({ date: !cfg.date })}>날짜</button>
             </span></div>
-          <button type="button" className="clk-hide" onClick={() => { setOpen(false); update({ hidden: true }); }}><X size={13} />시계 숨기기 (C)</button>
+          <div className="clk-foot">
+            <button type="button" className="clk-hide" onClick={() => { setOpen(false); update({ hidden: true }); }}><X size={13} />시계 숨기기 (C)</button>
+            <button type="button" className="clk-ok" onClick={() => setOpen(false)}>확인</button>
+          </div>
         </div>
       )}
     </div>
@@ -191,6 +194,9 @@ const CLOCK_CSS = `
 .clk-seg{display:flex;flex-wrap:wrap;gap:4px}
 .clk-seg button{padding:5px 8px;border-radius:7px;font-size:12px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
 .clk-seg button[aria-pressed=true]{background:#fff;color:#111;font-weight:700}
+.clk-foot{display:flex;gap:6px}
+.clk-foot .clk-hide{flex:1}
+.clk-ok{padding:7px 16px;border-radius:8px;font-size:12px;font-weight:700;background:#fff;color:#111;cursor:pointer}
 .clk-hide{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px;border-radius:8px;font-size:12px;background:rgba(255,255,255,.08);color:#fff;cursor:pointer}
 @media (max-width:820px){
   .clk-s .clk-hm{font-size:24px}.clk-m .clk-hm{font-size:34px}.clk-l .clk-hm{font-size:46px}
