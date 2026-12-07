@@ -231,15 +231,22 @@ export function AudioEngine() {
       usePlayerStore.getState().seek(to)
       syncMediaState()
     }
-    set('play', () => { usePlayerStore.setState({ isPlaying: true }); audioRef.current?.play().catch(() => {}) })
-    set('pause', () => { usePlayerStore.setState({ isPlaying: false }); audioRef.current?.pause() })
-    set('nexttrack', () => usePlayerStore.getState().next())
-    set('previoustrack', () => usePlayerStore.getState().prev())
-    set('seekto', (d) => { if (typeof d.seekTime === 'number') jump(d.seekTime) })
-    // 10초 건너뛰기는 등록하지 않는다 — iOS 잠금 화면이 이전·다음 곡 버튼 대신 10초 버튼을 띄운다
-    set('seekbackward', null)
-    set('seekforward', null)
+    const register = () => {
+      set('play', () => { usePlayerStore.setState({ isPlaying: true }); audioRef.current?.play().catch(() => {}) })
+      set('pause', () => { usePlayerStore.setState({ isPlaying: false }); audioRef.current?.pause() })
+      set('nexttrack', () => usePlayerStore.getState().next())
+      set('previoustrack', () => usePlayerStore.getState().prev())
+      set('seekto', (d) => { if (typeof d.seekTime === 'number') jump(d.seekTime) })
+      // 10초 건너뛰기는 등록하지 않는다 — iOS 잠금 화면이 이전·다음 곡 버튼 대신 10초 버튼을 띄운다
+      set('seekbackward', null)
+      set('seekforward', null)
+    }
+    register()
+    // iOS 는 재생이 시작된 뒤의 등록만 잠금 화면에 반영하는 경우가 있어, 재생이 시작될 때마다 다시 등록한다
+    // (media 의 play 이벤트는 거품이 안 올라오므로 캡처로 받는다)
+    document.addEventListener('play', register, true)
     return () => {
+      document.removeEventListener('play', register, true)
       for (const act of ['play', 'pause', 'nexttrack', 'previoustrack', 'seekto', 'seekbackward', 'seekforward'] as MediaSessionAction[]) set(act, null)
     }
   }, [])
