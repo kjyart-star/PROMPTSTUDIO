@@ -236,8 +236,9 @@ export function AudioEngine() {
     set('nexttrack', () => usePlayerStore.getState().next())
     set('previoustrack', () => usePlayerStore.getState().prev())
     set('seekto', (d) => { if (typeof d.seekTime === 'number') jump(d.seekTime) })
-    set('seekbackward', (d) => jump((audioRef.current?.currentTime || 0) - (d.seekOffset || 10)))
-    set('seekforward', (d) => jump((audioRef.current?.currentTime || 0) + (d.seekOffset || 10)))
+    // 10초 건너뛰기는 등록하지 않는다 — iOS 잠금 화면이 이전·다음 곡 버튼 대신 10초 버튼을 띄운다
+    set('seekbackward', null)
+    set('seekforward', null)
     return () => {
       for (const act of ['play', 'pause', 'nexttrack', 'previoustrack', 'seekto', 'seekbackward', 'seekforward'] as MediaSessionAction[]) set(act, null)
     }
