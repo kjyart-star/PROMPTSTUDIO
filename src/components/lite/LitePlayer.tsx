@@ -21,6 +21,10 @@ import type { Track } from '@/types/music'
 /** 우리 음원 CDN 의 전체 주소는 공개 곡만 내주므로 서버 라우트로 키를 풀어 받는다(운영 audioUrl 과 같은 판정) */
 const isOwnCdnUrl = (u: string) => CDN_ORIGINS.some((o) => u.startsWith(`${o}/`))
 
+const isIOSDevice = () =>
+  typeof navigator !== 'undefined' &&
+  (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1))
+
 export function useCurrentLyric(track: Track | null) {
   const parsed = useMemo(() => parseLyrics(track?.lyrics), [track?.id, track?.lyrics])
   const progress = usePlayerStore((s) => s.progress)
@@ -62,8 +66,9 @@ export function AudioEngine() {
     corsFallbackRef.current = false
     switchingRef.current = true
     loadedIdRef.current = t.id
-    // 스펙트럼 분석은 CORS 로 불러온 음원에서만 된다 — 운영 플레이어와 같은 규칙
-    if (/^https?:/.test(url)) a.crossOrigin = 'anonymous'
+    // 스펙트럼 분석은 CORS 로 불러온 음원에서만 된다 — 운영 플레이어와 같은 규칙.
+    // iOS 는 분석을 안 붙이므로 CORS 로 부를 이유가 없다(CORS 실패→다시 불러오기가 잠금 화면에서 재생 깜박임을 만든다)
+    if (/^https?:/.test(url) && !isIOSDevice()) a.crossOrigin = 'anonymous'
     else if (!getSpectrumTap(a)) a.removeAttribute('crossorigin')
     a.src = a.crossOrigin === 'anonymous' ? withCorsCacheKey(url) : url
     a.load()
@@ -77,6 +82,30 @@ export function AudioEngine() {
       })
     }
   }
+
+  // 이전·다음 곡 — 잠금 화면·곡 끝에선 React effect·주소 요청이 늦어 재생이 막히므로, 받아 둔 주소로 같은 audio 에 바로 붙여 재생
+  const advance = (dir: 'next' | 'prev') => {
+    const s = usePlayerStore.getState()
+    const prevId = s.currentTrack?.id
+    if (dir === 'next') s.next()
+    else s.prev()
+    const a = audioRef.current
+    const st = usePlayerStore.getState()
+    const nt = st.currentTrack
+    if (!a || !nt) return
+    if (nt.id === prevId) {
+      // 이전 곡 버튼이 같은 곡 처음으로 돌린 경우
+      if (dir === 'prev' && st.currentTime === 0) a.currentTime = 0
+      return
+    }
+    if (st.isPlaying && nt.file_url) {
+      const url = cachedAudioUrl(nt.file_url)
+      if (url) { endedLoadedIdRef.current = nt.id; startTrack(a, nt, url) }
+    }
+  }
+
+  const advanceRef = useRef(advance)
+  useEffect(() => { advanceRef.current = advance })
 
   // 곡이 바뀌면 src 를 붙이고 재생
   useEffect(() => {
@@ -113,9 +142,11 @@ export function AudioEngine() {
 
   // 다음 곡 주소를 미리 받아 둔다 — 곡이 끝나는 순간 기다리지 않고 바로 붙이려고
   const nextRaw = usePlayerStore((s) => s.queue[s.queueIndex + 1]?.file_url)
+  const prevRaw = usePlayerStore((s) => s.queue[s.queueIndex - 1]?.file_url)
   useEffect(() => {
     if (nextRaw) void resolveStudioAudioUrl(nextRaw)
-  }, [nextRaw, track?.id])
+    if (prevRaw) void resolveStudioAudioUrl(prevRaw)
+  }, [nextRaw, prevRaw, track?.id])
 
   // 재생/정지
   useEffect(() => {
@@ -234,19 +265,21 @@ export function AudioEngine() {
     const register = () => {
       set('play', () => { usePlayerStore.setState({ isPlaying: true }); audioRef.current?.play().catch(() => {}) })
       set('pause', () => { usePlayerStore.setState({ isPlaying: false }); audioRef.current?.pause() })
-      set('nexttrack', () => usePlayerStore.getState().next())
-      set('previoustrack', () => usePlayerStore.getState().prev())
+      set('nexttrack', () => advanceRef.current('next'))
+      set('previoustrack', () => advanceRef.current('prev'))
       set('seekto', (d) => { if (typeof d.seekTime === 'number') jump(d.seekTime) })
       // 10초 건너뛰기는 등록하지 않는다 — iOS 잠금 화면이 이전·다음 곡 버튼 대신 10초 버튼을 띄운다
       set('seekbackward', null)
       set('seekforward', null)
     }
     register()
-    // iOS 는 재생이 시작된 뒤의 등록만 잠금 화면에 반영하는 경우가 있어, 재생이 시작될 때마다 다시 등록한다
-    // (media 의 play 이벤트는 거품이 안 올라오므로 캡처로 받는다)
-    document.addEventListener('play', register, true)
+    // iOS 는 재생이 시작된 뒤의 등록만 잠금 화면에 반영하는 경우가 있어, 첫 재생 때 한 번만 다시 등록한다
+    // (매 재생마다 다시 등록하면 잠금 화면 컨트롤이 새로 그려지며 깜박인다)
+    const a = audioRef.current
+    const once = () => register()
+    a?.addEventListener('playing', once, { once: true })
     return () => {
-      document.removeEventListener('play', register, true)
+      a?.removeEventListener('playing', once)
       for (const act of ['play', 'pause', 'nexttrack', 'previoustrack', 'seekto', 'seekbackward', 'seekforward'] as MediaSessionAction[]) set(act, null)
     }
   }, [])
@@ -332,16 +365,7 @@ export function AudioEngine() {
           audioRef.current.play().catch(() => s._setIsPlaying(false))
           usePlayerStore.setState({ progress: 0, currentTime: 0, playStartTime: Date.now(), hasLoggedPlay: false })
         } else {
-          const prevId = s.currentTrack?.id
-          s.next()
-          // 잠금 화면에선 React effect 가 늦어 다음 곡 재생이 막히므로, 같은 audio 요소에 여기서 바로 src 교체+play
-          const a = audioRef.current
-          const st = usePlayerStore.getState()
-          const nt = st.currentTrack
-          if (a && nt && st.isPlaying && nt.id !== prevId && nt.file_url) {
-            const url = cachedAudioUrl(nt.file_url)
-            if (url) { endedLoadedIdRef.current = nt.id; startTrack(a, nt, url) }
-          }
+          advance('next')
         }
       }}
     />
