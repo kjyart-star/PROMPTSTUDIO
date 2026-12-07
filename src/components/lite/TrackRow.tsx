@@ -53,8 +53,11 @@ export function TrackRow({ track, queue, rank, change, showChange, plays, note }
         <span className="relative w-12 h-12 shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={trackCover(track)} alt="" loading="lazy" className="w-12 h-12 rounded-[6px] object-cover bg-surface-container-lowest" />
-          {active && isPlaying && (
-            <span className="absolute inset-0 rounded-[6px] bg-background/60 flex items-center justify-center"><Play className="w-4 h-4 fill-current text-primary" /></span>
+          {active && (
+            <span className={`lite-eq absolute inset-0 rounded-[6px] bg-background/60 flex items-end justify-center gap-[3px] pb-3 ${isPlaying ? 'is-on' : ''}`} aria-hidden>
+              {[0, 1, 2, 3].map((i) => <i key={i} className="block w-[3px] rounded-full bg-primary" style={{ animationDelay: `${[-0.2, -0.7, -0.4, -0.9][i]}s` }} />)}
+              <style>{`.lite-eq i{height:6px}.lite-eq.is-on i{animation:lite-eq 1s ease-in-out infinite alternate}@keyframes lite-eq{0%{height:5px}50%{height:20px}100%{height:9px}}.lite-eq.is-on i:nth-child(2){animation-duration:.8s}.lite-eq.is-on i:nth-child(3){animation-duration:1.15s}.lite-eq.is-on i:nth-child(4){animation-duration:.9s}@media (prefers-reduced-motion:reduce){.lite-eq.is-on i{animation:none;height:14px}}`}</style>
+            </span>
           )}
         </span>
         <span className="min-w-0 flex-1">

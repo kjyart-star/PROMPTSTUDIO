@@ -39,7 +39,7 @@ export function ClockWidget({ onLayout }: { onLayout?: (c: { hidden: boolean; po
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ dx: number; dy: number; moved: boolean } | null>(null);
-  const [geo, setGeo] = useState({ top: TOP_SAFE, foot: FOOTER_H });
+  const [geo, setGeo] = useState({ top: TOP_SAFE, foot: FOOTER_H, tr: 0 });
   const [dragXY, setDragXY] = useState<{ x: number; y: number } | null>(null);
 
   useEffect(() => { setCfg(load()); }, []);
@@ -52,9 +52,12 @@ export function ClockWidget({ onLayout }: { onLayout?: (c: { hidden: boolean; po
     const report = () => {
       const el = box.current, par = el?.offsetParent as HTMLElement | null;
       const hdr = par?.querySelector('.imm-top') as HTMLElement | null, ftr = par?.querySelector('.imm-bottom') as HTMLElement | null;
-      const g = { top: hdr ? hdr.offsetHeight : TOP_SAFE, foot: par && ftr ? par.clientHeight - ftr.offsetTop : FOOTER_H };
-      setGeo((o) => (o.top === g.top && o.foot === g.foot ? o : g));
-      const r = clockReserve(cfg, el ? el.offsetHeight : 0, par ? par.clientHeight : 0, g);
+      // 폰처럼 머리줄이 두 줄로 접히면 둘째 줄(디자인 선택)은 왼쪽만 차지한다 — 오른쪽 위 시계는 그 줄 높이에 올린다
+      const sel = hdr?.querySelector('.imm-design-select') as HTMLElement | null;
+      const wrapped = !!(sel && sel.offsetParent && sel.offsetTop > 20);
+      const g = { top: hdr ? hdr.offsetHeight : TOP_SAFE, foot: par && ftr ? par.clientHeight - ftr.offsetTop : FOOTER_H, tr: wrapped && hdr && sel ? hdr.offsetTop + sel.offsetTop : 0 };
+      setGeo((o) => (o.top === g.top && o.foot === g.foot && o.tr === g.tr ? o : g));
+      const r = clockReserve(cfg, el ? el.offsetHeight : 0, par ? par.clientHeight : 0, cfg.pos === 'tr' && g.tr ? { top: g.tr, foot: g.foot } : g);
       onLayout?.({ hidden: cfg.hidden, pos: cfg.pos, ...r });
     };
     report();
@@ -124,7 +127,7 @@ export function ClockWidget({ onLayout }: { onLayout?: (c: { hidden: boolean; po
   if (dragXY) { style.left = dragXY.x; style.top = dragXY.y; }
   else if (cfg.pos === 'free') { style.left = `${cfg.fx * 100}%`; style.top = `${cfg.fy * 100}%`; }
   else if (cfg.pos === 'bl' || cfg.pos === 'br') style.bottom = geo.foot + FOOT_GAP;
-  else style.top = geo.top;
+  else style.top = cfg.pos === 'tr' && geo.tr ? geo.tr : geo.top;
   const cls = `clk clk-${cfg.size} clk-p-${dragXY ? 'free' : cfg.pos}${dragXY ? ' is-drag' : ''}`;
 
   return (
