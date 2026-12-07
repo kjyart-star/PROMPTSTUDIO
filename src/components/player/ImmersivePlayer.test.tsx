@@ -376,7 +376,7 @@ describe('ImmersivePlayer', () => {
     it('시각과 날짜가 보이고, 위치·형식 설정이 localStorage 에 저장된다', () => {
       open()
       const clock = screen.getByTestId('clock-widget')
-      expect(clock.className).toContain('clk-p-tl')
+      expect(clock.className).toContain('clk-p-tr')
       expect(within(clock).getByText(/월 .*일/)).toBeTruthy()
       fireEvent.click(screen.getByLabelText('시계 설정'))
       fireEvent.click(screen.getByText('오른쪽 아래'))

@@ -13,7 +13,7 @@ type Pos = 'tl' | 'tr' | 'tc' | 'bl' | 'br' | 'free';
 type Size = 's' | 'm' | 'l';
 interface Cfg { hidden: boolean; pos: Pos; fx: number; fy: number; h24: boolean; sec: boolean; date: boolean; size: Size }
 const KEY = 'cm.clock';
-const DEFAULT: Cfg = { hidden: false, pos: 'tl', fx: 0.05, fy: 0.15, h24: false, sec: false, date: true, size: 'm' };
+const DEFAULT: Cfg = { hidden: false, pos: 'tr', fx: 0.05, fy: 0.15, h24: false, sec: false, date: true, size: 'm' };
 const TOP_SAFE = 72, FOOTER_H = 186, FOOT_GAP = 28, SIDE = 20, SNAP = 90;
 export const CLOCK_EVENT = 'cm:clock-toggle';
 const POS_LABEL: Record<Exclude<Pos, 'free'>, string> = { tl: '왼쪽 위', tc: '가운데 위', tr: '오른쪽 위', bl: '왼쪽 아래', br: '오른쪽 아래' };
