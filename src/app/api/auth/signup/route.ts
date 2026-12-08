@@ -1,6 +1,7 @@
 import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { hit } from '@/lib/rateLimit'
 import { withBase } from '@/lib/basePath'
 import { passwordProblem, siteOrigin } from '@/lib/auth/siteOrigin'
 import { checkLegalInput } from '@/lib/legal/consent'
@@ -19,6 +20,11 @@ import { birthdateRequired } from '@/lib/legal/flags'
  */
 export async function POST(request: Request) {
   try {
+    // 도배 가입 방지: IP 당 1시간 10회(최선 노력 — 인스턴스 메모리)
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+    if (!hit(`signup:ip:${ip}`, 10, 3600_000)) {
+      return NextResponse.json({ error: '시도가 너무 많아요. 잠시 뒤 다시 시도해 주세요.' }, { status: 429, headers: { 'Retry-After': '3600' } })
+    }
     const { email, password, next, birthDate, termsAgreed, marketingOptIn } = await request.json()
 
     if (!email || !password) {

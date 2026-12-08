@@ -1,6 +1,7 @@
 import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { hit, isBlocked } from '@/lib/rateLimit'
 import { resolveLegalState } from '@/lib/legal/serverProfile'
 
 export async function POST(request: Request) {
@@ -15,6 +16,13 @@ export async function POST(request: Request) {
       )
     }
 
+    // 무차별 대입 방지: IP·이메일별로 실패만 센다(15분에 IP 20회·이메일 8회)
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+    const keys = [`login:ip:${ip}`, `login:email:${String(email).toLowerCase().slice(0, 200)}`]
+    if (isBlocked(keys[0], 20) || isBlocked(keys[1], 8)) {
+      return NextResponse.json({ error: '시도가 너무 많아요. 잠시 뒤 다시 시도해 주세요.' }, { status: 429, headers: { 'Retry-After': '900' } })
+    }
+
     const supabase = await createClient()
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
@@ -22,6 +30,8 @@ export async function POST(request: Request) {
     })
 
     if (error) {
+      hit(keys[0], 20, 900_000)
+      hit(keys[1], 8, 900_000)
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
 
@@ -34,7 +44,7 @@ export async function POST(request: Request) {
     }
     const needsLegalProfile = state === 'needs'
 
-    return NextResponse.json({ success: true, user: data.user, needsLegalProfile })
+    return NextResponse.json({ success: true, user: data.user ? { id: data.user.id, email: data.user.email } : null, needsLegalProfile })
   } catch (err: any) {
     return serverError('auth/login', err, '로그인 처리 중 오류가 발생했습니다.')
   }

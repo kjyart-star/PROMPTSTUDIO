@@ -17,6 +17,7 @@ vi.mock('@supabase/supabase-js', () => ({
 }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth: { signUp } }) }))
 import { POST } from './route'
+import { resetBuckets } from '@/lib/rateLimit'
 
 const year = new Date().getFullYear()
 const post = (body: Record<string, unknown>) =>
@@ -29,7 +30,7 @@ beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://x.supabase.co'
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-key'
   process.env.NEXT_PUBLIC_LEGAL_BIRTHDATE_REQUIRED = 'true'
-  signUp.mockClear(); updateUserById.mockClear(); lockRows.clear()
+  signUp.mockClear(); updateUserById.mockClear(); lockRows.clear(); resetBuckets()
 })
 
 describe('가입 서버 검사', () => {
@@ -71,5 +72,12 @@ describe('스위치 꺼짐(기본)', () => {
     expect(res.status).toBe(200)
     expect(signUp).toHaveBeenCalledTimes(1)
     expect(updateUserById).not.toHaveBeenCalled()
+  })
+})
+
+describe('가입 도배 방지', () => {
+  it('같은 IP 로 1시간에 10번이 넘으면 429', async () => {
+    for (let i = 0; i < 10; i++) expect((await post({ birthDate: `${year - 20}-01-01`, termsAgreed: true })).status).not.toBe(429)
+    expect((await post({ birthDate: `${year - 20}-01-01`, termsAgreed: true })).status).toBe(429)
   })
 })
