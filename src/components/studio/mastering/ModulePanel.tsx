@@ -2,7 +2,7 @@
 
 /**
  * 모듈 패널(타임라인 바로 아래 가로 전체 폭 도킹) — 머리줄 32px(이름 · 기본값 · 템플릿 값 · 바이패스 · 접기 · 닫기)
- * · 「이 모듈은?」 · 왼쪽 그래프(모듈 성격에 맞는 시각화) + 오른쪽 큰 노브 격자(파라미터당 컨트롤 하나).
+ * · 「이 모듈은?」 · 위에 큰 그래프(모듈 성격에 맞는 시각화)와 입력·출력 미터, 아래에 「이름 → 노브 → 값」 한 줄(파라미터당 컨트롤 하나).
  * 패널 높이는 내용에 맞춘다 — 빈 띠 없음. 한 번에 하나만 열린다. 떠 있는 창은 없다.
  */
 import React, { useEffect, useRef, useState } from 'react'
@@ -268,7 +268,7 @@ function Graph({ slot, p, set, engine }: { slot: SlotId; p: ChainParams; set: Se
   }
   if (slot === 'multiband') {
     return (
-      <div className="flex flex-col gap-2 h-full min-h-0">
+      <div className="flex flex-wrap items-stretch gap-x-3 gap-y-2 h-full min-h-0">
         <div className="flex flex-wrap gap-3 flex-none">
           {['저역', '중역', '고역'].map((nm, i) => (
             <div key={nm} className="flex flex-col items-center gap-1">
@@ -365,10 +365,10 @@ function ModuleHelpBody({ slot }: { slot: SlotId }) {
 
 const shortLabel = (label: string, col: string) => (label === col ? '켬' : col && label.startsWith(`${col} `) ? label.slice(col.length + 1) : label)
 
-/** 노브 크기 — 파라미터가 적은 모듈은 크게(60), 많은 모듈(EQ·다이내믹 EQ·M/S EQ·멀티밴드)은 44 */
+/** 노브 크기 — 한 줄에 나란히 놓이도록 파라미터가 많은 모듈(EQ·다이내믹 EQ·M/S EQ·멀티밴드)은 34, 적은 모듈은 크게(60) */
 export function knobSize(slot: SlotId) {
   const n = SCHEMA[slot].filter(r => r.kind === 'num').length
-  return n > 10 ? 44 : n > 6 ? 52 : 60
+  return n > 10 ? 34 : n > 6 ? 44 : 60
 }
 
 function ParamCell({ row, col, p, set, recommend, size }: { row: ParamRow; col: string; p: ChainParams; set: Set; recommend: Set; size: number }) {
@@ -409,7 +409,7 @@ function ParamCell({ row, col, p, set, recommend, size }: { row: ParamRow; col: 
   )
 }
 
-/** 파라미터 열 — 밴드·섹션마다 한 열(켬·모양 같은 스위치 위, 노브 아래). 파라미터당 컨트롤은 노브 하나 */
+/** 파라미터 줄 — 밴드·섹션마다 한 열(열 이름 · 켬·모양 같은 스위치 줄 · 노브 줄). 파라미터당 컨트롤은 노브 하나 */
 function ParamColumns({ slot, p, set, recommend }: { slot: SlotId; p: ChainParams; set: Set; recommend: Set }) {
   const cols = paramColumns(slot)
   const size = knobSize(slot)
@@ -418,9 +418,8 @@ function ParamColumns({ slot, p, set, recommend }: { slot: SlotId; p: ChainParam
       {cols.map(c => (
         <div key={c.label || 'all'} className="ms-pcol">
           {c.label && <div className="ms-pcolhead">{c.label}</div>}
-          {c.rows.some(r => r.kind !== 'num') && (
-            <div className="sw">{c.rows.filter(r => r.kind !== 'num').map(r => <ParamCell key={r.path} row={r} col={c.label} p={p} set={set} recommend={recommend} size={size} />)}</div>
-          )}
+          {/* 스위치가 없는 열도 자리를 남겨 노브 줄 높이를 맞춘다 */}
+          <div className={`sw ${c.rows.some(r => r.kind !== 'num') ? '' : 'none'}`}>{c.rows.filter(r => r.kind !== 'num').map(r => <ParamCell key={r.path} row={r} col={c.label} p={p} set={set} recommend={recommend} size={size} />)}</div>
           <div className="kn">{c.rows.filter(r => r.kind === 'num').map(r => <ParamCell key={r.path} row={r} col={c.label} p={p} set={set} recommend={recommend} size={size} />)}</div>
         </div>
       ))}
@@ -468,7 +467,10 @@ export function ModulePanel({ slot, p, set, engine, heading, onClose, folded, on
         <>
           {helpOpen && <ModuleHelpBody slot={slot} />}
           <div className={`ms-modbody ${slot === 'eq' ? 'eq' : ''}`}>
-            <div className={`ms-modgraph ${bypass ? 'opacity-50' : ''}`}><Graph slot={slot} p={p} set={set} engine={engine} /></div>
+            <div className="ms-modtop">
+              <div className={`ms-modgraph ${bypass ? 'opacity-50' : ''}`}><Graph slot={slot} p={p} set={set} engine={engine} /></div>
+              <IoMeter engine={engine} />
+            </div>
             <ParamColumns slot={slot} p={p} set={set} recommend={recommend ?? set} />
           </div>
         </>
@@ -477,6 +479,37 @@ export function ModulePanel({ slot, p, set, engine, heading, onClose, folded, on
   )
 }
 
+/** 그래프 오른쪽 세로 미터 — 체인 전체의 입력·출력 최고 높이(-60 ~ 0 dB). 0 dB 를 넘으면 빨강 */
+function IoMeter({ engine }: { engine: MasteringEngine }) {
+  const inBar = useRef<HTMLElement>(null)
+  const outBar = useRef<HTMLElement>(null)
+  useEffect(() => {
+    let raf = 0
+    const put = (el: HTMLElement | null, lin: number) => {
+      if (!el) return
+      const db = lin > 1e-6 ? 20 * Math.log10(lin) : -Infinity
+      el.style.height = `${Math.min(100, Math.max(0, ((db + 60) / 60) * 100))}%`
+      el.classList.toggle('hot', db > 0)
+    }
+    const loop = () => {
+      raf = requestAnimationFrame(loop)
+      const m = engine.meters
+      const on = !!m && !engine.paused
+      put(inBar.current, on ? Math.max(m!.inLevel.peakL, m!.inLevel.peakR) : 0)
+      put(outBar.current, on ? Math.max(m!.outLevel.peakL, m!.outLevel.peakR) : 0)
+    }
+    raf = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(raf)
+  }, [engine])
+  return (
+    <div className="ms-io" title="입력 · 출력 레벨(최고 높이)" aria-hidden>
+      <span className="bar"><i ref={inBar} /></span>
+      <span className="bar"><i ref={outBar} /></span>
+      <span className="cap">입력</span>
+      <span className="cap">출력</span>
+    </div>
+  )
+}
 
 function MiniGr({ engine, pick: pk }: { engine: MasteringEngine; pick: (m: Meters) => number }) {
   const bar = useRef<HTMLDivElement>(null)

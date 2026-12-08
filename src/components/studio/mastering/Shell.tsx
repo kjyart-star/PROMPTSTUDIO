@@ -54,7 +54,7 @@ export function TransportBar({ ctx, counterRef }: { ctx: ViewCtx; counterRef: Re
   const setUi = useUi(s => s.set)
   return (
     <div className="ms-transport" role="toolbar" aria-label="재생">
-      <div className="ms-box" style={{ padding: 4, gap: 4 }}>
+      <div className="ms-box" style={{ gap: 4 }}>
         <button type="button" className="ms-tbtn play" aria-pressed={ctx.playing} onClick={ctx.togglePlay} disabled={!active} aria-label={ctx.playing ? '일시정지 (Space)' : '재생 (Space)'} title="재생 / 일시정지 (Space)">
           {ctx.playing ? <Pause className="w-4 h-4" fill="currentColor" /> : <Play className="w-4 h-4" fill="currentColor" />}
         </button>
@@ -331,12 +331,14 @@ export function BottomBar({ expanded }: { expanded: boolean }) {
         {manual && dest && (
           <button type="button" className="ms-btn" onClick={() => useUi.getState().set({ exportOpts: { ...dest.opts }, exportManual: false })} title={`${dest.label}에 맞는 파일 설정으로`}>납품처 기준으로</button>
         )}
+        <div className="ms-bottomacts">
         <ExtraMenu targetId={target.id} ids={extraIds} onToggle={toggleExtra} />
-        <button type="button" className="ms-btn go" style={{ height: 30 }} disabled={!active || !!busy} onClick={download}
+        <button type="button" className="ms-btn go" disabled={!active || !!busy} onClick={download}
           title={extraIds.length ? `${dest?.label ?? ''}와 함께 고른 ${extraIds.length}곳용 파일을 각각 만들어요` : '지금 설정으로 파일을 만들어요'}>
           <Download className="w-4 h-4" /> 파일로 받기{extraIds.length ? ` (${extraIds.length + 1}개)` : ''}
         </button>
-        <button type="button" className="ms-btn" style={{ height: 30 }} disabled={!active || !!busy} onClick={saveToLibrary} title="결과를 보관함에 새 곡으로 저장해요(원곡은 그대로)"><Save className="w-4 h-4" /> 보관함에 저장</button>
+        <button type="button" className="ms-btn" disabled={!active || !!busy} onClick={saveToLibrary} title="결과를 보관함에 새 곡으로 저장해요(원곡은 그대로)"><Save className="w-4 h-4" /> 보관함에 저장</button>
+        </div>
       </div>
       {reports.length > 0 && (
         <ul className="flex flex-col gap-0.5" aria-label="내보낸 파일 재측정">

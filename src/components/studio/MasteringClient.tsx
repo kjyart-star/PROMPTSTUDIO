@@ -250,15 +250,17 @@ export function MasteringClient() {
           <button type="button" role="tab" aria-selected={view === 'master'} onClick={() => changeView('master')}><AudioWaveform className="w-4 h-4" /> 마스터링</button>
           <button type="button" role="tab" aria-selected={view === 'mixer'} onClick={() => changeView('mixer')}><SlidersVertical className="w-4 h-4" /> 믹서</button>
         </div>
+        <span className="ms-sep" aria-hidden />
         <button type="button" className="ms-protoggle" aria-pressed={expanded} onClick={toggleExpanded} title="체인 15 모듈·도구·전체 미터를 같은 화면에 펼쳐요">
           <SlidersHorizontal className="w-3.5 h-3.5" /> 전문 설정
         </button>
-        <span className="w-1" />
+        <span className="ms-sep" aria-hidden />
         <button type="button" className="ms-menubtn inline-flex items-center gap-1" onClick={() => openLibrary()}><Library className="w-3.5 h-3.5" /> 보관함</button>
         <button type="button" className="ms-menubtn inline-flex items-center gap-1" onClick={() => fileRef.current?.click()}><FolderOpen className="w-3.5 h-3.5" /> 파일</button>
         <button type="button" className="ms-menubtn inline-flex items-center gap-1" onClick={() => setCheckOpen(true)} title="업로드 없이 이 브라우저에서 6가지를 재서 발매해도 되는지 알려 줘요"><BadgeCheck className="w-3.5 h-3.5" /> 발매 점검</button>
         {expanded && (
           <>
+            <span className="ms-sep" aria-hidden />
             <button type="button" className="ms-menubtn inline-flex items-center gap-1" onClick={() => sessionRef.current?.click()}><FileUp className="w-3.5 h-3.5" /> 세션 열기</button>
             <button type="button" className="ms-menubtn inline-flex items-center gap-1" onClick={saveSession} disabled={!tracks.length || !!busy}><FileDown className="w-3.5 h-3.5" /> 세션 저장</button>
             <select defaultValue="" className="ms-select" aria-label="내 프리셋"
