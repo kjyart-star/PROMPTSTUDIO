@@ -22,7 +22,7 @@
     "mp4-muxer": "^5.2.2",
     "next": "16.4.5",
     "node-id3": "^0.2.9",
-    "pdfjs-dist": "^5.7.284",
+    "pdfjs-dist": "^6.5.438",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "zustand": "^5.0.13"

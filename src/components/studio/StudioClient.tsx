@@ -1467,7 +1467,7 @@ export function StudioClient({ user, canUseAi = false }: StudioClientProps) {
         const arrayBuffer = await file.arrayBuffer()
         // 브라우저 런타임에서 pdfjs-dist dynamic import
         const pdfjs = await import('pdfjs-dist')
-        pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.js`
+        pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()
         
         const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise
         let fullText = ''
