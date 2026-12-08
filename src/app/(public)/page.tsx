@@ -99,7 +99,7 @@ export default async function PublicHomePage() {
     playlistsRes
   ] = await Promise.all([
     user 
-      ? supabase.from('song_history').select('id').eq('user_id', user.id).eq('liked', true)
+      ? supabase.from('song_likes').select('song_id').eq('user_id', user.id)
       : Promise.resolve({ data: null }),
     userIds.length > 0
       ? supabase.from('public_profiles').select('*').in('id', userIds)
@@ -123,7 +123,7 @@ export default async function PublicHomePage() {
   ])
 
   const userLikedSongs = userLikedSongsRes.data || []
-  const initialUserLikes = userLikedSongs.map((l: any) => l.id)
+  const initialUserLikes = userLikedSongs.map((l: any) => l.song_id)
   const profilesData = profilesRes.data || []
   const channelsData = channelsRes.data || []
   const chartData = chartDataRes.data || []

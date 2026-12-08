@@ -232,11 +232,11 @@ export const loadTrackById = cache(async (id: string): Promise<Track | null> => 
 export async function loadLikedIds(sb: Sb, userId: string): Promise<string[]> {
   const [likesRes, songLikesRes] = await Promise.all([
     sb.from('likes').select('track_id').eq('user_id', userId),
-    sb.from('song_history').select('id').eq('user_id', userId).eq('liked', true),
+    sb.from('song_likes').select('song_id').eq('user_id', userId),
   ])
   return uniq<string>([
     ...(likesRes.data || []).map((l: any) => l.track_id),
-    ...(songLikesRes.data || []).map((l: any) => l.id),
+    ...(songLikesRes.data || []).map((l: any) => l.song_id),
   ])
 }
 

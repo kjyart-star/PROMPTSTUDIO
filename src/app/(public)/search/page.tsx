@@ -213,10 +213,10 @@ export default async function PublicSearchPage({ searchParams }: PageProps) {
   if (user) {
     const [likesRes, songLikesRes] = await Promise.all([
       supabase.from('likes').select('track_id').eq('user_id', user.id),
-      supabase.from('song_history').select('id').eq('user_id', user.id).eq('liked', true)
+      supabase.from('song_likes').select('song_id').eq('user_id', user.id)
     ])
     const dbLikes = likesRes.data?.map((l) => l.track_id) || []
-    const songLikes = songLikesRes.data?.map((l) => l.id) || []
+    const songLikes = songLikesRes.data?.map((l) => l.song_id) || []
     initialUserLikes = [...dbLikes, ...songLikes]
   }
 

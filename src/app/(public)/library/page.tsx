@@ -16,16 +16,19 @@ export default async function LibraryPage() {
     // 1. Fetch the current user's liked songs only:
     //    (a) own song_history rows marked liked, plus
     //    (b) songs the user liked via the likes table.
-    const [{ data: ownLiked }, { data: likeRows }] = await Promise.all([
-      supabase
-        .from('song_history')
-        .select('*')
-        .eq('status', 'completed')
-        .eq('liked', true)
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false }),
+    const [{ data: songLikeRows }, { data: likeRows }] = await Promise.all([
+      supabase.from('song_likes').select('song_id').eq('user_id', user.id),
       supabase.from('likes').select('track_id').eq('user_id', user.id)
     ])
+    const songLikeIds = (songLikeRows || []).map((l: any) => l.song_id).filter(Boolean)
+    const { data: ownLiked } = songLikeIds.length > 0
+      ? await supabase
+          .from('song_history')
+          .select('*')
+          .eq('status', 'completed')
+          .in('id', songLikeIds)
+          .order('created_at', { ascending: false })
+      : { data: [] as any[] }
 
     const likedIds = (likeRows || []).map((l: any) => l.track_id).filter(Boolean)
     const ownIds = new Set((ownLiked || []).map((s: any) => s.id))

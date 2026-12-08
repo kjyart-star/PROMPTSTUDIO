@@ -44,11 +44,10 @@ export default async function PublicChartPage({ searchParams }: PageProps) {
   let initialUserLikes: string[] = []
   if (user) {
     const { data: userLikedSongs } = await supabase
-      .from('song_history')
-      .select('id')
+      .from('song_likes')
+      .select('song_id')
       .eq('user_id', user.id)
-      .eq('liked', true)
-    initialUserLikes = userLikedSongs?.map((l) => l.id) || []
+    initialUserLikes = userLikedSongs?.map((l) => l.song_id) || []
   }
 
   return (
