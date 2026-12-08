@@ -1,4 +1,5 @@
 import { createClient as createServerClient } from '@/lib/supabase/server'
+import { hasAdminSecondFactor } from '@/lib/auth/adminSecond'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { CDN_ORIGINS, audioUrlVariants } from '@/lib/publicTrack'
@@ -53,7 +54,7 @@ export async function GET(request: Request) {
         .select('is_admin')
         .eq('id', user.id)
         .maybeSingle()
-      if (profile?.is_admin) {
+      if (profile?.is_admin && (await hasAdminSecondFactor(user.id))) {
         isAllowed = true
       }
     }

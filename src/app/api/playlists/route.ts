@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { hasAdminSecondFactor } from '@/lib/auth/adminSecond'
 import { createClient } from '@/lib/supabase/server'
 import { parsePlaylistDescription, serializePlaylistDescription } from '@/lib/utils'
 import { withBase } from '@/lib/basePath'
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
         .eq('id', user.id)
         .single()
 
-      if (!profileData?.is_admin) {
+      if (!profileData?.is_admin || !(await hasAdminSecondFactor(user.id))) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
       }
     } else {

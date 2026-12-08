@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { hasAdminSecondFactor } from '@/lib/auth/adminSecond'
 import { createClient } from '@/lib/supabase/server'
 
 export async function POST(request: Request) {
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
       .eq('id', user.id)
       .single()
 
-    if (!profileData?.is_admin) {
+    if (!profileData?.is_admin || !(await hasAdminSecondFactor(user.id))) {
       console.log('Upload denied: Forbidden (not admin)')
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }

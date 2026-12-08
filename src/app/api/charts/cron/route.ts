@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { hasAdminSecondFactor, safeEqualStr } from '@/lib/auth/adminSecond'
 import { createClient } from '@/lib/supabase/server'
 import { aggregateCharts } from '@/lib/charts/aggregate'
 
@@ -29,11 +30,11 @@ export async function GET(request: Request) {
         .select('is_admin')
         .eq('id', user.id)
         .single()
-      isAuthorized = !!profileData?.is_admin
+      isAuthorized = !!profileData?.is_admin && (await hasAdminSecondFactor(user.id))
     }
 
     const cronHeader = request.headers.get('x-cron-auth')
-    if (cronHeader && cronHeader === process.env.CRON_SECRET) {
+    if (cronHeader && process.env.CRON_SECRET && safeEqualStr(cronHeader, process.env.CRON_SECRET)) {
       isAuthorized = true
     }
 

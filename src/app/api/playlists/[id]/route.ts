@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { hasAdminSecondFactor } from '@/lib/auth/adminSecond'
 import { createClient } from '@/lib/supabase/server'
 import { parsePlaylistDescription, serializePlaylistDescription } from '@/lib/utils'
 
@@ -34,7 +35,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       .select('is_admin')
       .eq('id', user.id)
       .single()
-    const isAdmin = !!profileData?.is_admin
+    const isAdmin = !!profileData?.is_admin && (await hasAdminSecondFactor(user.id))
 
     if (!isOwner && !isAdmin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

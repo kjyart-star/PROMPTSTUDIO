@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { hasAdminSecondFactor } from '@/lib/auth/adminSecond'
 import { timingSafeEqual } from 'node:crypto'
 import { createClient } from '@/lib/supabase/server'
 import { createClient as createServiceClient } from '@supabase/supabase-js'
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
       const { data: profileData } = await supabase.from('profiles').select('is_admin').eq('id', user.id).single()
-      if (!profileData?.is_admin) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
+      if (!profileData?.is_admin || !(await hasAdminSecondFactor(user.id))) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
       const body = await request.json().catch(() => ({}))
       targetUserId = typeof body?.userId === 'string' ? body.userId : user.id
       db = supabase
