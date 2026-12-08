@@ -12,6 +12,7 @@ vi.mock('@/lib/supabase/server', () => ({
       : chain('user'),
   }),
 }))
+vi.mock('@/lib/auth/adminSecond', () => ({ hasAdminSecondFactor: async () => true }))
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ from: () => chain('cron') }) }))
 
 import { GET, POST } from './route'
