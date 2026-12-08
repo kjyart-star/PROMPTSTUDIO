@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseNotice, songIdFromUrl, restoreOnDate, todayKst, parseCounter, restoreDueNotices } from './rights'
+import { parseNotice, songIdFromUrl, restoreOnDate, todayKst, parseCounter, restoreDueNotices, planNotice, isValidContact, normalizeContact } from './rights'
 
 const ID = '11111111-1111-4111-8111-111111111111'
 const ok = { claimantName: '홍길동', claimantContact: 'a@b.com', targetUrl: `https://cookieplay.app/music/tracks/${ID}`, basis: '제가 만든 곡입니다', description: '허락 없이 올라와 있어요', declaration: true }
@@ -39,5 +39,32 @@ describe('자동 재개', () => {
     expect(song.update.form.review).toBe('approved')
     expect(song.update.form.settle_hold).toBeUndefined()
     expect(calls.some((c) => c.t === 'rights_notice_events' && c.insert.event === 'auto_restored')).toBe(true)
+  })
+})
+
+describe('통지 악용 방지', () => {
+  it('연락처는 정확한 이메일 또는 전화번호', () => {
+    expect(isValidContact('a@b.com')).toBe(true)
+    expect(isValidContact('010-1234-5678')).toBe(true)
+    expect(isValidContact('@@')).toBe(false)
+    expect(isValidContact('a@b')).toBe(false)
+    expect(isValidContact('12abc')).toBe(false)
+    expect(parseNotice({ ok: 1, ...ok, claimantContact: 'x@y' }).ok).toBe(false)
+    expect(normalizeContact('A@B.com')).toBe('a@b.com')
+  })
+  it('같은 신고자가 서로 다른 곡을 3개 넘게 즉시 숨기지 못한다', () => {
+    const h = (n: number) => ({ song_id: `s${n}`, owner_id: `o${n % 2}`, status: 'hidden' })
+    expect(planNotice([], 's1', 'o1')).toEqual({ allow: true, hide: true })
+    expect(planNotice([h(1), h(2)], 's3', 'o1').hide).toBe(true)
+    expect(planNotice([h(1), h(2), h(3)], 's4', 'o0').hide).toBe(false)
+  })
+  it('서로 다른 크리에이터 3명째는 숨기지 않고 접수만', () => {
+    const r = [{ song_id: 'a', owner_id: 'u1', status: 'hidden' }, { song_id: 'b', owner_id: 'u2', status: 'hidden' }]
+    expect(planNotice(r, 'c', 'u3').hide).toBe(false)
+    expect(planNotice(r, 'c', 'u1').hide).toBe(true)
+  })
+  it('24시간 10건이 넘으면 접수 자체를 막는다', () => {
+    const r = Array.from({ length: 10 }, (_, i) => ({ song_id: null, owner_id: null, status: 'received', i }))
+    expect(planNotice(r, 'x', 'u').allow).toBe(false)
   })
 })

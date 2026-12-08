@@ -14,6 +14,34 @@ export type NoticeInput = {
 
 const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '')
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+/** 연락처는 이메일 형식이거나, 숫자 8자리 이상의 전화번호여야 한다 */
+export function isValidContact(c: string): boolean {
+  if (c.includes('@')) return EMAIL.test(c)
+  return /^[0-9+\-()\s.]+$/.test(c) && c.replace(/\D/g, '').length >= 8
+}
+
+/** 같은 신고자 식별용 — 이메일은 소문자, 전화번호는 숫자만 */
+export const normalizeContact = (c: string) => (c.includes('@') ? c.toLowerCase() : c.replace(/\D/g, ''))
+
+/** 같은 신고자(IP·연락처)의 24시간 한도 — 넘으면 접수는 받되 즉시 숨김은 하지 않고 관리자 확인으로 넘긴다 */
+export const NOTICE_LIMITS = { windowMs: 24 * 3600_000, maxNotices: 10, maxHiddenSongs: 3, maxHiddenOwners: 2 }
+
+export type RecentNotice = { song_id: string | null; owner_id: string | null; status: string }
+
+/** 최근 24시간 같은 신고자 통지 목록을 보고, 이번 통지를 즉시 숨겨도 되는지·접수 자체를 막을지 정한다 */
+export function planNotice(recent: RecentNotice[], songId: string | null, ownerId: string | null): { allow: boolean; hide: boolean } {
+  if (recent.length >= NOTICE_LIMITS.maxNotices) return { allow: false, hide: false }
+  if (!songId) return { allow: true, hide: false }
+  const hidden = recent.filter((r) => r.status !== 'received' && r.song_id)
+  const songs = new Set(hidden.map((r) => r.song_id))
+  const owners = new Set(hidden.map((r) => r.owner_id).filter(Boolean))
+  if (!songs.has(songId) && songs.size >= NOTICE_LIMITS.maxHiddenSongs) return { allow: true, hide: false }
+  if (ownerId && !owners.has(ownerId) && owners.size >= NOTICE_LIMITS.maxHiddenOwners) return { allow: true, hide: false }
+  return { allow: true, hide: true }
+}
+
 /** 권리자 통지 양식 검증 — 모든 칸이 필요하고, 「사실과 다르면 책임진다」에 동의해야 한다 */
 export function parseNotice(body: unknown): { ok: true; value: NoticeInput } | { ok: false; error: string } {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
@@ -27,7 +55,7 @@ export function parseNotice(body: unknown): { ok: true; value: NoticeInput } | {
     declaration: b.declaration === true,
   }
   if (value.claimantName.length < 2) return { ok: false, error: '권리자(또는 대리인) 이름을 적어 주세요.' }
-  if (!/@|\d{2,}/.test(value.claimantContact) || value.claimantContact.length < 5) return { ok: false, error: '연락 가능한 이메일이나 전화번호를 적어 주세요.' }
+  if (!isValidContact(value.claimantContact)) return { ok: false, error: '연락 가능한 이메일이나 전화번호를 정확히 적어 주세요.' }
   if (!/^https?:\/\//i.test(value.targetUrl) || !songIdFromUrl(value.targetUrl)) return { ok: false, error: '침해가 의심되는 곡의 주소(곡 페이지 링크)를 붙여 넣어 주세요.' }
   if (value.basis.length < 5) return { ok: false, error: '권리를 가지고 있다는 근거를 적어 주세요.' }
   if (value.description.length < 10) return { ok: false, error: '어떤 점이 침해인지 설명해 주세요.' }
