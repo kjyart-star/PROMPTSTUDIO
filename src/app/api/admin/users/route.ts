@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { hasAdminSecondFactor } from '@/lib/auth/adminSecond'
 import { createClient } from '@/lib/supabase/server'
@@ -41,7 +42,7 @@ export async function GET() {
 
     if (error) {
       console.error('Error fetching users for admin:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('admin/users', error)
     }
 
     return NextResponse.json(data || [])
@@ -96,7 +97,7 @@ export async function POST(request: Request) {
 
     if (fetchError) {
       console.error('Error fetching credits:', fetchError)
-      return NextResponse.json({ error: fetchError.message }, { status: 500 })
+      return serverError('admin/users', fetchError)
     }
 
     const currentCredits = profile.credits !== null && profile.credits !== undefined ? profile.credits : 120
@@ -111,7 +112,7 @@ export async function POST(request: Request) {
 
     if (error) {
       console.error('Error updating credits:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('admin/users', error)
     }
 
     return NextResponse.json(data)

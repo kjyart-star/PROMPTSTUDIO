@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
@@ -75,7 +76,7 @@ export async function POST(request: Request) {
         { song_id: songId, v: LRC_AUTO_VERSION, user_id: user.id, lrc: check.lines, created_at: new Date().toISOString() },
         { onConflict: 'song_id,v,user_id' },
       )
-      if (up.error) return NextResponse.json({ error: up.error.message }, { status: 500 })
+      if (up.error) return serverError('song-lrc-auto', up.error)
       const { data: others } = await db.from('song_lrc_submissions').select('user_id, lrc')
         .eq('song_id', songId).eq('v', LRC_AUTO_VERSION).neq('user_id', user.id).limit(20)
       agreed = (others ?? []).some((o: any) => lrcAgree(check.lines, o.lrc as LrcLine[]))
@@ -87,7 +88,7 @@ export async function POST(request: Request) {
     })
     if (error) {
       if (error.code === '23505') return NextResponse.json({ ok: true, stored: false }) // 동시에 온 다른 제출이 먼저 들어감
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('song-lrc-auto', error)
     }
     return NextResponse.json(agreed ? { ok: true, stored: true, agreed: true } : { ok: true, stored: true })
   } catch (err) {

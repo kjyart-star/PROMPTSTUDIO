@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { hasAdminSecondFactor } from '@/lib/auth/adminSecond'
 import { createClient } from '@/lib/supabase/server'
@@ -14,7 +15,7 @@ export async function GET() {
 
     if (error) {
       console.error('Error fetching system guides:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('system-guides', error)
     }
 
     return NextResponse.json(data || [])
@@ -85,7 +86,7 @@ export async function POST(request: Request) {
 
     if (error) {
       console.error('Error inserting system guide:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('system-guides', error)
     }
 
     return NextResponse.json(data)
@@ -131,7 +132,7 @@ export async function PUT(request: Request) {
 
     if (error) {
       console.error('Error updating system guide:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('system-guides', error)
     }
 
     return NextResponse.json(data)
@@ -189,7 +190,7 @@ export async function DELETE(request: Request) {
 
     if (error) {
       console.error('Error deleting system guide:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('system-guides', error)
     }
 
     return NextResponse.json({ success: true })

@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { createClient as createServerClient } from '@/lib/supabase/server'
 import { hasAdminSecondFactor } from '@/lib/auth/adminSecond'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
@@ -92,12 +93,12 @@ export async function GET(request: Request) {
 
     if (error) {
       console.error('Error generating signed URL on server:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('tracks/signed-url', error)
     }
 
     return NextResponse.json({ signedUrl: data.signedUrl })
   } catch (err: any) {
     console.error('Server signed-url route error:', err)
-    return NextResponse.json({ error: err.message || 'Internal Server Error' }, { status: 500 })
+    return serverError('tracks/signed-url', err, 'Internal Server Error')
   }
 }

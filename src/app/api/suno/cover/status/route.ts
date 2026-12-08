@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { GET as getSavedStatus } from '@/app/api/suno/status/route'
@@ -32,6 +33,6 @@ export async function GET(request: Request) {
     return NextResponse.json({ status: 'completed', results: tracks })
   } catch (err: any) {
     console.error('Cover Status Error:', err)
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    return serverError('suno/cover/status', err)
   }
 }

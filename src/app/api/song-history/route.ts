@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse, after } from 'next/server'
 import { hasAdminSecondFactor } from '@/lib/auth/adminSecond'
 import { createClient } from '@/lib/supabase/server'
@@ -75,7 +76,7 @@ export async function GET(request: Request) {
 
     if (error) {
       console.error('Error fetching song history:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('song-history', error)
     }
 
     let listData = data || []
@@ -224,7 +225,7 @@ export async function POST(request: Request) {
 
     if (error) {
       console.error('Error inserting song history:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('song-history', error)
     }
     // 폰에서 올린(만든) 곡이나 공개 대기로 들어간 곡은 브라우저가 계산하지 않으므로 서버 무료 큐를 바로 깨운다
     if ((data as any)?.audio_url && ((data as any)?.form?.publish_pending || updatedForm.client_platform === 'mobile')) after(kickFreeQueue)
@@ -260,7 +261,7 @@ export async function DELETE(request: Request) {
         .eq('user_id', user.id)
         .eq('is_published', false)
         .not('trashed_at', 'is', null)
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+      if (error) return serverError('song-history', error)
       return NextResponse.json({ success: true })
     }
 
@@ -283,14 +284,14 @@ export async function DELETE(request: Request) {
     if (searchParams.get('rollback') === '1') {
       if (row.audio_url) return NextResponse.json({ error: 'Not an empty record' }, { status: 409 })
       const { error } = await supabase.from('song_history').delete().eq('id', id).eq('user_id', user.id)
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+      if (error) return serverError('song-history', error)
       return NextResponse.json({ success: true })
     }
 
     // direct=1: 감상 쪽(프로필)의 기존 삭제 동작 유지 — 휴지통은 스튜디오에만 있다
     if (searchParams.get('direct') === '1') {
       const { error } = await supabase.from('song_history').delete().eq('id', id).eq('user_id', user.id)
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+      if (error) return serverError('song-history', error)
       return NextResponse.json({ success: true })
     }
 
@@ -303,7 +304,7 @@ export async function DELETE(request: Request) {
         .not('trashed_at', 'is', null)
       if (error) {
         console.error('Error deleting song history:', error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return serverError('song-history', error)
       }
       return NextResponse.json({ success: true })
     }
@@ -315,7 +316,7 @@ export async function DELETE(request: Request) {
       .eq('user_id', user.id)
     if (error) {
       console.error('Error trashing song history:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('song-history', error)
     }
     return NextResponse.json({ success: true, trashed: true })
   } catch (err: any) {

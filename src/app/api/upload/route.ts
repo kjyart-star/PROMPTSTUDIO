@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { hasAdminSecondFactor } from '@/lib/auth/adminSecond'
 import { createClient } from '@/lib/supabase/server'
@@ -48,6 +49,6 @@ export async function POST(request: Request) {
     })
   } catch (err: any) {
     console.error('Error generating signed upload URL:', err)
-    return NextResponse.json({ error: err.message || 'Internal Server Error' }, { status: 500 })
+    return serverError('upload', err, 'Internal Server Error')
   }
 }

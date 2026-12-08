@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse, NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 
@@ -41,7 +42,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
     if (deleteError) {
       console.error('Error deleting channel:', deleteError)
-      return NextResponse.json({ error: deleteError.message }, { status: 500 })
+      return serverError('channels/[id]', deleteError)
     }
 
     return NextResponse.json({ success: true })

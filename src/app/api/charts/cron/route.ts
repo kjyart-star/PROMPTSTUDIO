@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { hasAdminSecondFactor, safeEqualStr } from '@/lib/auth/adminSecond'
 import { createClient } from '@/lib/supabase/server'
@@ -52,6 +53,6 @@ export async function GET(request: Request) {
     })
   } catch (err: any) {
     console.error('Error in chart cron API:', err)
-    return NextResponse.json({ error: err.message || 'Internal Server Error' }, { status: 500 })
+    return serverError('charts/cron', err, 'Internal Server Error')
   }
 }

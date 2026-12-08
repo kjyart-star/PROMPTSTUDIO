@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { hasAdminSecondFactor } from '@/lib/auth/adminSecond'
 import { createClient } from '@/lib/supabase/server'
@@ -21,7 +22,7 @@ export async function GET() {
       .select('*')
       .order('created_at', { ascending: false })
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return serverError('announcements', error)
     return NextResponse.json(data || [])
   } catch (err: any) {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
       .select()
       .single()
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return serverError('announcements', error)
     return NextResponse.json(data)
   } catch (err: any) {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
@@ -76,7 +77,7 @@ export async function PUT(request: Request) {
       .select()
       .single()
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return serverError('announcements', error)
     return NextResponse.json(data)
   } catch (err: any) {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
@@ -101,7 +102,7 @@ export async function DELETE(request: Request) {
       .delete()
       .eq('id', id)
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return serverError('announcements', error)
     return NextResponse.json({ success: true })
   } catch (err: any) {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })

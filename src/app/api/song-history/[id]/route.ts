@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse, after } from 'next/server'
 import { hasAdminSecondFactor } from '@/lib/auth/adminSecond'
 import { purgeTrackCache } from '@/lib/cdnPurge'
@@ -137,7 +138,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       .single()
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('song-history/[id]', error)
     }
     // 공개 요청이 「가사 싱크 처리 중」으로 바뀌었으면 서버 무료 큐도 깨운다(PC 브라우저가 먼저 끝내면 큐는 건너뛴다)
     if (is_published === true && (data as any)?.form?.publish_pending) after(kickFreeQueue)

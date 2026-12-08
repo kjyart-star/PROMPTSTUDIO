@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { LRC_AUTO_VERSION, LRC_CF_MODEL, audioKeyOf, lyricsOfItem } from '@/lib/studio/lyricsOf'
@@ -64,7 +65,7 @@ export async function GET(request: Request) {
     const sp = new URL(request.url).searchParams
     const limit = Math.min(10, Math.max(1, Number(sp.get('limit')) || 3))
     const { data, error } = await loadRows(db)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return serverError('lrc-free', error)
     const probe = sp.get('probe')
     if (probe) {
       const r = (data ?? []).find((x: any) => x.id === probe) as any
@@ -109,7 +110,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: !!check?.ok, reason: check && !check.ok ? check.reason : undefined, matched: raw.filter((v) => v !== null).length, total: lines.length, lines: check?.ok ? check.lines : null, stored: Array.isArray(f.lrc_auto) ? f.lrc_auto.map((l: any) => l.t) : null })
     }
     const { data: rows, error } = await loadRows(db)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return serverError('lrc-free', error)
     const job = [...freeJobsOf(rows ?? [], Date.now() + 3600_000).fill, ...freeJobsOf(rows ?? []).audit].find((j) => j.id === songId && j.kind === body.kind)
     if (!job) return NextResponse.json({ ok: true, stored: false, reason: 'not-pending' })
     const song = (rows ?? []).find((r: any) => r.id === songId) as any
@@ -135,7 +136,7 @@ export async function POST(request: Request) {
       if (lowConfidenceOf(raw)) form.lrc_review = { reason: 'low-confidence', at: now }
       const rel = releaseIfSynced(form)
       const up = await db.from('song_history').update({ form: rel.form ?? form, ...(rel.is_published ? { is_published: true } : {}) }).eq('id', songId)
-      if (up.error) return NextResponse.json({ error: up.error.message }, { status: 500 })
+      if (up.error) return serverError('lrc-free', up.error)
       if (song.is_published || rel.is_published) {
         await db.from('song_lrc_auto').upsert({ song_id: songId, v: LRC_AUTO_VERSION, lrc: check.lines, model: LRC_CF_MODEL, submitted_by: null }, { onConflict: 'song_id,v' })
       }
@@ -155,7 +156,7 @@ export async function POST(request: Request) {
       if (check.ok) { form.lrc_auto = check.lines; form.lrc_auto_model = `${form.lrc_auto_model}+cf-fix`; fixed = true }
     }
     const up = await db.from('song_history').update({ form }).eq('id', songId)
-    if (up.error) return NextResponse.json({ error: up.error.message }, { status: 500 })
+    if (up.error) return serverError('lrc-free', up.error)
     if (fixed && song.is_published) {
       await db.from('song_lrc_auto').upsert({ song_id: songId, v: LRC_AUTO_VERSION, lrc: form.lrc_auto, model: form.lrc_auto_model, submitted_by: null }, { onConflict: 'song_id,v' })
     }

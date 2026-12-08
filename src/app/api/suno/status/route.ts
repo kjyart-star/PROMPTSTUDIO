@@ -111,7 +111,8 @@ export async function GET(request: Request) {
     const outcome = await getSunoStatus(taskId)
 
     if (!outcome.ok) {
-      return NextResponse.json({ error: outcome.message }, { status: 400 })
+      console.error('suno status lookup failed:', outcome.message)
+      return NextResponse.json({ error: '상태를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.' }, { status: 400 })
     }
 
     if (outcome.state === 'succeeded') {

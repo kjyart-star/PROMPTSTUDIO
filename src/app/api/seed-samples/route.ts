@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 
@@ -67,7 +68,7 @@ export async function POST() {
 
     if (error) {
       console.error('Seed Error:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('seed-samples', error)
     }
 
     return NextResponse.json({ success: true, message: '5 Sample songs created successfully!' })

@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 
@@ -19,7 +20,7 @@ export async function GET() {
 
     if (error) {
       console.error('Error fetching user guides:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('user-guides', error)
     }
 
     return NextResponse.json(data || [])
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
 
     if (error) {
       console.error('Error inserting user guide:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('user-guides', error)
     }
 
     return NextResponse.json(data)
@@ -93,7 +94,7 @@ export async function DELETE(request: Request) {
 
     if (error) {
       console.error('Error deleting user guide:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('user-guides', error)
     }
 
     return NextResponse.json({ success: true })

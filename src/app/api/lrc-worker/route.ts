@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { LRC_GPU_VERSION, LRC_GPU_MODEL } from '@/lib/studio/lyricsOf'
@@ -57,7 +58,7 @@ export async function GET(request: Request) {
     const db = admin()
     const limit = Math.min(20, Math.max(1, Number(new URL(request.url).searchParams.get('limit')) || 5))
     const { data, error } = await db.from('song_history').select(COLS).limit(5000)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return serverError('lrc-worker', error)
     const { jobs, total, done, failed } = lrcJobsOf(data ?? [])
     const out = []
     for (const j of jobs.slice(0, limit)) {
@@ -80,7 +81,7 @@ export async function POST(request: Request) {
     if (body?.v !== LRC_GPU_VERSION || body?.model !== LRC_GPU_MODEL) return NextResponse.json({ error: 'version mismatch' }, { status: 409 })
     const db = admin()
     const { data: rows, error } = await db.from('song_history').select(COLS).limit(5000)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return serverError('lrc-worker', error)
     const song = (rows ?? []).find((r: any) => r.id === songId)
     if (!song) return NextResponse.json({ error: 'Song not found' }, { status: 404 })
     const lines = lrcJobsOf(rows ?? []).jobs.find((j) => j.id === songId)?.lines
@@ -92,7 +93,7 @@ export async function POST(request: Request) {
       const base = fresh?.form && typeof fresh.form === 'object' ? { ...fresh.form } : {}
       base.lrc_auto_fail = { v: LRC_GPU_VERSION, reason: String(body?.reason ?? '').slice(0, 200), at: new Date().toISOString() }
       const up = await db.from('song_history').update({ form: base }).eq('id', songId)
-      if (up.error) return NextResponse.json({ error: up.error.message }, { status: 500 })
+      if (up.error) return serverError('lrc-worker', up.error)
       return NextResponse.json({ ok: true, stored: false, failed: true })
     }
     const f = song.form && typeof song.form === 'object' ? song.form : {}
@@ -112,12 +113,12 @@ export async function POST(request: Request) {
     if (words) base.lrc_auto_words = words
     else delete base.lrc_auto_words
     const up = await db.from('song_history').update({ form: base }).eq('id', songId)
-    if (up.error) return NextResponse.json({ error: up.error.message }, { status: 500 })
+    if (up.error) return serverError('lrc-worker', up.error)
     const sh = await db.from('song_lrc_auto').upsert(
       { song_id: songId, v: LRC_GPU_VERSION, lrc: check.lines, model: LRC_GPU_MODEL, submitted_by: null },
       { onConflict: 'song_id,v' },
     )
-    if (sh.error) return NextResponse.json({ error: sh.error.message }, { status: 500 })
+    if (sh.error) return serverError('lrc-worker', sh.error)
     return NextResponse.json({ ok: true, stored: true })
   } catch (err) {
     console.error('API POST lrc-worker error:', err)

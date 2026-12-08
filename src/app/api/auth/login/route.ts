@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { resolveLegalState } from '@/lib/legal/serverProfile'
@@ -35,9 +36,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, user: data.user, needsLegalProfile })
   } catch (err: any) {
-    return NextResponse.json(
-      { error: err.message || '로그인 처리 중 오류가 발생했습니다.' },
-      { status: 500 }
-    )
+    return serverError('auth/login', err, '로그인 처리 중 오류가 발생했습니다.')
   }
 }

@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { HANDLE_RE, handleClashesWithLegacySlug } from '@/lib/artistSlug'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
       
       if (fallbackResult.error) {
         console.error('Error fetching basic profile:', fallbackResult.error)
-        return NextResponse.json({ error: fallbackResult.error.message }, { status: 500 })
+        return serverError('profile', fallbackResult.error)
       }
       data = fallbackResult.data as any
     }
@@ -91,7 +92,7 @@ export async function PUT(request: Request) {
 
     if (error) {
       console.error('Error updating profile:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('profile', error)
     }
 
     return NextResponse.json({ success: true, profile: data })

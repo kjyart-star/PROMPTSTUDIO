@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { withBase } from '@/lib/basePath'
@@ -70,9 +71,6 @@ export async function POST(request: Request) {
       needsConfirmation: !data.session,
     })
   } catch (err: any) {
-    return NextResponse.json(
-      { error: err.message || '가입 처리 중 오류가 발생했습니다.' },
-      { status: 500 }
-    )
+    return serverError('auth/signup', err, '가입 처리 중 오류가 발생했습니다.')
   }
 }

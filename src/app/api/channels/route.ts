@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { hasAdminSecondFactor } from '@/lib/auth/adminSecond'
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
       .order('created_at', { ascending: false })
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('channels', error)
     }
 
     return NextResponse.json({ channels: data || [] })
@@ -89,7 +90,7 @@ export async function POST(request: Request) {
 
     if (error) {
        console.error('Error creating channel:', error)
-       return NextResponse.json({ error: error.message }, { status: 500 })
+       return serverError('channels', error)
     }
 
     return NextResponse.json({ success: true, channel: data })
@@ -144,7 +145,7 @@ export async function PUT(request: Request) {
 
     if (error) {
        console.error('Error updating channel:', error)
-       return NextResponse.json({ error: error.message }, { status: 500 })
+       return serverError('channels', error)
     }
 
     return NextResponse.json({ success: true, channel: data })

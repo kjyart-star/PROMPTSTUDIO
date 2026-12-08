@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { hasAdminSecondFactor } from '@/lib/auth/adminSecond'
 import { createClient } from '@/lib/supabase/server'
@@ -52,7 +53,7 @@ export async function GET(request: Request) {
 
     if (error) {
       console.error('API GET playlists DB error:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('playlists', error)
     }
 
     let filteredData = data || []
@@ -154,7 +155,7 @@ export async function POST(request: Request) {
 
     if (error) {
       console.error('API POST playlists DB error:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('playlists', error)
     }
     
     const parsed = parsePlaylistDescription(data.description)

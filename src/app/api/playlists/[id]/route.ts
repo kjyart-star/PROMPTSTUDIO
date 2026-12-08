@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { hasAdminSecondFactor } from '@/lib/auth/adminSecond'
 import { createClient } from '@/lib/supabase/server'
@@ -77,7 +78,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
     if (error) {
       console.error('API PUT playlist DB error:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('playlists/[id]', error)
     }
     
     const parsed = parsePlaylistDescription(data.description)
@@ -116,7 +117,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       .eq('user_id', user.id)
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('playlists/[id]', error)
     }
 
     return NextResponse.json({ success: true })

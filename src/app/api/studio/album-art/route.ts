@@ -124,7 +124,8 @@ export async function POST(request: Request) {
     const data = await res.json().catch(() => null)
     if (res.status === 402) return NextResponse.json({ error: 'insufficient_credits' }, { status: 402 })
     if (!res.ok || !data?.taskId) {
-      return NextResponse.json({ error: data?.error?.message || data?.message || '만들지 못했어요. 크레딧은 빠지지 않았어요.' }, { status: res.status >= 400 && res.status < 600 ? res.status : 502 })
+      console.error('album-art provider error:', res.status, data?.error?.message || data?.message)
+      return NextResponse.json({ error: '만들지 못했어요. 크레딧은 빠지지 않았어요.' }, { status: res.status >= 400 && res.status < 600 ? res.status : 502 })
     }
     return NextResponse.json({ taskId: data.taskId, creditsMilli: data.creditsMilli ?? quote, balanceMilli: data.balanceMilli ?? null })
   } catch (err) {

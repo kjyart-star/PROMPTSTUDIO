@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 
@@ -19,7 +20,7 @@ export async function GET() {
 
     if (error) {
       console.error('Error fetching active guides:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('profile/active-guides', error)
     }
 
     return NextResponse.json(data?.active_guide_ids ?? null)
@@ -60,7 +61,7 @@ export async function PUT(request: Request) {
 
     if (error) {
       console.error('Error updating active guides in profile:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError('profile/active-guides', error)
     }
 
     return NextResponse.json(data?.active_guide_ids || [])

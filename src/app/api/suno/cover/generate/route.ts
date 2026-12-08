@@ -1,3 +1,4 @@
+import { serverError } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { requireAiAccess } from '@/lib/auth/aiGate'
@@ -128,6 +129,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ taskId: outcome.taskRef, historyId: requestId, balance: spend.balance })
   } catch (err: any) {
     console.error('Create Cover Error:', err)
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    return serverError('suno/cover/generate', err)
   }
 }
