@@ -50,7 +50,7 @@ describe('가입 서버 검사', () => {
   it('통과하면 서버 전용 저장소(app_metadata)에 쓰고 user_metadata 로는 보내지 않는다', async () => {
     const res = await post({ birthDate: `${year - 20}-01-01`, termsAgreed: true })
     expect(res.status).toBe(200)
-    const arg = signUp.mock.calls[0][0] as any
+    const arg = (signUp.mock.calls[0] as any)[0]
     expect(arg.options.data).toBeUndefined()
     const saved = (updateUserById.mock.calls[0] as any)[1].app_metadata.legal_profile
     expect(saved).toMatchObject({ birth_date: `${year - 20}-01-01`, terms_version: '2026-12-04', marketing_opt_in: false })
