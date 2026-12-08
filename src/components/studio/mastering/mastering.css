@@ -99,7 +99,9 @@
 
 /* 본문 3열 — 768~1023px 는 2열 + 미터를 아래로.
    각 열은 --ms-colh 안에서 따로 세로 스크롤 — 한 열이 길어도 다른 열·화면 전체를 늘리지 않는다 */
-.ms-body { --ms-colh: 390px; display: grid; grid-template-columns: 240px minmax(0, 1fr) 250px; align-items: stretch; grid-template-rows: minmax(0, 1fr); flex: 1 1 0; min-height: var(--ms-colh); }
+/* 작업 영역 — 폭은 화면이 아니라 이 영역 자체(컨테이너) 기준으로 접힌다: 960px 이상 3열, 그보다 좁으면 2열 + 미터 아래 */
+.ms-work { container: mswork / inline-size; display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; }
+.ms-body { --ms-colh: 390px; display: grid; grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: auto; align-items: stretch; flex: 0 0 auto; min-height: 260px; }
 .ms-left, .ms-center, .ms-right { min-width: 0; padding: 10px; height: 100%; max-height: max(var(--ms-colh), 100%); min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .ms-right { padding: 8px; }
 /* 전문 설정을 펼치면 체인·도구를 위로, 스타일 목록은 아래로 */
@@ -107,12 +109,34 @@
 .ms-left { border-right: 1px solid var(--m-line-soft); display: flex; flex-direction: column; gap: 10px; }
 .ms-left > *, .ms-center > * { flex-shrink: 0; }
 .ms-center { display: flex; flex-direction: column; gap: 10px; }
-.ms-right { border-left: 1px solid var(--m-line-soft); }
-@media (max-width: 1023px) {
-  .ms-body { grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: auto; flex: 0 0 auto; min-height: 260px; }
-  .ms-left, .ms-center, .ms-right { height: auto; max-height: var(--ms-colh); }
-  .ms-right { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--m-line-soft); }
-  .ms-right .ms-meters { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.ms-left, .ms-center, .ms-right { height: auto; max-height: var(--ms-colh); }
+.ms-right { grid-column: 1 / -1; border-top: 1px solid var(--m-line-soft); }
+.ms-right .ms-meters { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+@container mswork (min-width: 960px) {
+  .ms-body { grid-template-columns: 220px minmax(0, 1fr) 250px; grid-template-rows: minmax(0, 1fr); flex: 1 1 0; min-height: var(--ms-colh); }
+  .ms-left, .ms-center, .ms-right { height: 100%; max-height: max(var(--ms-colh), 100%); }
+  .ms-right { grid-column: auto; border-top: 0; border-left: 1px solid var(--m-line-soft); }
+  .ms-right .ms-meters { display: flex; }
+}
+@container mswork (min-width: 1200px) { .ms-body { grid-template-columns: 240px minmax(0, 1fr) 250px; } }
+/* 창에 맞춤 — 넓고 충분히 높은 창에서는 화면 전체를 판 높이에 고정하고(페이지 스크롤 없음) 각 칸 안에서만 세로 스크롤.
+   창이 아주 낮으면 최소 높이까지만 줄고 나머지는 판이 스크롤한다(재생 바에 가려지는 부분 없음) */
+@media (min-width: 1200px) and (min-height: 700px) {
+  .ms.ms-fit { flex: 1 1 0; min-height: 580px; }
+  .ms-fit > .ms-work { flex: 1 1 0; }
+  .ms-fit .ms-body { --ms-colh: 0px; min-height: 0; }
+  .ms-fit .ms-left, .ms-fit .ms-center, .ms-fit .ms-right { max-height: 100%; }
+  /* 열린 모듈의 그래프는 가운데 칸 높이에서 머리줄·노브 줄을 뺀 만큼만 차지한다(노브 줄이 접히지 않게) */
+  .ms-fit .ms-center { container: mscenter / size; }
+  .ms-fit .ms-center .ms-modbody { --ms-gh: clamp(96px, calc(100cqh - 222px), 164px); }
+  .ms-fit .ms-center .ms-modbody.eq { --ms-gh: clamp(96px, calc(100cqh - 222px), 240px); }
+  /* 가운데 칸이 낮으면 그래프와 노브 줄을 나란히 놓아 한눈에 들어오게(열이 하나인 모듈만 — 밴드·섹션이 여럿이면 그대로 위아래) */
+  @container mscenter (max-height: 360px) and (min-width: 560px) {
+    .ms-fit .ms-center .ms-modbody:has(> .ms-pcols.flat) { flex-direction: row; align-items: flex-start; gap: 12px; --ms-gh: clamp(96px, calc(100cqh - 120px), 164px); }
+    .ms-fit .ms-center .ms-modbody:has(> .ms-pcols.flat) > .ms-modtop { flex: 0 0 44%; }
+    .ms-fit .ms-center .ms-modbody:has(> .ms-pcols.flat) > .ms-pcols { flex: 1 1 0; border-top: 0; padding-top: 0; }
+  }
+  .ms-fit > .ms-mixerwrap { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 }
 .ms-mixerwrap { min-width: 0; padding: 10px; }
 .ms-colhead { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-shadow: var(--m-engrave); color: var(--m-dim); padding: 2px 4px; display: flex; align-items: baseline; gap: 6px; }
@@ -246,7 +270,7 @@
 .ms-note .ms-btn { margin-left: auto; }
 
 /* 도킹 모듈 패널 — 타임라인 바로 아래 가로 전체 폭. 접으면 제목 줄 32px */
-.ms-dock { border-bottom: 1px solid var(--m-line-soft); background: var(--m-panel); box-shadow: inset 0 1px 0 var(--m-hl); padding: 0 10px 8px; }
+.ms-dock { border: 1px solid var(--m-line-soft); border-radius: 6px; background: var(--m-panel); box-shadow: inset 0 1px 0 var(--m-hl); padding: 0 10px 8px; }
 .ms-dock.empty { height: 32px; padding: 0 12px; display: flex; align-items: center; font-size: 12px; color: var(--m-faint); }
 .ms-modpanel { display: flex; flex-direction: column; min-width: 0; }
 .ms-modpanel.folded { padding-bottom: 0; }
@@ -269,7 +293,10 @@
 .ms-modpanel { container-type: inline-size; }
 .ms-modbody { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .ms-modtop { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: stretch; min-width: 0; }
-.ms-modgraph { min-width: 0; height: 164px; overflow: hidden; display: flex; flex-direction: column; }
+/* 그래프 높이는 창 높이를 따라 줄어든다 */
+.ms-modbody { --ms-gh: clamp(124px, 17vh, 164px); }
+.ms-modbody.eq { --ms-gh: clamp(140px, 22vh, 240px); }
+.ms-modgraph { min-width: 0; height: var(--ms-gh); overflow: hidden; display: flex; flex-direction: column; }
 .ms-modgraph .ms-graphfill { flex: 1 1 160px; min-width: 0; }
 /* 좁은 자리 — 곡선 묶음 아래로 그래프가 내려가도 잘리지 않게 높이를 내용에 맞춘다 */
 @container (max-width: 720px) {
@@ -277,10 +304,11 @@
   .ms-modbody:not(.eq) .ms-modgraph .ms-graphfill { flex: 1 1 100%; height: 120px; min-height: 120px; }
 }
 /* 도형 그래프(타격감·깎기·스테레오)는 글자가 늘어나지 않게 높이를 고정 */
-.ms-modgraph > svg.ms-graphsvg { flex: 0 0 164px; height: 164px; }
-.ms-modbody.eq .ms-modgraph { height: clamp(170px, 22cqw, 240px); }
+.ms-modgraph > svg.ms-graphsvg { flex: 0 0 var(--ms-gh); height: var(--ms-gh); min-height: 0; }
 .ms-modgraph > * { flex: 1 1 auto; min-height: 0; }
 .ms-graphfill { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.ms-graphfill > div { flex-wrap: wrap; column-gap: 12px !important; row-gap: 2px; }
+.ms-graphfill > div > span { white-space: nowrap; }
 .ms-graphsvg { display: block; width: 100%; height: 100%; min-height: 120px; border-radius: 6px; background: var(--m-well); box-shadow: var(--m-inset); border: 1px solid var(--m-line-soft); }
 .ms-modgraph svg { background: var(--m-well); box-shadow: var(--m-inset); border-radius: 6px; }
 /* 입력·출력 세로 미터 */
@@ -321,11 +349,12 @@
 .ms-ptog[aria-pressed='true'] { color: var(--m-text); }
 .ms-ptog[aria-pressed='true'] .led { background: radial-gradient(circle at 35% 35%, #8df5c0, var(--m-green) 60%); box-shadow: 0 0 6px rgba(var(--m-green-rgb),.55); }
 .ms-ptog.changed, .ms-psel.changed .ms-select { border-color: var(--m-amber); }
-.ms-psel { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; font-size: 11px; color: var(--m-dim); white-space: nowrap; }
+.ms-psel { position: relative; display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; font-size: 11px; color: var(--m-dim); white-space: nowrap; }
 /* 다듬기(EQ) 열은 좁아 선택 상자 이름을 화면에서만 숨긴다(읽어 주는 이름은 select 에 그대로) */
 .ms-pcols.eq .ms-psel > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ms-psel .ms-select { height: 22px; font-size: 11px; padding: 0 2px; min-width: 0; }
-.ms-modpanel.tool .ms-toolbody { max-height: 236px; overflow-y: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 8px; }
+/* 도구 본문 — 가운데 칸이 스크롤하므로 안쪽에 스크롤을 한 겹 더 두지 않는다 */
+.ms-modpanel.tool .ms-toolbody { display: flex; flex-direction: column; gap: 8px; }
 /* 둘러보기 — 화면을 어둡게 하지 않는 테두리 강조 + 말풍선(떠 있는 창 원칙의 유일한 예외) */
 .ms-tourring { position: fixed; z-index: 90; pointer-events: none; border: 2px solid var(--m-green); border-radius: 8px; box-shadow: 0 0 0 3px rgba(var(--m-green-rgb),.25); display: none; }
 .ms-tour { position: fixed; z-index: 91; width: 320px; max-width: calc(100vw - 16px); left: 8px; top: 72px; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 8px; border: 1px solid var(--m-green-dim); background: var(--m-panel-2); color: var(--m-text); box-shadow: 0 8px 24px rgba(0,0,0,.5); font-size: 12px; }

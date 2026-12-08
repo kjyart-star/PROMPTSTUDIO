@@ -74,7 +74,7 @@ describe('마스터링 화면 — 한 화면 단계적 펼침', () => {
     expect(screen.getByRole('heading', { name: '마스터링할 곡을 열어 주세요' })).toBeTruthy()
   })
 
-  it('전문 설정을 펼치면 모듈 15행, 모듈을 누르면 타임라인 바로 아래(3열 본문 앞) 패널에 열리고 떠 있는 창은 없다', () => {
+  it('전문 설정을 펼치면 모듈 15행, 모듈을 누르면 가운데 칸 맨 위 패널에 열리고 떠 있는 창은 없다', () => {
     const { container } = render(<MasteringClient />)
     fireEvent.click(proToggle())
     closeTour()
@@ -86,8 +86,8 @@ describe('마스터링 화면 — 한 화면 단계적 펼침', () => {
     // DOM 순서: 타임라인 → 패널 → 3열 본문, 가운데는 스타일 패널 그대로
     const timeline = container.querySelector('.ms-timeline')!, body = container.querySelector('.ms-body')!
     expect(timeline.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(panel.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(body.contains(panel)).toBe(false)
+    // 패널은 3열 본문의 가운데 칸 맨 위에 자리를 차지한다(다른 영역을 밀거나 덮지 않는다)
+    expect(body.querySelector('.ms-center')!.firstElementChild!.contains(panel)).toBe(true)
     expect(within(list).getByRole('button', { name: '압축(컴프레서) 설정 열기' }).closest('li')!.className).toContain('sel')
     expect(container.querySelector('.ms-win')).toBeNull()
     expect(localStorage.getItem('cm.mastering.mode.v1')).toBe('"pro"')

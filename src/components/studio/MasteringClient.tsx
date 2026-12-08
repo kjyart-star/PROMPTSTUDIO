@@ -20,7 +20,7 @@ import { useMastering, readChainLS, normalizeChain, type LibrarySong } from './m
 import {
   useUi, getEngine, cancelRef, addFiles, addLibrarySong, fetchLibrary, saveSession, loadSessionFile, exportPresetFile, importPresetFile, activate,
 } from './mastering/actions'
-import { TransportBar, TimelineStrip, WarningsBar, BottomBar, EasyMeters, type ViewCtx } from './mastering/Shell'
+import { TransportBar, TimelineStrip, DockPanel, WarningsBar, BottomBar, EasyMeters, type ViewCtx } from './mastering/Shell'
 import { StyleList, StyleCenter } from './mastering/StylePanel'
 import { ChainList, ToolList, ToolPanel, StatusLine, TOOLS, type CenterView } from './mastering/ChainList'
 import { ModulePanel } from './mastering/ModulePanel'
@@ -238,7 +238,7 @@ export function MasteringClient() {
   return (
     <div
       data-own-shortcuts
-      className="ms w-full flex flex-col"
+      className="ms ms-fit w-full flex flex-col"
       onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDropActive(true) } }}
       onDragLeave={e => { if (e.currentTarget === e.target) setDropActive(false) }}
       onDrop={e => { if (e.dataTransfer.files.length) { e.preventDefault(); setDropActive(false); addFiles(Array.from(e.dataTransfer.files)) } }}
@@ -323,7 +323,7 @@ export function MasteringClient() {
       {view === 'mixer' ? (
         <div className="ms-mixerwrap"><MixerView /></div>
       ) : (
-        <div className="ms-body">
+        <div className="ms-work"><div className="ms-body">
           {/* 왼쪽: 스타일 · (펼침) 체인 · 도구 */}
           <aside className="ms-left">
             <StyleList expanded={expanded} ctx={viewCtx} />
@@ -340,6 +340,7 @@ export function MasteringClient() {
 
           {/* 가운데 */}
           <main className="ms-center">
+            <DockPanel ctx={viewCtx} />
             {(expanded || center.kind !== 'style') && (
               <nav className="ms-crumbs" role="tablist" aria-label="가운데 패널">
                 <button type="button" role="tab" aria-selected={center.kind === 'style'} onClick={() => setCenter({ kind: 'style' })}>스타일 · 자동</button>
@@ -360,7 +361,7 @@ export function MasteringClient() {
               ? <MeterColumn engine={engine} targetLufs={target.lufs} ceiling={params.limiter.ceiling} playing={playing} />
               : <EasyMeters engine={engine} />}
           </aside>
-        </div>
+        </div></div>
       )}
 
       <BottomBar expanded={expanded} />

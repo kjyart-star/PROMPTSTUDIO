@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * 마스터링 화면의 공통 골격 — 전송 줄 · 타임라인(+ 바로 아래 도킹 모듈 패널) · 경고 줄 · 하단 줄(목표 음량·내보내기) · 쉬운 미터.
+ * 마스터링 화면의 공통 골격 — 전송 줄 · 타임라인 · 도킹 모듈 패널(가운데 칸 맨 위) · 경고 줄 · 하단 줄(목표 음량·내보내기) · 쉬운 미터.
  */
 import React, { useEffect, useRef, useState } from 'react'
 import { Play, Pause, Square, Repeat, Flag, SkipBack, Wand2, ZoomIn, ZoomOut, Volume2, VolumeX, X, Download, Save, Check, AlertTriangle, ChevronDown } from 'lucide-react'
@@ -97,14 +97,13 @@ export function TimelineStrip({ ctx }: { ctx: ViewCtx }) {
   const { loop, loopOn, peaks, processedPeaks } = useUi()
   const setUi = useUi(s => s.set)
   const [zoom, setZoom] = useState(1)
-  // 창이 높을수록 파형도 키운다(서버 렌더·낮은 창은 92)
+  // 파형 높이 — 창에 맞춘 화면(넓고 높은 창)에서는 화면 높이의 일부만 쓴다(아래 작업 영역이 먼저). 그 밖에는 92
   const [waveH, setWaveH] = useState(92)
   useEffect(() => {
     const f = () => {
-      const ms = document.querySelector<HTMLElement>('.ms')
-      const pw = ms ? ms.getBoundingClientRect().width : window.innerWidth
-      const z = ms && ms.offsetWidth ? pw / ms.offsetWidth : 1
-      setWaveH(pw < 1200 ? 92 : Math.round(Math.min(240, Math.max(92, (window.innerHeight / z - 760) * 0.5))))
+      const ms = document.querySelector<HTMLElement>('.ms.ms-fit')
+      const fit = !!ms && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1200px) and (min-height: 700px)').matches
+      setWaveH(fit ? Math.round(Math.min(200, Math.max(72, ms!.clientHeight * 0.16))) : 92)
     }
     f(); window.addEventListener('resize', f)
     return () => window.removeEventListener('resize', f)
@@ -112,7 +111,6 @@ export function TimelineStrip({ ctx }: { ctx: ViewCtx }) {
   const at = ctx.expanded ? ctx.autoTarget : null
   const autoBase = !at || at === 'volume' ? 0 : at === 'limiter.gain' ? params.limiter.gain : params.eq[at.split('.')[1] as 'lf'].gain
   return (
-    <>
     <div className="ms-timeline" data-tour="timeline">
       <div className="flex flex-wrap items-center justify-between gap-x-2 mb-1 text-[11px]">
         <span className="dim">
@@ -148,14 +146,12 @@ export function TimelineStrip({ ctx }: { ctx: ViewCtx }) {
         </div>
       )}
     </div>
-    <DockPanel ctx={ctx} />
-    </>
   )
 }
 
-// ───────────────────────── 도킹 모듈 패널(타임라인 바로 아래, 가로 전체 폭) ─────────────────────────
+// ───────────────────────── 도킹 모듈 패널(가운데 칸 맨 위 — 다른 영역을 밀거나 덮지 않는다) ─────────────────────────
 
-function DockPanel({ ctx }: { ctx: ViewCtx }) {
+export function DockPanel({ ctx }: { ctx: ViewCtx }) {
   const view = useDock(s => s.view)
   const folded = useDock(s => s.folded)
   const chain = useDock(s => s.chain)
