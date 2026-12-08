@@ -6,6 +6,9 @@ import { creditErrorResponse, spendCredits } from '@/lib/credits/suite'
 import { refundNote, settleRefund } from '@/lib/credits/refund'
 import { SUNO_COST_USD_PER_SONG, reportProviderUsage } from '@/lib/suite/provider'
 import { createStemTask, getSunoStatus, parseTaskRef } from '@/lib/suno/channel'
+import { hasServiceKey, serviceCreds, SERVICE_KEY_MISSING } from '@/lib/supabase/serviceKey'
+import { assertSafeUrl } from '@/lib/security/ssrf'
+import { MAX_AUDIO_BYTES, readCapped } from '@/lib/security/downloadHosts'
 import { takeQuota } from '@/lib/studio/usageLimit'
 import { pickStems, stemIdempotencyKey, variantIndex, type StemState } from '@/lib/studio/stem'
 
@@ -17,8 +20,10 @@ import { pickStems, stemIdempotencyKey, variantIndex, type StemState } from '@/l
  * 상태는 곡의 form.stems 에 둔다 — 새 표가 필요 없다.
  */
 
-const adminStorage = () =>
-  createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
+const adminStorage = () => {
+  const { url, key } = serviceCreds()
+  return createAdminClient(url, key)
+}
 
 async function loadOwned(historyId: string) {
   const supabase = await createClient()
@@ -37,6 +42,7 @@ async function signed(path: string) {
 
 export async function POST(request: Request) {
   try {
+    if (!hasServiceKey()) return NextResponse.json(SERVICE_KEY_MISSING, { status: 503 })
     const gate = await requireAiAccess('suno/stem')
     if (!gate.ok) return gate.response
     const body = await request.json().catch(() => ({}))
@@ -117,6 +123,7 @@ export async function POST(request: Request) {
 
 export async function GET(request: Request) {
   try {
+    if (!hasServiceKey()) return NextResponse.json(SERVICE_KEY_MISSING, { status: 503 })
     const historyId = new URL(request.url).searchParams.get('historyId') || ''
     if (!historyId) return NextResponse.json({ error: 'historyId is required' }, { status: 400 })
     const owned = await loadOwned(historyId)
@@ -161,9 +168,13 @@ export async function GET(request: Request) {
 
     const store = adminStorage().storage.from('tracks')
     const move = async (url: string, name: string) => {
-      const res = await fetch(url)
+      // 공급사가 준 주소라도 내부망 주소·과대 파일은 받지 않는다
+      const safe = await assertSafeUrl(url)
+      const res = await fetch(safe, { redirect: 'error' })
       if (!res.ok) throw new Error('download')
-      const { error } = await store.upload(`stems/${user.id}/${historyId}-${name}.mp3`, Buffer.from(await res.arrayBuffer()), { upsert: true, contentType: 'audio/mpeg' })
+      const body = await readCapped(res, MAX_AUDIO_BYTES)
+      if (!body) throw new Error('too large')
+      const { error } = await store.upload(`stems/${user.id}/${historyId}-${name}.mp3`, body, { upsert: true, contentType: 'audio/mpeg' })
       if (error) throw error
       return `stems/${user.id}/${historyId}-${name}.mp3`
     }

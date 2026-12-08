@@ -1,4 +1,7 @@
 import { NextResponse } from 'next/server'
+import { hasServiceKey, serviceCreds, SERVICE_KEY_MISSING } from '@/lib/supabase/serviceKey'
+import { assertSafeUrl } from '@/lib/security/ssrf'
+import { MAX_IMAGE_BYTES, readCapped } from '@/lib/security/downloadHosts'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { requireAiAccess } from '@/lib/auth/aiGate'
@@ -60,12 +63,18 @@ export async function GET(request: Request) {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: '로그인이 필요합니다.' }, { status: 401 })
-    const img = await fetch(src)
+    if (!hasServiceKey()) return NextResponse.json(SERVICE_KEY_MISSING, { status: 503 })
+    // 결과 주소가 내부망을 가리키거나 지나치게 큰 파일이면 받지 않는다
+    let img: Response
+    try { img = await fetch(await assertSafeUrl(src), { redirect: 'error' }) } catch { return NextResponse.json({ status: 'processing' }) }
     if (!img.ok) return NextResponse.json({ status: 'processing' })
+    const imgBody = await readCapped(img, MAX_IMAGE_BYTES)
+    if (!imgBody) return NextResponse.json({ status: 'processing' })
     const ext = (img.headers.get('content-type') || '').includes('jpeg') ? 'jpg' : 'png'
     const path = `album_art/${user.id}/${taskId.replace(/[^a-zA-Z0-9_-]/g, '_')}.${ext}`
-    const admin = createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
-    const { error } = await admin.storage.from('avatars').upload(path, Buffer.from(await img.arrayBuffer()), { upsert: true, contentType: img.headers.get('content-type') || 'image/png' })
+    const { url: sbUrl, key: sbKey } = serviceCreds()
+    const admin = createAdminClient(sbUrl, sbKey)
+    const { error } = await admin.storage.from('avatars').upload(path, imgBody, { upsert: true, contentType: img.headers.get('content-type') || 'image/png' })
     if (error) return NextResponse.json({ status: 'processing' })
     const { data: pub } = admin.storage.from('avatars').getPublicUrl(path)
     return NextResponse.json({ status: 'done', imageUrl: pub.publicUrl })

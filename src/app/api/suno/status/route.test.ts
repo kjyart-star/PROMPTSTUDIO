@@ -27,7 +27,7 @@ import { GET } from './route'
 const call = async () => (await GET(new Request('http://x/api/suno/status?taskId=T1&historyId=H1'))).json()
 
 describe('suno/status 실패 자동 환불', () => {
-  beforeEach(() => { balance = 10; refunded.clear(); refundMock.mockClear(); row = { id: 'H1', suno_task_id: 'T1', status: 'processing', form: { ledger_id: 'L1' } } })
+  beforeEach(() => { process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://sb.test'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'svc'; balance = 10; refunded.clear(); refundMock.mockClear(); row = { id: 'H1', suno_task_id: 'T1', status: 'processing', form: { ledger_id: 'L1' } } })
 
   it('실패 확정 시 환불하고 안내 문구를 준다', async () => {
     const r = await call()

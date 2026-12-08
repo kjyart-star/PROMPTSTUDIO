@@ -723,7 +723,7 @@ export async function saveToLibrary() {
     const out = await renderTrackFile(t, opts, progress)
     const rep = await measureFile(out.blob, `${t.title}.${out.ext}`, { ...opts, format: out.ext })
     busy('보관함에 올리는 중', 0.5)
-    const r = await fetch(withBase('/api/studio/mastering-upload'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ext: out.ext }) })
+    const r = await fetch(withBase('/api/studio/mastering-upload'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ext: out.ext, size: out.blob.size }) })
     if (r.status === 401) { notify('err', '로그인하면 보관함에 저장할 수 있어요. 지금은 내려받기만 돼요.'); return }
     const up = await r.json()
     if (!r.ok) throw new Error(up.error)

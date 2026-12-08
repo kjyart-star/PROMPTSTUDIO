@@ -49,12 +49,14 @@ vi.mock('@/lib/suno/channel', async () => {
 })
 globalThis.fetch = vi.fn(async () => new Response(new Uint8Array([1, 2, 3]))) as any
 
+vi.mock('@/lib/security/ssrf', () => ({ assertSafeUrl: async (u: string) => { if (u.includes('169.254')) throw new Error('internal'); return new URL(u) } }))
 import { POST, GET } from './route'
 
 const post = async () => (await POST(new Request('http://x/api/suno/stem', { method: 'POST', body: JSON.stringify({ historyId: 'h1' }) })))!
 const get = async () => (await GET(new Request('http://x/api/suno/stem?historyId=h1')))!
 
 beforeEach(() => {
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://sb.test'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'svc'
   quotaResult = null; ledger.length = 0; balance = 10; spendMock.mockClear(); refundMock.mockClear()
   row = { id: 'h1', user_id: 'u1', title: '곡', status: 'completed', audio_url: 'audio/h1.mp3', suno_task_id: 'apipass:T1', form: { suno_audio_id: 'A1' } }
   createOutcome = { ok: true, taskRef: 'apipass:S1', channel: 'apipass' }
@@ -127,6 +129,19 @@ describe('스템 분리 — 크레딧 원장 정합', () => {
     // 이미 끝난 곡을 다시 누르면 새로 빠지지 않는다
     await post()
     expect(ledger).toHaveLength(1)
+  })
+
+  it('공급사가 내부망 주소를 주면 받지 않고 환불 없이 대기로 남긴다', async () => {
+    await post()
+    statusOutcome = { ok: true, channel: 'apipass', state: 'succeeded', results: [
+      { id: 'a', type: 'instrumental', audio_url: 'http://169.254.169.254/i.mp3' }, { id: 'b', type: 'vocals', audio_url: 'https://c/v.mp3' }] }
+    expect((await (await get()).json()).status).toBe('processing')
+  })
+
+  it('서비스 키가 없으면 503', async () => {
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY
+    expect((await post()).status).toBe(503)
+    expect((await get()).status).toBe(503)
   })
 
   it('원본 곡 id 가 없으면(옛 곡·조회 실패) 돈을 받기 전에 막는다', async () => {

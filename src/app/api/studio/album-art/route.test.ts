@@ -23,12 +23,14 @@ globalThis.fetch = vi.fn(async (url: any, init?: any) => {
   return new Response('{}', { status: 404 })
 }) as any
 
+vi.mock('@/lib/security/ssrf', () => ({ assertSafeUrl: async (u: string) => { if (u.includes('169.254')) throw new Error('internal'); return new URL(u) } }))
 import { GET, POST } from './route'
 
 const post = async (body: any) => (await POST(new Request('http://x/api/studio/album-art', { method: 'POST', body: JSON.stringify(body) })))!
 const submits = () => calls.filter((c) => c.url.endsWith('/v1/ai/images'))
 
 beforeEach(() => {
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://sb.test'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'svc'
   quotaResult = null; calls.length = 0; priceMilli = 1000
   submit = { status: 200, body: { taskId: 'job:1', creditsMilli: 1000, balanceMilli: 9000 } }
 })

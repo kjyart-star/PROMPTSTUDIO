@@ -97,7 +97,7 @@ export async function quickMaster(
   const out = ck.out
   const rep = await measureFile(out.blob, `${t.title}.${out.ext}`, { ...opts, format: out.ext }, { id: 'quick', label: '간단 마스터링', lufs: ck.target.lufs, tp: opt.tp }, ck.analysis)
   onProgress('보관함에 올리는 중', 0.93)
-  const r = await fetch(withBase('/api/studio/mastering-upload'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ext: out.ext }) })
+  const r = await fetch(withBase('/api/studio/mastering-upload'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ext: out.ext, size: out.blob.size }) })
   if (r.status === 401) throw new Error('login')
   const up = await r.json()
   if (!r.ok) throw new Error(up.error || 'upload')

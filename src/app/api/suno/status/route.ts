@@ -2,6 +2,7 @@ import { NextResponse, after } from 'next/server'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { getSunoStatus } from '@/lib/suno/channel'
+import { hasServiceKey, serviceCreds, SERVICE_KEY_MISSING } from '@/lib/supabase/serviceKey'
 import { createHash } from 'node:crypto'
 import { kickFreeQueue } from '@/lib/lyricsSync/kick'
 import { isMobileUA } from '@/lib/lyricsSync/platform'
@@ -14,8 +15,7 @@ import { REFUNDED_MESSAGE, REFUND_PENDING_MESSAGE, refundFailedSong } from '@/li
  * 사용자 세션 클라이언트로는 업로드가 막힌다. 서버에서만 도는 경로이므로 서비스 키를 쓴다.
  */
 function storageClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  const { url, key } = serviceCreds()
   return createAdminClient(url, key)
 }
 
@@ -80,6 +80,7 @@ export async function GET(request: Request) {
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    if (!hasServiceKey()) return NextResponse.json(SERVICE_KEY_MISSING, { status: 503 })
 
     const { searchParams } = new URL(request.url)
     const taskId = searchParams.get('taskId')
