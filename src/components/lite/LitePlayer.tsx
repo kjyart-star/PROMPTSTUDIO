@@ -9,6 +9,7 @@ import { withCorsCacheKey, bustCorsCacheKey } from '@/lib/audio/corsUrl'
 import { CDN_ORIGINS } from '@/lib/publicTrack'
 import { handlePlayerShortcut } from '@/components/player/playerShortcuts'
 import { withBase } from '@/lib/basePath'
+import { useMediaSession } from '@/lib/audio/useMediaSession'
 import { useLite } from './LiteContext'
 import { currentLyricIdx, fmtTime, parseLyrics, shareTrack, trackArtist, trackCover } from '@/lib/lite/format'
 import type { Track } from '@/types/music'
@@ -212,77 +213,13 @@ export function AudioEngine() {
     usePlayerStore.getState()._markPlayLogged()
   }, [currentTime, track?.id, hasLoggedPlay, track])
 
-  // 잠금 화면·이어폰 컨트롤 — 미지원 브라우저는 조용히 건너뜀
-  const syncMediaState = () => {
-    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return
-    const a = audioRef.current
-    if (!a) return
-    const ms = navigator.mediaSession
-    try {
-      ms.playbackState = a.paused ? 'paused' : 'playing'
-      const d = a.duration
-      if ('setPositionState' in ms && Number.isFinite(d) && d > 0) {
-        ms.setPositionState({ duration: d, playbackRate: a.playbackRate || 1, position: Math.min(Math.max(a.currentTime || 0, 0), d) })
-      }
-    } catch {
-      /* 값이 어긋나면 브라우저가 던진다 — 무시 */
-    }
-  }
-
-  useEffect(() => {
-    if (!track || typeof navigator === 'undefined' || !('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return
-    try {
-      const cover = new URL(trackCover(track), window.location.href).href
-      const ext = (cover.split(/[?#]/)[0].split('.').pop() || '').toLowerCase()
-      const type = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'gif' ? 'image/gif' : 'image/jpeg'
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: track.title,
-        artist: trackArtist(track),
-        album: track.album?.title || 'Cookie Music',
-        artwork: [96, 128, 192, 256, 384, 512].map((n) => ({ src: cover, sizes: `${n}x${n}`, type })),
-      })
-    } catch {
-      /* 일부 브라우저는 미지원 */
-    }
-  }, [track?.id, track])
-
-  // 액션 핸들러는 한 번만 — 호출 시점에 스토어·audio 를 읽는다
-  useEffect(() => {
-    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return
-    const ms = navigator.mediaSession
-    const set = (action: MediaSessionAction, fn: MediaSessionActionHandler | null) => {
-      try { ms.setActionHandler(action, fn) } catch { /* 이 동작은 미지원 */ }
-    }
-    const jump = (t: number) => {
-      const a = audioRef.current
-      if (!a) return
-      const d = Number.isFinite(a.duration) ? a.duration : Infinity
-      const to = Math.min(Math.max(t, 0), d)
-      a.currentTime = to
-      usePlayerStore.getState().seek(to)
-      syncMediaState()
-    }
-    const register = () => {
-      set('play', () => { usePlayerStore.setState({ isPlaying: true }); audioRef.current?.play().catch(() => {}) })
-      set('pause', () => { usePlayerStore.setState({ isPlaying: false }); audioRef.current?.pause() })
-      set('nexttrack', () => advanceRef.current('next'))
-      set('previoustrack', () => advanceRef.current('prev'))
-      set('seekto', (d) => { if (typeof d.seekTime === 'number') jump(d.seekTime) })
-      // 10초 건너뛰기는 등록하지 않는다 — iOS 잠금 화면이 이전·다음 곡 버튼 대신 10초 버튼을 띄운다
-      set('seekbackward', null)
-      set('seekforward', null)
-    }
-    register()
-    // iOS 는 재생이 시작된 뒤의 등록만 잠금 화면에 반영하는 경우가 있어, 첫 재생 때 한 번만 다시 등록한다
-    // (매 재생마다 다시 등록하면 잠금 화면 컨트롤이 새로 그려지며 깜박인다)
-    const a = audioRef.current
-    const once = () => register()
-    a?.addEventListener('playing', once, { once: true })
-    return () => {
-      a?.removeEventListener('playing', once)
-      for (const act of ['play', 'pause', 'nexttrack', 'previoustrack', 'seekto', 'seekbackward', 'seekforward'] as MediaSessionAction[]) set(act, null)
-    }
-  }, [])
+  // 잠금 화면·알림창·블루투스 컨트롤 — 일반 재생기와 같은 공용 훅
+  useMediaSession(
+    audioRef,
+    track ? { title: track.title, artist: trackArtist(track), album: track.album?.title, cover: trackCover(track) } : null,
+    { next: () => advanceRef.current('next'), prev: () => advanceRef.current('prev') },
+    track?.id,
+  )
 
   // 전체 재생(가사) 화면이 열려 있고 재생 중일 때만 화면 꺼짐 방지 — 안 되는 브라우저는 조용히 건너뜀
   const immersiveOpen = usePlayerStore((s) => s.isImmersiveOpen)
@@ -316,11 +253,7 @@ export function AudioEngine() {
     <audio
       ref={audioRef}
       preload="metadata"
-      onPlay={() => { usePlayerStore.getState()._setIsPlaying(true); syncMediaState() }}
-      onLoadedMetadata={syncMediaState}
-      onDurationChange={syncMediaState}
-      onSeeked={syncMediaState}
-      onRateChange={syncMediaState}
+      onPlay={() => { usePlayerStore.getState()._setIsPlaying(true) }}
       onPlaying={(e) => {
         const el = e.currentTarget
         const tap = getSpectrumTap(el)
@@ -332,7 +265,6 @@ export function AudioEngine() {
       }}
       onPause={() => {
         if (!switchingRef.current) usePlayerStore.getState()._setIsPlaying(false)
-        syncMediaState()
       }}
       onError={(e) => {
         const el = e.currentTarget

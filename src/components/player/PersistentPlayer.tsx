@@ -19,6 +19,7 @@ import { withCorsCacheKey, bustCorsCacheKey } from '@/lib/audio/corsUrl';
 import { LpDisc } from './LpDisc';
 import { VolumeHud, ModeToast } from './VolumeControl';
 import { withBase } from '@/lib/basePath'
+import { useMediaSession } from '@/lib/audio/useMediaSession'
 import { shareTrack } from '@/lib/share/track'
 import { ShareTrackButton } from '@/components/common/ShareTrackButton'
 
@@ -372,6 +373,16 @@ export function PersistentPlayer({ hasMobileNav = false, hasSidePanel = false }:
   const displayTrack = currentTrack as any;
   const displayCoverUrl = displayTrack?.album?.cover_url || displayTrack?.image_url || withBase('/default-album.png');
   const displayCurrentTime = currentTrack ? currentTime : 0;
+
+  // 잠금 화면·알림창·블루투스 컨트롤 — 라이트 재생기와 같은 공용 훅
+  useMediaSession(
+    audioRef,
+    currentTrack && currentTrack.id !== 'dummy-1'
+      ? { title: currentTrack.title, artist: displayTrack?.album?.artist?.name || 'Suno AI', album: displayTrack?.album?.title, cover: displayCoverUrl }
+      : null,
+    { next: () => usePlayerStore.getState().next(), prev: () => usePlayerStore.getState().prev() },
+    currentTrack?.id,
+  );
   const displayDuration = currentTrack ? duration || displayTrack.duration_sec : 0;
 
   // 재생/일시정지 핸들러
