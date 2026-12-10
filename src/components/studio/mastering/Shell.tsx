@@ -140,10 +140,9 @@ export function TimelineStrip({ ctx }: { ctx: ViewCtx }) {
           autoTarget={at} autoBase={autoBase} clips={(outA ?? srcA)?.clips}
         />
       ) : (
-        <div style={{ height: waveH }} className="border border-[var(--m-line-soft)] bg-[var(--m-well)] shadow-[var(--m-inset)] rounded flex items-center justify-center gap-2">
-          <button type="button" className="ms-btn go" onClick={ctx.openLibrary}>보관함에서 고르기</button>
-          <button type="button" className="ms-btn" onClick={ctx.openFile}>파일 열기</button>
-        </div>
+        // 곡이 없을 때 여는 버튼은 아래 가운데 빈 상태(StylePanel) 한 곳에만 둔다 — 위아래 중복 제거(대표 2026-12-10)
+        <div style={{ height: waveH }} className="border border-[var(--m-line-soft)] bg-[var(--m-well)] shadow-[var(--m-inset)] rounded" />
+
       )}
     </div>
   )
