@@ -112,7 +112,10 @@ export function ArtistClient({
   const [profileName, setProfileName] = useState(artist.name || '')
   const [profileBio, setProfileBio] = useState(artist.bio)
   const [profileBanner, setProfileBanner] = useState(artist.banner_url)
-  const [profileFollowers, setProfileFollowers] = useState(artist.followers || 0)
+  // 팔로워 수·월 청취자는 서버 집계값만 쓴다(직접 입력·브라우저 저장 숫자 없음)
+  const [profileFollowers, setProfileFollowers] = useState(0)
+  const [monthlyListeners, setMonthlyListeners] = useState(0)
+  const [followBusy, setFollowBusy] = useState(false)
   const [profileHandle, setProfileHandle] = useState(artist.slug || artist.name.toLowerCase().replace(/\s+/g, ''))
   const [profileTags, setProfileTags] = useState<string[]>(['Dream', 'Dubstep', 'Doom Metal', 'K-pop', 'Ambient-POP'])
   const [profileFollowing, setProfileFollowing] = useState(0)
@@ -245,7 +248,6 @@ export function ArtistClient({
           const parsed = JSON.parse(extra)
           if (parsed.bio !== undefined) setProfileBio(parsed.bio)
           if (parsed.banner_url !== undefined) setProfileBanner(parsed.banner_url)
-          if (parsed.followers !== undefined) setProfileFollowers(parsed.followers)
           if (parsed.handle !== undefined) setProfileHandle(parsed.handle)
           if (parsed.tags !== undefined) setProfileTags(parsed.tags)
           if (parsed.following !== undefined) setProfileFollowing(parsed.following)
@@ -259,53 +261,45 @@ export function ArtistClient({
   }, [artist])
 
   useEffect(() => {
-    try {
-      const savedFollows = localStorage.getItem('profile-followed-artists')
-      if (savedFollows) {
-        const parsed = JSON.parse(savedFollows)
-        const found = parsed.some((item: any) => item.id === artist.id)
-        setIsFollowed(found)
-      }
-    } catch (e) {
-      console.error(e)
-    }
-  }, [artist])
+    let dead = false
+    fetch(`/api/follow?artistId=${encodeURIComponent(artist.id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (dead || !d) return
+        setProfileFollowers(d.followerCount || 0)
+        setIsFollowed(!!d.following)
+        setMonthlyListeners(d.monthlyListeners || 0)
+      })
+      .catch(() => {})
+    return () => { dead = true }
+  }, [artist.id])
 
   const toggleFollowArtist = async () => {
+    if (followBusy) return
+    if (!currentUserId) {
+      router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`)
+      return
+    }
+    setFollowBusy(true)
     try {
-      const savedFollowsRaw = localStorage.getItem('profile-followed-artists')
-      let parsedFollows = savedFollowsRaw ? JSON.parse(savedFollowsRaw) : []
-      const alreadyFollowed = parsedFollows.some((item: any) => item.id === artist.id)
-      
-      const nextFollowed = !alreadyFollowed
-      setIsFollowed(nextFollowed)
-      
-      setProfileFollowers(prev => nextFollowed ? prev + 1 : Math.max(0, prev - 1))
-
-      if (nextFollowed) {
-        parsedFollows.push({
-          id: artist.id,
-          name: artist.name,
-          slug: artist.slug || '',
-          avatar_url: artist.avatar_url || '',
-          bio: artist.bio || ''
-        })
+      const res = await fetch('/api/follow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ artistId: artist.id }),
+      })
+      const d = await res.json().catch(() => ({}))
+      if (res.ok) {
+        setIsFollowed(!!d.following)
+        setProfileFollowers(d.followerCount || 0)
+      } else if (res.status === 401) {
+        router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`)
       } else {
-        parsedFollows = parsedFollows.filter((item: any) => item.id !== artist.id)
+        alert(d?.error || '팔로우하지 못했어요. 잠시 뒤 다시 시도해 주세요.')
       }
-      localStorage.setItem('profile-followed-artists', JSON.stringify(parsedFollows))
-
-      const { data: { user: myUser } } = await supabase.auth.getUser()
-      if (myUser) {
-        const extraKey = `profile-extra-${myUser.id}`
-        const myExtraRaw = localStorage.getItem(extraKey)
-        let myExtra = myExtraRaw ? JSON.parse(myExtraRaw) : {}
-        let currentFollowing = myExtra.following !== undefined ? Number(myExtra.following) : 0
-        myExtra.following = nextFollowed ? currentFollowing + 1 : Math.max(0, currentFollowing - 1)
-        localStorage.setItem(extraKey, JSON.stringify(myExtra))
-      }
-    } catch (e) {
-      console.error(e)
+    } catch {
+      alert('연결이 불안정해요. 잠시 뒤 다시 시도해 주세요.')
+    } finally {
+      setFollowBusy(false)
     }
   }
 
@@ -507,6 +501,7 @@ export function ArtistClient({
               <div className="flex items-center gap-3">
                 <button 
                   onClick={toggleFollowArtist}
+                  disabled={followBusy}
                   className={`px-6 py-2.5 rounded-full text-xs font-extrabold transition-all duration-300 border backdrop-blur-sm ${
                     isFollowed 
                       ? 'bg-primary text-[#0b0c0b] border-primary' 
@@ -1016,9 +1011,11 @@ export function ArtistClient({
               {profileName}
             </h1>
 
-            <p className="text-[10px] md:text-xs font-semibold text-on-surface-variant tracking-wide">
-              {isNeonEcho ? '24,582,104 monthly listeners' : `${(artist.followers || 0).toLocaleString()} monthly listeners`}
-            </p>
+            {monthlyListeners > 0 && (
+              <p className="text-[10px] md:text-xs font-semibold text-on-surface-variant tracking-wide">
+                월 청취자 {monthlyListeners.toLocaleString()}명
+              </p>
+            )}
 
             {/* Action Row */}
             <div className="flex items-center gap-4 pt-2">
@@ -1032,6 +1029,7 @@ export function ArtistClient({
               </button>
               <button
                 onClick={toggleFollowArtist}
+                disabled={followBusy}
                 className={`px-6 py-3 rounded-full border border-white/20 font-black text-xs uppercase tracking-widest transition-all active:scale-95 cursor-pointer ${
                   isFollowed ? 'bg-white/10 text-white' : 'bg-transparent text-zinc-300 hover:border-white'
                 }`}

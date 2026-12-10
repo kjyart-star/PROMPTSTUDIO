@@ -486,8 +486,18 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
   const [profileBio, setProfileBio] = useState<string>(initialProfile?.bio || 'Welcome Dreamer... I create ambient and cinematic soundtracks.')
   const [profileTags, setProfileTags] = useState<string[]>(initialProfile?.tags || ['Dream', 'Dubstep', 'Doom Metal', 'K-pop', 'Ambient-POP'])
   const [profileBanner, setProfileBanner] = useState<string>(initialProfile?.banner_url || '')
-  const [profileFollowers, setProfileFollowers] = useState<number>(initialProfile?.followers || 0)
+  const [profileFollowers, setProfileFollowers] = useState<number>(0)
   const [profileFollowing, setProfileFollowing] = useState<number>(initialProfile?.following || 0)
+  // 팔로워 수는 서버 집계값만 보여준다(직접 입력 없음)
+  useEffect(() => {
+    if (!user?.id) return
+    let dead = false
+    fetch(`/api/follow?artistId=${encodeURIComponent(user.id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!dead && d) setProfileFollowers(d.followerCount || 0) })
+      .catch(() => {})
+    return () => { dead = true }
+  }, [user?.id])
   const [isFollowing, setIsFollowing] = useState<boolean>(false)
   const [profileHandle, setProfileHandle] = useState<string>(initialProfile?.handle || 'ostdreamer')
 
@@ -645,7 +655,6 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
   const [newChannelGenreInput, setNewChannelGenreInput] = useState('')
   const [newChannelPlays, setNewChannelPlays] = useState('0')
   const [newChannelLikes, setNewChannelLikes] = useState('0')
-  const [newChannelFollowers, setNewChannelFollowers] = useState(0)
   const [newChannelFollowing, setNewChannelFollowing] = useState(0)
 
   // Toast notifications state
@@ -714,7 +723,6 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
     setNewChannelGenreInput('')
     setNewChannelPlays('0')
     setNewChannelLikes('0')
-    setNewChannelFollowers(0)
     setNewChannelFollowing(0)
     setShowChannelModal(false)
   }
@@ -741,7 +749,6 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
           tags: newChannelTags,
           plays: newChannelPlays,
           likes: newChannelLikes,
-          followers: newChannelFollowers,
           following: newChannelFollowing
         })
       })
@@ -968,7 +975,6 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
   const [profileLikes, setProfileLikes] = useState('0')
 
   // Edit fields state
-  const [editFollowers, setEditFollowers] = useState(0)
   const [editFollowing, setEditFollowing] = useState(0)
   const [editPlays, setEditPlays] = useState('0')
   const [editLikes, setEditLikes] = useState('0')
@@ -1171,10 +1177,6 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
           setProfileBanner(profile.banner_url)
           setEditBanner(profile.banner_url)
         }
-        if (profile.followers !== undefined && profile.followers !== null) {
-          setProfileFollowers(profile.followers)
-          setEditFollowers(profile.followers)
-        }
         if (profile.following !== undefined && profile.following !== null) {
           setProfileFollowing(profile.following)
           setEditFollowing(profile.following)
@@ -1211,10 +1213,6 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
             setProfileBanner(parsed.banner_url)
             setEditBanner(parsed.banner_url)
           }
-          if (parsed.followers !== undefined) {
-            setProfileFollowers(parsed.followers)
-            setEditFollowers(parsed.followers)
-          }
           if (parsed.following !== undefined) {
             setProfileFollowing(parsed.following)
             setEditFollowing(parsed.following)
@@ -1240,7 +1238,6 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
           setEditBio(profileBio)
           setEditTags([...profileTags])
           setEditBanner(profileBanner)
-          setEditFollowers(profileFollowers)
           setEditFollowing(profileFollowing)
           setEditPlays(profilePlays)
           setEditLikes(profileLikes)
@@ -1426,7 +1423,6 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
     setEditBio(profileBio)
     setEditTags([...profileTags])
     setEditBanner(profileBanner)
-    setEditFollowers(profileFollowers)
     setEditFollowing(profileFollowing)
     setEditPlays(profilePlays)
     setEditLikes(profileLikes)
@@ -1448,7 +1444,6 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
           bio: editBio,
           tags: editTags,
           banner_url: editBanner,
-          followers: editFollowers,
           following: editFollowing,
           plays: editPlays,
           likes: editLikes,
@@ -1466,7 +1461,6 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
         bio: editBio,
         tags: editTags,
         banner_url: editBanner,
-        followers: editFollowers,
         following: editFollowing,
         plays: editPlays,
         likes: editLikes,
@@ -1477,7 +1471,6 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
       setProfileBio(editBio)
       setProfileTags(editTags)
       setProfileBanner(editBanner)
-      setProfileFollowers(editFollowers)
       setProfileFollowing(editFollowing)
       setProfilePlays(editPlays)
       setProfileLikes(editLikes)
@@ -3889,16 +3882,6 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                             />
                           </div>
                           <div className="flex flex-col gap-2">
-                            <label className="text-[11px] font-bold text-zinc-400">팔로워 수 (Followers)</label>
-                            <input 
-                              type="number" 
-                              value={newChannelFollowers}
-                              onChange={(e) => setNewChannelFollowers(Number(e.target.value))}
-                              placeholder="예: 825"
-                              className="w-full bg-zinc-900/80 border border-zinc-800/80 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-primary/50 transition-colors"
-                            />
-                          </div>
-                          <div className="flex flex-col gap-2">
                             <label className="text-[11px] font-bold text-zinc-400">팔로잉 수 (Following)</label>
                             <input 
                               type="number" 
@@ -5111,16 +5094,6 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                         value={editLikes}
                         onChange={(e) => setEditLikes(e.target.value)}
                         placeholder="예: 3.5K"
-                        className="w-full bg-zinc-900/80 border border-zinc-800/80 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-primary/50 transition-colors"
-                      />
-                    </div>
-                    <div className="flex flex-col gap-2">
-                      <label className="text-[11px] font-bold text-zinc-400">팔로워 수 (Followers)</label>
-                      <input 
-                        type="number" 
-                        value={editFollowers}
-                        onChange={(e) => setEditFollowers(Number(e.target.value))}
-                        placeholder="예: 825"
                         className="w-full bg-zinc-900/80 border border-zinc-800/80 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-primary/50 transition-colors"
                       />
                     </div>

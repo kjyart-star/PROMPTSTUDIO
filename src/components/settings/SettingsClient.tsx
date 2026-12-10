@@ -44,7 +44,6 @@ export function SettingsClient({ user }: SettingsClientProps) {
   const [editTags, setEditTags] = useState<string[]>([])
   const [editBanner, setEditBanner] = useState('')
   const [editHandle, setEditHandle] = useState('')
-  const [editFollowers, setEditFollowers] = useState(0)
   const [editFollowing, setEditFollowing] = useState(0)
   const [editPlays, setEditPlays] = useState('0')
   const [editLikes, setEditLikes] = useState('0')
@@ -101,7 +100,6 @@ export function SettingsClient({ user }: SettingsClientProps) {
         if (profile.bio !== undefined && profile.bio !== null) setEditBio(profile.bio)
         if (profile.tags !== undefined && profile.tags !== null) setEditTags(profile.tags)
         if (profile.banner_url !== undefined && profile.banner_url !== null) setEditBanner(profile.banner_url)
-        if (profile.followers !== undefined && profile.followers !== null) setEditFollowers(profile.followers)
         if (profile.following !== undefined && profile.following !== null) setEditFollowing(profile.following)
         if (profile.plays !== undefined && profile.plays !== null) setEditPlays(String(profile.plays))
         if (profile.likes !== undefined && profile.likes !== null) setEditLikes(String(profile.likes))
@@ -118,7 +116,6 @@ export function SettingsClient({ user }: SettingsClientProps) {
           if (parsed.bio !== undefined) setEditBio(parsed.bio)
           if (parsed.tags !== undefined) setEditTags(parsed.tags)
           if (parsed.banner_url !== undefined) setEditBanner(parsed.banner_url)
-          if (parsed.followers !== undefined) setEditFollowers(parsed.followers)
           if (parsed.following !== undefined) setEditFollowing(parsed.following)
           if (parsed.plays !== undefined) setEditPlays(String(parsed.plays))
           if (parsed.likes !== undefined) setEditLikes(String(parsed.likes))
@@ -190,7 +187,6 @@ export function SettingsClient({ user }: SettingsClientProps) {
           bio: editBio,
           tags: editTags,
           banner_url: editBanner,
-          followers: editFollowers,
           following: editFollowing,
           plays: Number(editPlays) || 0,
           likes: Number(editLikes) || 0,
@@ -206,7 +202,6 @@ export function SettingsClient({ user }: SettingsClientProps) {
           bio: editBio,
           tags: editTags,
           banner_url: editBanner,
-          followers: editFollowers,
           following: editFollowing,
           plays: editPlays,
           likes: editLikes,
