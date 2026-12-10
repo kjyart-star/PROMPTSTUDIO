@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { createClient } from '@supabase/supabase-js'
+import { MAKE_SLUGS, makeUrl } from '@/lib/seo/makePages'
 
 /** 쿠키뮤직 사이트맵 — 모든 주소는 정식 주소(https://cookieplay.app/music/...). 공개·완료 곡만 넣는다. */
 const ORIGIN = 'https://cookieplay.app/music'
@@ -9,6 +10,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [
     { url: ORIGIN, changeFrequency: 'daily', priority: 1 },
     { url: `${ORIGIN}/charts`, changeFrequency: 'hourly', priority: 0.9 },
+    ...MAKE_SLUGS.map((slug) => ({ url: makeUrl(slug), changeFrequency: 'monthly' as const, priority: 0.7 })),
   ]
   try {
     const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
