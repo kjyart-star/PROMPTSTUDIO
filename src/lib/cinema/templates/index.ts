@@ -20,6 +20,9 @@ import { turntable } from './turntable'
 import { hifiStack } from './hifi-stack'
 import { boombox } from './boombox'
 import { tubeRadio } from './tube-radio'
+import { makeLyricStyle } from './lyric-style'
+import { LYRIC_STYLE_SPECS } from './lyric-styles-data'
+import { PLAYER_TEMPLATES } from './players'
 
 /** 새 템플릿 = 파일 하나 + 이 배열에 한 줄 */
 export const TEMPLATES: CinemaTemplate[] = [
@@ -28,6 +31,14 @@ export const TEMPLATES: CinemaTemplate[] = [
   rainWindow, nightDrive, cafeTable, lofiDesk, glassCard, typeGrid, filmStrip,
   // 실물 레트로 기기(움직이는 부품은 코드로 실시간)
   realCassette, turntable, hifiStack, boombox, tubeRadio,
+  // 커버 플레이어(곡 하나·쇼츠에도 어울리는 「지금 재생 중」 카드)
+  ...PLAYER_TEMPLATES,
+  // 가사 스타일(서체·색·등장 모션이 제각각, 단어 하이라이트)
+  ...LYRIC_STYLE_SPECS.map(makeLyricStyle),
 ]
+
+export const SCENE_TEMPLATES = TEMPLATES.filter(t => (t.group ?? 'scene') === 'scene')
+export const PLAYER_GROUP = TEMPLATES.filter(t => t.group === 'player')
+export const LYRIC_GROUP = TEMPLATES.filter(t => t.group === 'lyric')
 
 export const getTemplate = (id: string): CinemaTemplate => TEMPLATES.find(t => t.id === id) ?? TEMPLATES[0]

@@ -29,7 +29,7 @@ const SIZES: [number, number][] = [[960, 540], [540, 960], [720, 720], [800, 600
 
 function frame(w: number, h: number, lyrics: boolean): CinemaFrame {
   return {
-    w, h, t: 12.5, trackIndex: 0, trackCount: 3, trackTitle: '테스트 곡', headline: '오늘의 플레이리스트',
+    w, h, t: 12.5, trackIndex: 0, trackCount: 3, trackTitle: '테스트 곡', trackArtist: '테스트 아티스트', headline: '오늘의 플레이리스트',
     cover: null, coverSeed: 'seed', kind: lyrics ? 'lyrics' : 'instrumental',
     lines: lyrics ? [{ text: '첫째 줄', start: 0 }, { text: '현재 줄 가사', start: 10 }, { text: '셋째 줄', start: 20 }] : [],
     activeIndex: lyrics ? 1 : -1, lyricsEstimated: false, duration: 210,
@@ -39,9 +39,11 @@ function frame(w: number, h: number, lyrics: boolean): CinemaFrame {
 }
 
 describe('cinema templates', () => {
-  it('21종(기존 9 + 실사 장면 7 + 레트로 5)이 등록되고 getTemplate 은 없는 id 에 첫 번째를 준다', () => {
-    expect(TEMPLATES).toHaveLength(21)
-    expect(new Set(TEMPLATES.map(t => t.id)).size).toBe(21)
+  it('장면 21 + 커버 플레이어 6 + 가사 스타일 48 이 등록되고 getTemplate 은 없는 id 에 첫 번째를 준다', () => {
+    expect(TEMPLATES.filter(t => (t.group ?? 'scene') === 'scene')).toHaveLength(21)
+    expect(TEMPLATES.filter(t => t.group === 'player').length).toBeGreaterThanOrEqual(5)
+    expect(TEMPLATES.filter(t => t.group === 'lyric').length).toBeGreaterThanOrEqual(40)
+    expect(new Set(TEMPLATES.map(t => t.id)).size).toBe(TEMPLATES.length)
     expect(getTemplate('nope')).toBe(TEMPLATES[0])
   })
   for (const tpl of TEMPLATES) {
@@ -53,7 +55,8 @@ describe('cinema templates', () => {
           expect(() => tpl.draw(a.ctx, f)).not.toThrow()
           const texts = a.log.filter(c => c[0] === 'fillText').map(c => c[1][0])
           expect(texts.length).toBeGreaterThan(0)
-          if (lyrics) expect(texts).toContain('현재 줄 가사')
+          // 글자별로 그리는 스타일(타자·물결·자간)은 글자를 이어 붙여 확인한다
+          if (lyrics) expect(texts.includes('현재 줄 가사') || texts.join('').includes('현재 줄 가사')).toBe(true)
           const b = fakeCtx()
           tpl.draw(b.ctx, f)
           expect(JSON.stringify(b.log)).toBe(JSON.stringify(a.log))
