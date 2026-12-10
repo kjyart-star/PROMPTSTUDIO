@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { PaidConfirm, PriceBadge } from './PaidConfirm'
 import { suiteHref } from '@/lib/basePath'
+import { ART_GENRES, ART_TEMPLATES } from '@/lib/studio/albumArtTemplates'
+import AlbumArtEditor from './AlbumArtEditor'
 
 const MAX_UPLOAD = 5 * 1024 * 1024
 
@@ -32,6 +34,10 @@ export default function AlbumArtDialog({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const dead = useRef(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const [tab, setTab] = useState<'ai' | 'editor'>('ai')
+  const [genreFilter, setGenreFilter] = useState<string>('')
+  const [templateId, setTemplateId] = useState('')
+  const [editorBase, setEditorBase] = useState<string | null>(null)
 
   useEffect(() => {
     dead.current = false
@@ -76,27 +82,57 @@ export default function AlbumArtDialog({
     }
   }
 
-  const upload = async (file: File) => {
+  /** 파일을 우리 저장소에 올리고 공개 주소를 돌려준다. 실패하면 안내 문구를 띄우고 null */
+  const uploadFile = async (file: File): Promise<string | null> => {
     setMsg('')
-    if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) { setMsg('PNG · JPG · WEBP 이미지만 올릴 수 있어요.'); return }
-    if (file.size > MAX_UPLOAD) { setMsg('5MB 이하 이미지만 올릴 수 있어요.'); return }
-    if (!userId) { setMsg('로그인이 필요해요.'); return }
+    if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) { setMsg('PNG · JPG · WEBP 이미지만 올릴 수 있어요.'); return null }
+    if (file.size > MAX_UPLOAD) { setMsg('5MB 이하 이미지만 올릴 수 있어요.'); return null }
+    if (!userId) { setMsg('로그인이 필요해요.'); return null }
     const ext = file.type.includes('png') ? 'png' : file.type.includes('webp') ? 'webp' : 'jpg'
     const supabase = createClient()
     const path = `album_art/${userId}/upload-${crypto.randomUUID()}.${ext}`
     const { error } = await supabase.storage.from('avatars').upload(path, file, { contentType: file.type })
-    if (error) { setMsg('올리지 못했어요. 잠시 뒤 다시 시도해 주세요.'); return }
+    if (error) { setMsg('올리지 못했어요. 잠시 뒤 다시 시도해 주세요.'); return null }
     const { data } = supabase.storage.from('avatars').getPublicUrl(path)
-    setResult(data.publicUrl); setPhase('done')
+    return data.publicUrl
   }
+
+  const upload = async (file: File) => {
+    const url = await uploadFile(file)
+    if (url) { setResult(url); setPhase('done') }
+  }
+
+  /** 직접 만든 표지를 올려 곡에 바로 적용한다 */
+  const applyEditor = async (file: File) => {
+    const url = await uploadFile(file)
+    if (!url) return
+    await onApply(url)
+    onClose()
+  }
+
+  const pickTemplate = (id: string) => {
+    const t = ART_TEMPLATES.find((x) => x.id === id)
+    if (!t) return
+    setTemplateId(id)
+    setPrompt(t.prompt)
+  }
+  const shownTemplates = genreFilter ? ART_TEMPLATES.filter((t) => t.genreId === genreFilter) : ART_TEMPLATES
 
   const running = phase === 'running'
   return (
-    <div role="dialog" aria-modal="true" aria-label="앨범아트" className="fixed inset-0 z-[120] flex items-center justify-center bg-black/85 p-4" onClick={() => !running && onClose()}>
-      <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl border border-[#232323] bg-[#141414] p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+    <div role="dialog" aria-modal="true" aria-label="앨범아트" className="fixed inset-0 z-[120] flex items-center justify-center bg-black/85 p-4" onClick={() => !running && tab !== 'editor' && onClose()}>
+      <div className={`w-full ${tab === 'editor' ? 'max-w-4xl' : 'max-w-lg'} max-h-[92vh] overflow-y-auto overflow-x-hidden rounded-2xl border border-[#232323] bg-[#141414] p-5 space-y-3`} onClick={(e) => e.stopPropagation()}>
         <h3 className="text-sm font-bold text-white truncate">앨범아트 · {song.title || '제목 없음'}</h3>
+        <div className="flex gap-2" role="tablist" aria-label="만드는 방법">
+          <button type="button" role="tab" aria-selected={tab === 'ai'} disabled={running} onClick={() => setTab('ai')}
+            className={`px-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer ${tab === 'ai' ? 'bg-primary/15 border-primary/60 text-primary' : 'bg-[#161616] border-[#232323] text-zinc-300'}`}>AI 그림</button>
+          <button type="button" role="tab" aria-selected={tab === 'editor'} disabled={running} onClick={() => { setEditorBase(null); setTab('editor') }}
+            className={`px-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer ${tab === 'editor' ? 'bg-primary/15 border-primary/60 text-primary' : 'bg-[#161616] border-[#232323] text-zinc-300'}`}>직접 만들기 <span className="text-emerald-400">무료</span></button>
+        </div>
 
-        {phase === 'done' && result ? (
+        {tab === 'editor' ? (
+          <AlbumArtEditor title={song.title || ''} artist={song.artist || song.artist_name || song.form?.artist || ''} initialImageUrl={editorBase} onApply={applyEditor} />
+        ) : phase === 'done' && result ? (
           <div className="space-y-3">
             <img src={result} alt="새 앨범아트" className="w-full aspect-square object-cover rounded-xl" />
             <div className="flex gap-2">
@@ -104,10 +140,32 @@ export default function AlbumArtDialog({
                 onClick={async () => { await onApply(result); onClose() }}>이 이미지로 적용</button>
               <button type="button" className="px-4 py-2 rounded-xl border border-[#262626] text-xs font-bold text-zinc-300 cursor-pointer"
                 onClick={() => { setPhase('idle'); setResult('') }}>다시 만들기 / 다른 이미지</button>
+              <button type="button" className="px-4 py-2 rounded-xl border border-[#262626] text-xs font-bold text-zinc-300 cursor-pointer"
+                onClick={() => { setEditorBase(result); setTab('editor') }}>글자 넣어 꾸미기 <span className="text-emerald-400">무료</span></button>
             </div>
           </div>
         ) : (
           <>
+            <div className="space-y-2" aria-label="템플릿">
+              <p className="text-xs font-bold text-zinc-300">장르별 템플릿 <span className="font-normal text-zinc-500">(고르면 아래 설명이 채워져요)</span></p>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" disabled={running} aria-pressed={!genreFilter} onClick={() => setGenreFilter('')}
+                  className={`px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer ${!genreFilter ? 'bg-primary/15 border-primary/60 text-primary' : 'bg-[#161616] border-[#232323] text-zinc-300'}`}>전체</button>
+                {ART_GENRES.map((g) => (
+                  <button key={g.id} type="button" disabled={running} aria-pressed={genreFilter === g.id} onClick={() => setGenreFilter(g.id)}
+                    className={`px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer ${genreFilter === g.id ? 'bg-primary/15 border-primary/60 text-primary' : 'bg-[#161616] border-[#232323] text-zinc-300'}`}>{g.label}</button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-40 overflow-y-auto overflow-x-hidden pr-1">
+                {shownTemplates.map((t) => (
+                  <button key={t.id} type="button" disabled={running} aria-pressed={templateId === t.id} onClick={() => pickTemplate(t.id)}
+                    className={`min-w-0 text-left rounded-lg border px-2.5 py-1.5 cursor-pointer ${templateId === t.id ? 'border-primary/60 bg-primary/10' : 'border-[#232323] bg-[#161616] hover:border-zinc-600'}`}>
+                    <span className="block truncate text-[12px] font-bold text-zinc-200">{t.name}</span>
+                    <span className="block truncate text-[10px] text-zinc-500">{t.genreLabel}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
             <label className="block text-xs font-bold text-zinc-300">그림 설명
               <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={4} disabled={running}
                 className="mt-1 w-full rounded-xl bg-[#0a0a0a] border border-[#1a1a1a] p-2.5 text-xs text-zinc-200 focus:outline-none focus:border-primary/60" />
