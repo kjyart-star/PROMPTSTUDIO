@@ -11,6 +11,7 @@ import { resolvePalette } from '@/lib/cinema/palettes'
 import { makeFrame, drawFrame, prepareScene } from '@/lib/cinema/frame'
 import { ASPECTS } from '@/lib/cinema/types'
 import { formatClock } from '@/lib/cinema/output'
+import { clipOf, shiftLyrics } from '@/lib/cinema/clip'
 import { loadAudioBlob, loadCoverBlob, loadSampleCoverBlob, type CTrack } from './model'
 import { SAMPLE_LINES, sampleBars } from './thumbs'
 import { EditOverlay, type AdjustPhase } from './EditOverlay'
@@ -84,7 +85,7 @@ export function CinemaPreview({ tracks, settings, index, onIndex, seekRequest, o
     const s = settingsRef.current
     if (!tr) {
       const f = makeFrame({
-        w: c.width, h: c.height, t: 7.4, trackIndex: 0, trackCount: 3, title: '여름밤의 노래', headline: s.headline, coverSeed: 'demo',
+        w: c.width, h: c.height, t: 7.4, trackIndex: 0, trackCount: 3, title: '여름밤의 노래', artist: s.artist || '쿠키뮤직', headline: s.headline, coverSeed: 'demo',
         cover: demoRef.current, kind: s.kind, lyrics: { lines: SAMPLE_LINES, mode: 'exact' }, duration: 200, bars: sampleBars(1.3), level: 0.5,
         shape: s.shape, palette: resolvePalette(s), fontStyle: s.fontStyle, lyricLines: s.lyricLines, layout: s.layouts?.[s.templateId], hits: {},
       })
@@ -93,9 +94,10 @@ export function CinemaPreview({ tracks, settings, index, onIndex, seekRequest, o
       return
     }
     const sp = L && L.id === tr.id ? L.spec.at(t) : { bars: new Float32Array(64).fill(0.08), level: 0 }
+    const clip = clipOf(s, tr.duration)
     const f = makeFrame({
-      w: c.width, h: c.height, t, trackIndex: indexRef.current, trackCount: tracksRef.current.length, title: tr.title, headline: s.headline,
-      coverSeed: tr.id + tr.title, cover: L && L.id === tr.id ? L.cover : null, kind: s.kind, lyrics: tr.lyrics, duration: tr.duration,
+      w: c.width, h: c.height, t: Math.max(0, t - clip.t0), trackIndex: indexRef.current, trackCount: tracksRef.current.length, title: tr.title, artist: s.artist, headline: s.headline,
+      coverSeed: tr.id + tr.title, cover: L && L.id === tr.id ? L.cover : null, kind: s.kind, lyrics: shiftLyrics(tr.lyrics, clip.t0), duration: clip.len,
       bars: sp.bars, level: sp.level, shape: s.shape, palette: resolvePalette(s), fontStyle: s.fontStyle, lyricLines: s.lyricLines, layout: s.layouts?.[s.templateId], hits: {},
     })
     drawFrame(ctx, s.templateId, f)
@@ -117,7 +119,8 @@ export function CinemaPreview({ tracks, settings, index, onIndex, seekRequest, o
     const buf = ac.createBuffer(2, L.channels[0].length, 48000)
     buf.copyToChannel(L.channels[0] as Float32Array<ArrayBuffer>, 0); buf.copyToChannel(L.channels[1] as Float32Array<ArrayBuffer>, 1)
     const src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination)
-    const off = Math.max(0, Math.min(offset, buf.duration - 0.05))
+    const clip = clipOf(settingsRef.current, tr.duration)
+    const off = Math.max(clip.t0, Math.min(offset < clip.t0 ? clip.t0 : offset, clip.t0 + clip.len - 0.05, buf.duration - 0.05))
     src.start(0, off)
     startRef.current = { at: ac.currentTime, offset: off }
     L.spec.reset()
@@ -164,12 +167,25 @@ export function CinemaPreview({ tracks, settings, index, onIndex, seekRequest, o
       if (srcRef.current && ac) {
         const t = startRef.current.offset + (ac.currentTime - startRef.current.at)
         posRef.current = t; setPos(t); draw(t)
+        const tr = trackRef.current
+        if (tr && settingsRef.current.mode === 'single') {
+          const clip = clipOf(settingsRef.current, tr.duration)
+          if (clip.trimmed && t >= clip.t0 + clip.len) { try { srcRef.current?.stop() } catch {}; srcRef.current = null; setPlaying(false); posRef.current = clip.t0; setPos(clip.t0); draw(clip.t0) }
+        }
       }
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [draw])
+
+  // 곡 하나 영상에서 구간을 바꾸면 구간 안으로 옮긴다
+  useEffect(() => {
+    const tr = trackRef.current; if (!tr) return
+    const clip = clipOf(settings, tr.duration)
+    if (posRef.current < clip.t0 - 0.01 || posRef.current > clip.t0 + clip.len) { posRef.current = clip.t0; setPos(clip.t0); if (srcRef.current) playFrom(clip.t0) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.mode, settings.trimStart, settings.trimLen, track?.duration])
 
   // 설정·가사가 바뀌면 멈춘 상태에서도 다시 그린다
   useEffect(() => { if (!srcRef.current) draw(posRef.current) }, [settings, track, loaded, draw, W, H])
@@ -178,9 +194,9 @@ export function CinemaPreview({ tracks, settings, index, onIndex, seekRequest, o
   const sceneText = track ? track.title + settings.headline + track.lyrics.lines.map(l => l.text).join('') : settings.headline
   useEffect(() => {
     let dead = false
-    void prepareScene(settings.templateId, sceneText, !!settings.fontStyle && settings.fontStyle !== 'auto').then(() => { if (!dead && !srcRef.current) draw(posRef.current) })
+    void prepareScene(settings.templateId, sceneText, settings.fontStyle ?? false, settings.layouts?.[settings.templateId]).then(() => { if (!dead && !srcRef.current) draw(posRef.current) })
     return () => { dead = true }
-  }, [settings.templateId, settings.fontStyle, sceneText, draw])
+  }, [settings.templateId, settings.fontStyle, settings.layouts, sceneText, draw])
 
   useEffect(() => {
     if (!seekRequest || !track) return
@@ -192,7 +208,8 @@ export function CinemaPreview({ tracks, settings, index, onIndex, seekRequest, o
 
   useEffect(() => () => { try { srcRef.current?.stop() } catch {}; void ctxRef.current?.close() }, [])
 
-  const toggle = () => { if (playing) { stop() } else playFrom(posRef.current >= (track?.duration ?? 0) - 0.3 ? 0 : posRef.current) }
+  const clipNow = clipOf(settings, track?.duration ?? 0)
+  const toggle = () => { if (playing) { stop() } else playFrom(posRef.current >= clipNow.t0 + clipNow.len - 0.3 ? clipNow.t0 : posRef.current) }
   const seek = (t: number) => { posRef.current = t; setPos(t); if (playing) playFrom(t); else draw(t) }
 
   return (
@@ -221,9 +238,9 @@ export function CinemaPreview({ tracks, settings, index, onIndex, seekRequest, o
           {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
         </button>
         <button type="button" disabled={index >= tracks.length - 1} onClick={() => onIndex(index + 1)} className="p-1.5 rounded-md hover:bg-white/10 disabled:opacity-30" aria-label="다음 곡"><SkipForward className="w-4 h-4" /></button>
-        <span className="tabular-nums w-10 text-right">{formatClock(pos)}</span>
-        <input type="range" min={0} max={Math.max(1, track?.duration ?? 1)} step={0.1} value={Math.min(pos, track?.duration ?? 1)} onChange={e => seek(Number(e.target.value))} className="flex-1 accent-emerald-400" aria-label="재생 위치" />
-        <span className="tabular-nums w-10">{formatClock(track?.duration ?? 0)}</span>
+        <span className="tabular-nums w-10 text-right">{formatClock(Math.max(0, pos - clipNow.t0))}</span>
+        <input type="range" min={clipNow.t0} max={Math.max(clipNow.t0 + 1, clipNow.t0 + clipNow.len)} step={0.1} value={Math.min(Math.max(pos, clipNow.t0), clipNow.t0 + clipNow.len)} onChange={e => seek(Number(e.target.value))} className="flex-1 accent-emerald-400" aria-label="재생 위치" />
+        <span className="tabular-nums w-10">{formatClock(clipNow.len)}</span>
       </div>
       {!full && <p className="mt-1 text-[11px] text-zinc-500">화면의 글자·커버·스펙트럼을 눌러 고르고 끌어서 옮겨요. 모서리를 끌면 크기가 바뀌어요. 실제 음원을 분석해 그리고, 미리보기 소리는 음량 맞추기 전 소리예요.</p>}
     </div>

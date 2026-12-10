@@ -24,7 +24,7 @@ describe('ElementPanel', () => {
     const { unmount } = render(<ElementPanel el="cover" adj={{}} onPatch={() => {}} onClose={() => {}} onUndo={() => {}} onRedo={() => {}} onResetTemplate={() => {}} settings={DEFAULT_SETTINGS} setSettings={() => {}} />)
     expect(screen.getByLabelText('모서리')).toBeTruthy(); unmount()
     render(<ElementPanel el="viz" adj={{}} onPatch={() => {}} onClose={() => {}} onUndo={() => {}} onRedo={() => {}} onResetTemplate={() => {}} settings={DEFAULT_SETTINGS} setSettings={() => {}} />)
-    expect((screen.getByLabelText('스펙트럼 형태 고르기') as HTMLSelectElement).options.length).toBe(16)
+    expect((screen.getByLabelText('스펙트럼 형태 고르기') as HTMLSelectElement).options.length).toBe(28)
     cleanup()
   })
 })

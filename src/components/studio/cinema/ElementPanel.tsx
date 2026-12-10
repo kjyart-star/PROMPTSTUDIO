@@ -7,10 +7,11 @@ import type { Dispatch, SetStateAction } from 'react'
 import { Undo2, Redo2, RotateCcw, X } from 'lucide-react'
 import type { ElAdjust, ElKey, FontStyle } from '@/lib/cinema/types'
 import { EL_LABEL, TEXT_ELS } from '@/lib/cinema/layout'
+import { FONT_CHOICES } from '@/lib/cinema/fontCatalog'
 import { VIZ_SHAPES } from '@/lib/cinema/viz'
 import type { FullSettings } from './model'
 
-const FONTS: [FontStyle, string][] = [['auto', '템플릿 기본'], ['serif', '명조'], ['sans', '고딕'], ['hand', '손글씨']]
+const FONTS = FONT_CHOICES as [FontStyle, string][]
 const chip = (on: boolean) => `px-2.5 py-1 rounded-lg text-xs font-semibold border ${on ? 'bg-white text-black border-white' : 'border-white/15 text-zinc-300 hover:border-white/40'}`
 
 function Slider({ label, value, min, max, step = 1, unit = '%', onChange }: { label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void }) {

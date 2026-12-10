@@ -58,7 +58,7 @@ export function TemplateThumb({ templateId, shape, palette, cover, kind, title, 
     const c = ref.current; if (!c) return
     const ctx = c.getContext('2d'); if (!ctx) return
     const f = makeFrame({
-      w: c.width, h: c.height, t: 7.4, trackIndex: 0, trackCount: 3, title: title || '곡 제목', headline: '', coverSeed: 'thumb:' + templateId,
+      w: c.width, h: c.height, t: 7.4, trackIndex: 0, trackCount: 3, title: title || '곡 제목', artist: '아티스트', headline: '', coverSeed: 'thumb:' + templateId,
       cover, kind, lyrics: { lines: SAMPLE_LINES, mode: 'exact' }, duration: 200, bars: sampleBars(1.3), level: 0.5, shape, palette,
     })
     drawFrame(ctx, templateId, f)

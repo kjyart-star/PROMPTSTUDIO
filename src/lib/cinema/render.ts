@@ -12,6 +12,7 @@ import { gainToTarget } from './loudness'
 import type { CinemaLyrics } from './lyrics'
 import { makeFrame, drawFrame, prepareScene } from './frame'
 import { avcCodecString, outputSize, videoBitrate, type ShortSide } from './output'
+import { clipOf, shiftLyrics, sliceChannels } from './clip'
 
 export interface CinemaTrackInput {
   id: string
@@ -42,6 +43,12 @@ export interface CinemaSettings {
   /** 템플릿별 요소 조정값(미리보기에서 직접 옮기고 키운 값) */
   layouts?: Record<string, Layout>
   headline: string
+  /** 화면에 넣을 아티스트 이름 */
+  artist?: string
+  /** 곡 하나 영상(쇼츠): 첫 곡에서 trimStart 부터 trimLen 초만 잘라 쓴다(trimLen 없으면 끝까지) */
+  mode?: 'playlist' | 'single'
+  trimStart?: number
+  trimLen?: number
   kind: 'lyrics' | 'instrumental'
 }
 
@@ -104,7 +111,8 @@ export async function renderCinema(o: {
   signal: AbortSignal
 }): Promise<RenderResult> {
   if (!webCodecsSupported()) throw new Error('이 브라우저는 영상 만들기를 지원하지 않아요. 최신 크롬이나 엣지에서 열어 주세요.')
-  const { tracks, settings: s, signal } = o
+  const { settings: s, signal } = o
+  const tracks = s.mode === 'single' ? o.tracks.slice(0, 1) : o.tracks
   if (!tracks.length) throw new Error('곡을 하나 이상 골라 주세요.')
   const { w, h } = outputSize(s.aspect, s.shortSide)
   const palette = resolvePalette(s)
@@ -146,7 +154,7 @@ export async function renderCinema(o: {
   aenc.configure(acfg)
 
   const { canvas, ctx } = makeCanvas(w, h)
-  const hintTotal = tracks.reduce((a, t) => a + (t.durationHint || 180), 0) * s.loops
+  const hintTotal = tracks.reduce((a, t) => { const c = clipOf(s, t.durationHint || 180); return a + (s.mode === 'single' ? c.len : (t.durationHint || 180)) }, 0) * s.loops
   let doneSec = 0
   let globalFrame = 0
   let audioSamples = 0
@@ -162,13 +170,14 @@ export async function renderCinema(o: {
       covers.set(t.id, bmp)
     }
     // 배경 사진·서체를 다 불러 둔 뒤 그린다(미리보기와 같은 화면)
-    await prepareScene(s.templateId, [s.headline, ...tracks.map(t => t.title + t.lyrics.lines.map(l => l.text).join(''))].join(''), !!s.fontStyle && s.fontStyle !== 'auto')
+    await prepareScene(s.templateId, [s.headline, ...tracks.map(t => t.title + t.lyrics.lines.map(l => l.text).join(''))].join(''), s.fontStyle ?? false, s.layouts?.[s.templateId])
     for (let loop = 0; loop < s.loops; loop++) {
       for (let ti = 0; ti < tracks.length; ti++) {
         check()
         const tr = tracks[ti]
         progress('render', doneSec / hintTotal, `${ti + 1}/${tracks.length}번째 곡 소리를 읽고 있어요…`)
-        const ch = await decodeToChannels(tr.audio)
+        let ch = await decodeToChannels(tr.audio)
+        const clip = clipOf(s, ch[0].length / SR)
         let gain = 1
         if (s.lufsTarget !== null) {
           let g = gainCache.get(tr.id)
@@ -176,6 +185,8 @@ export async function renderCinema(o: {
           gain = g.gain
         }
         if (gain !== 1) for (const c of ch) for (let i = 0; i < c.length; i++) c[i] *= gain
+        ch = sliceChannels(ch, SR, clip)
+        const lyr = shiftLyrics(tr.lyrics, clip.t0)
         const dur = ch[0].length / SR
         const nFrames = Math.max(1, Math.ceil(dur * fps))
         const audioTotal = Math.round(nFrames * SR / fps)
@@ -201,7 +212,7 @@ export async function renderCinema(o: {
           const sp = spec.at(tt)
           const frame = makeFrame({
             w, h, t: tt, trackIndex: ti, trackCount: tracks.length, title: tr.title, headline: s.headline,
-            coverSeed: tr.id + tr.title, cover, kind: s.kind, lyrics: tr.lyrics, duration: dur,
+            coverSeed: tr.id + tr.title, cover, kind: s.kind, lyrics: lyr, duration: dur, artist: s.artist,
             bars: sp.bars, level: sp.level, shape: s.shape, palette, fontStyle: s.fontStyle, lyricLines: s.lyricLines, layout: s.layouts?.[s.templateId],
           })
           drawFrame(ctx, s.templateId, frame)
