@@ -5,6 +5,8 @@ import { adminDb } from './openSwitch'
 export const QUOTAS = {
   stem: { burst: 3, burstSecs: 60, daily: 30 },
   albumArt: { burst: 6, burstSecs: 60, daily: 40 },
+  /** 곡 도구(연장·구간·스타일 바꾸기·보컬/반주 추가·MIDI) */
+  ops: { burst: 6, burstSecs: 60, daily: 60 },
 } as const
 export type QuotaFeature = keyof typeof QUOTAS
 

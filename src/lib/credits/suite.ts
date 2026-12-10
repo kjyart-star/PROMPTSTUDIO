@@ -45,6 +45,13 @@ export const CREDIT_ACTIONS = [
   'music.generate',
   'music.cover',
   'music.stem2',
+  // 2026-12-10 곡 도구(APIPASS 수노) — 단가 등록 SQL: docs/pricing/2026-12-10-suno-ops.sql
+  'music.extend',
+  'music.replace',
+  'music.remix',
+  'music.add_vocals',
+  'music.add_instrumental',
+  'music.midi',
   'studio.prompt.gpt-4o-mini',
   // o3-mini 는 generate-prompt 가 gpt-4o-mini 로 내려보내지만 워커 단가표에는 별칭 행이 따로 있다
   'studio.prompt.o3-mini',

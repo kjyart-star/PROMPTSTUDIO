@@ -74,7 +74,7 @@ export type SunoCreateOutcome =
 export type SunoFailureKind = 'config' | 'policy' | 'provider'
 
 export type SunoStatusOutcome =
-  | { ok: true; channel: SunoChannelId; state: SunoTaskState; results: SunoTrack[]; message?: string }
+  | { ok: true; channel: SunoChannelId; state: SunoTaskState; results: SunoTrack[]; message?: string; /** 풀어 둔 결과 원문(MIDI 처럼 곡이 아닌 결과용) */ raw?: unknown }
   | { ok: false; channel: SunoChannelId; message: string }
 
 /** 어느 채널을 왜 못 썼는지. 로그에만 쓴다(사용자에게는 한 문장으로 말한다). */
@@ -217,15 +217,43 @@ const apipassChannel = {
 
     const state = str(body?.data?.state) // queuing · generating · success · fail
     if (state === 'success') {
-      const raw = body?.data?.resultJson?.data
-      const list = Array.isArray(raw) ? raw : raw ? [raw] : []
-      return { ok: true, channel: 'apipass', state: 'succeeded', results: list.map(normalizeApipassTrack) }
+      const parsed = parseResultJson(body?.data?.resultJson)
+      return { ok: true, channel: 'apipass', state: 'succeeded', results: extractApipassTracks(parsed).map(normalizeApipassTrack), raw: parsed }
     }
     if (state === 'fail') {
       return { ok: true, channel: 'apipass', state: 'failed', results: [], message: str(body?.data?.failMsg) }
     }
     return { ok: true, channel: 'apipass', state: 'processing', results: [], message: state }
   },
+}
+
+/** resultJson 은 문자열로 오기도 하고 객체로 오기도 한다. */
+export function parseResultJson(value: unknown): any {
+  if (typeof value === 'string') {
+    try { return JSON.parse(value) } catch { return null }
+  }
+  return value ?? null
+}
+
+const AUDIO_EXT = /\.(mp3|wav|m4a|flac|ogg)(\?|$)/i
+
+/**
+ * 결과에서 곡 목록을 뽑는다. 생성·연장·커버는 data[] 에, 반주 추가는 resultUrls 에 담겨 온다
+ * (문자열 주소 또는 객체). 곡이 아닌 결과(MIDI 등)는 빈 목록이다.
+ */
+export function extractApipassTracks(parsed: any): any[] {
+  const data = parsed?.data
+  if (Array.isArray(data)) return data
+  if (data && typeof data === 'object' && !Array.isArray(data.instruments) && (data.audio_url || data.audioUrl)) return [data]
+  const urls = parsed?.resultUrls
+  if (Array.isArray(urls)) {
+    const objs = urls.filter((u) => u && typeof u === 'object')
+    if (objs.length) return objs
+    const strs = urls.filter((u): u is string => typeof u === 'string')
+    const image = strs.find((u) => !AUDIO_EXT.test(u)) || ''
+    return strs.filter((u) => AUDIO_EXT.test(u)).map((u) => ({ audio_url: u, image_url: image }))
+  }
+  return []
 }
 
 function normalizeApipassTrack(row: any): SunoTrack {
@@ -479,6 +507,38 @@ export async function createStemTask(parentTaskRef: string, audioId: string): Pr
     const taskId = str(body?.data?.taskId)
     if (status < 400 && Number(body?.code) === 200 && taskId) return { ok: true, taskRef: `apipass:${taskId}`, channel: 'apipass' }
     return { ok: false, message: SUNO_UNAVAILABLE_MESSAGE, attempts: [{ channel: 'apipass', reason: `${status} ${str(body?.message)}`, status, raw: sanitizeRaw(body) }], failure: 'provider' }
+  } catch (err) {
+    const reason = err instanceof ChannelError ? `${err.status || '-'} ${err.message}` : '알 수 없는 실패'
+    return { ok: false, message: SUNO_UNAVAILABLE_MESSAGE, attempts: [{ channel: 'apipass', reason, raw: err instanceof ChannelError ? err.raw : '' }], failure: 'provider' }
+  }
+}
+
+/** APIPASS 전용 작업 종류 — 연장·구간 교체·내 곡 리믹스·보컬/반주 추가·MIDI. 모델 이름 = suno/<값>. */
+export type ApipassOpModel =
+  | 'suno/extend' | 'suno/replace-section' | 'suno/cover-generate'
+  | 'suno/add-vocals' | 'suno/add-instrumental' | 'suno/midi'
+
+/**
+ * APIPASS 전용 작업 접수(채널 이중화 없음 — kie 는 이 기능이 없다). 입력은 호출하는 쪽이 문서 형식으로 만든다.
+ * 문서: https://apipass.dev/model/suno/suno_extend · _replace-section · _cover-generate · _add-vocals · _add-instrumental · _midi (2026-12-10)
+ */
+export async function createApipassOpTask(model: ApipassOpModel, input: Record<string, unknown>): Promise<SunoCreateOutcome> {
+  const cred = await providerCredential('apipass')
+  if (!cred.key || !cred.enabled) {
+    return { ok: false, message: failureMessage('config'), attempts: [{ channel: 'apipass', reason: !cred.key ? '키 없음' : '사용 꺼짐', skipped: true }], failure: 'config' }
+  }
+  try {
+    const { status, body } = await callChannel(
+      'apipass',
+      `${BASE_URL.apipass()}/jobs/createTask`,
+      { method: 'POST', headers: authHeaders(cred.key), body: JSON.stringify({ model, input }) },
+      CREATE_TIMEOUT_MS,
+    )
+    const taskId = str(body?.data?.taskId)
+    if (status < 400 && Number(body?.code) === 200 && taskId) return { ok: true, taskRef: `apipass:${taskId}`, channel: 'apipass' }
+    const attempts: SunoAttempt[] = [{ channel: 'apipass', reason: `${status} ${str(body?.message)}`, status, raw: sanitizeRaw(body) }]
+    const failure = classifyFailure(attempts)
+    return { ok: false, message: failureMessage(failure), attempts, failure }
   } catch (err) {
     const reason = err instanceof ChannelError ? `${err.status || '-'} ${err.message}` : '알 수 없는 실패'
     return { ok: false, message: SUNO_UNAVAILABLE_MESSAGE, attempts: [{ channel: 'apipass', reason, raw: err instanceof ChannelError ? err.raw : '' }], failure: 'provider' }

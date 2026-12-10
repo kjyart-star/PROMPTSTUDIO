@@ -7,6 +7,7 @@
 import { NextResponse } from 'next/server'
 import { refundNote, settleRefund } from '@/lib/credits/refund'
 import type { SunoCreateOutcome } from '@/lib/suno/channel'
+import type { CreditAction } from '@/lib/credits/suite'
 
 type Failed = Extract<SunoCreateOutcome, { ok: false }>
 
@@ -19,7 +20,7 @@ export async function handleIntakeFailure(p: {
   /** 기록에 이미 있던 form(덮어쓰지 않고 이어 붙인다) */
   form: Record<string, any>
   ledgerId: string
-  action: 'music.generate' | 'music.cover'
+  action: CreditAction
   outcome: Failed
 }): Promise<NextResponse> {
   const { outcome } = p
