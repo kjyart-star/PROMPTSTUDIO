@@ -133,4 +133,27 @@ describe('TrackMenu', () => {
       unmount()
     }
   })
+
+  describe('곡 도구 메뉴(APIPASS 수노)', () => {
+    const open = (over: any) => { const p = base({ onSunoOp: vi.fn(), onCompare: vi.fn(), ...over }); render(<TrackMenu {...p} />); fireEvent.click(screen.getByLabelText('더보기')); return p }
+
+    it('APIPASS 곡이면 연장·구간·스타일 바꾸기·반주 추가·스타일 비교가 보이고 누르면 종류를 넘긴다', () => {
+      const p = open({})
+      for (const t of ['곡 연장', '구간 다시 만들기', '스타일 바꾸기', '반주 추가', '스타일 비교 만들기']) expect(screen.getByText(t)).toBeTruthy()
+      expect(screen.queryByText('보컬 추가')).toBeNull() // 보컬 곡에는 보컬 추가가 없다
+      fireEvent.click(screen.getByText('곡 연장'))
+      expect(p.onSunoOp).toHaveBeenCalledWith('extend')
+    })
+
+    it('kie·업로드·id 없는 곡은 연장·구간·스타일 바꾸기가 숨겨진다', () => {
+      open({ item: { id: 'a', title: '곡', lyrics: '가사', status: 'completed', audio_url: 'audio/a.mp3', suno_task_id: 'kie:T', form: {} } })
+      for (const t of ['곡 연장', '구간 다시 만들기', '스타일 바꾸기']) expect(screen.queryByText(t)).toBeNull()
+    })
+
+    it('연주곡에는 보컬 추가만 보인다', () => {
+      open({ item: { id: 'a', title: '곡', lyrics: '', status: 'completed', audio_url: 'audio/a.mp3', suno_task_id: 'apipass:T', form: { suno_audio_id: 'A1', instrumentalOnly: true } } })
+      expect(screen.getByText('보컬 추가')).toBeTruthy()
+      expect(screen.queryByText('반주 추가')).toBeNull()
+    })
+  })
 })

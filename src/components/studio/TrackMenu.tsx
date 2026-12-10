@@ -7,6 +7,7 @@ import { lrcPickOf } from '@/lib/studio/lyricsOf'
 import { parseTiming, toLrc, type TimedLine } from './lrc'
 import { PriceBadge } from './PaidConfirm'
 import { stemAvailability } from '@/lib/studio/stem'
+import { OP_LABEL, opAvailable, type SunoOpKind } from '@/lib/suno/ops'
 import { createPortal } from 'react-dom'
 
 type Lang = 'KO' | 'JA' | 'EN'
@@ -60,6 +61,11 @@ export interface TrackMenuProps {
   onEditTiming: () => void
   onAlbumArt: () => void
   onStem: () => void
+  /** 곡 도구(연장·구간·스타일 바꾸기·보컬/반주 추가) — 지원하는 곡에만 메뉴가 보인다 */
+  onSunoOp?: (kind: SunoOpKind) => void
+  /** 같은 가사로 스타일 여러 개 비교 만들기 */
+  onCompare?: () => void
+  opMilli?: Partial<Record<SunoOpKind | 'compare', number | null | undefined>>
   /** 밀리크레딧 — 모르면 undefined(「유료」만 보인다) */
   artMilli?: number | null
   stemMilli?: number | null
@@ -147,6 +153,17 @@ export default function TrackMenu(p: TrackMenuProps) {
             {stemStatus === 'done' ? T.stemView[l] : stemStatus === 'processing' ? T.stemBusy[l] : T.stem[l]}
             {stemStatus === 'done' || stemStatus === 'processing' ? null : <PriceBadge milli={p.stemMilli} className="ml-auto" />}
           </button>}
+          {p.onSunoOp && (['extend', 'replace', 'remix', 'add_vocals', 'add_instrumental'] as SunoOpKind[])
+            .filter((k) => opAvailable(p.item, k)).map((k) => (
+              <button key={k} role="menuitem" className={`${row} flex items-center gap-2`} onClick={() => { p.onSunoOp!(k); close() }}>
+                {OP_LABEL[k]} <PriceBadge milli={p.opMilli?.[k]} className="ml-auto" />
+              </button>
+            ))}
+          {p.onCompare && p.item.status === 'completed' && p.item.audio_url && p.item.lyrics && (
+            <button role="menuitem" className={`${row} flex items-center gap-2`} onClick={() => { p.onCompare!(); close() }}>
+              스타일 비교 만들기 <PriceBadge milli={p.opMilli?.compare} className="ml-auto" />
+            </button>
+          )}
           <button role="menuitem" className={row} onClick={() => { p.onEditTiming(); close() }}>{T.timing[l]}</button>
           <button role="menuitem" className={row} onClick={() => { fileRef.current?.click(); close() }}>{T.lrc[l]}</button>
           {lrcPick && <button role="menuitem" className={row} onClick={() => {

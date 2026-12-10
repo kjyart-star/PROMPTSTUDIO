@@ -20,6 +20,9 @@ import { setHandoff } from './mastering/handoff'
 import LyricTimingEditor from './LyricTimingEditor'
 import AlbumArtDialog from './AlbumArtDialog'
 import StemDialog from './StemDialog'
+import SunoOpDialog from './SunoOpDialog'
+import StyleCompareDialog from './StyleCompareDialog'
+import { OP_ACTION, type SunoOpKind } from '@/lib/suno/ops'
 import { filterLibrary, isInstrumental, moveInOrder, type LibraryQuery } from './libraryFilter'
 import { MasteringClient } from './MasteringClient'
 import { WideFit } from './WideFit'
@@ -963,6 +966,8 @@ export function StudioClient({ user, canUseAi = false }: StudioClientProps) {
   const [trashCount, setTrashCount] = useState(0)
   const [artItem, setArtItem] = useState<any | null>(null)
   const [stemItem, setStemItem] = useState<any | null>(null)
+  const [opDialog, setOpDialog] = useState<{ item: any; kind: SunoOpKind } | null>(null)
+  const [compareItem, setCompareItem] = useState<any | null>(null)
   const [artMilli, setArtMilli] = useState<number | null | undefined>(undefined)
   const [libraryViewSize, setLibraryViewSize] = useState<LibraryViewSize>('medium')
 
@@ -1076,6 +1081,13 @@ export function StudioClient({ user, canUseAi = false }: StudioClientProps) {
         onStem={() => setStemItem(item)}
         artMilli={artMilli}
         stemMilli={creditPrices['music.stem2']}
+        onSunoOp={(kind) => setOpDialog({ item, kind })}
+        onCompare={() => setCompareItem(item)}
+        opMilli={{
+          extend: creditPrices[OP_ACTION.extend], replace: creditPrices[OP_ACTION.replace], remix: creditPrices[OP_ACTION.remix],
+          add_vocals: creditPrices[OP_ACTION.add_vocals], add_instrumental: creditPrices[OP_ACTION.add_instrumental],
+          compare: creditPrices['music.generate'],
+        }}
         onMove={libraryQuery.playlistId && libraryQuery.sort === 'playlist' ? (dir) => moveInPlaylist(item.id, dir) : undefined}
         onDownload={() => downloadHistoryTrack(item)}
         onDownloadWav={() => downloadStudioWav(item).catch((e) => { console.error(e); alert(e instanceof Error ? e.message : 'WAV 로 내려받지 못했습니다.') })}
@@ -3121,7 +3133,30 @@ export function StudioClient({ user, canUseAi = false }: StudioClientProps) {
         <StemDialog
           song={history.find((h: any) => h.id === stemItem.id) || stemItem}
           priceMilli={creditPrices['music.stem2']}
+          midiMilli={creditPrices['music.midi']}
           onClose={() => setStemItem(null)}
+          onChanged={() => { fetchSongHistory() }}
+          onBalance={(m) => setCreditBalance(m)}
+        />
+      )}
+
+      {opDialog && (
+        <SunoOpDialog
+          key={opDialog.kind + opDialog.item.id}
+          song={history.find((h: any) => h.id === opDialog.item.id) || opDialog.item}
+          kind={opDialog.kind}
+          priceMilli={creditPrices[OP_ACTION[opDialog.kind]]}
+          onClose={() => setOpDialog(null)}
+          onChanged={() => { fetchSongHistory() }}
+          onBalance={(m) => setCreditBalance(m)}
+        />
+      )}
+
+      {compareItem && (
+        <StyleCompareDialog
+          song={history.find((h: any) => h.id === compareItem.id) || compareItem}
+          priceMilli={creditPrices['music.generate']}
+          onClose={() => setCompareItem(null)}
           onChanged={() => { fetchSongHistory() }}
           onBalance={(m) => setCreditBalance(m)}
         />
