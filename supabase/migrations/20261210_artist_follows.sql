@@ -86,7 +86,7 @@ as $$
   where l.valid and l.suspect is null
     and l.played_at >= now() - interval '30 days'
     and s.is_published = true and s.trashed_at is null
-    and (s.user_id = p_artist or s.channel_id = p_artist);
+    and (s.user_id = p_artist or s.channel_id = p_artist::text);
 $$;
 revoke all on function public.artist_monthly_listeners(uuid) from public;
 grant execute on function public.artist_monthly_listeners(uuid) to anon, authenticated;
