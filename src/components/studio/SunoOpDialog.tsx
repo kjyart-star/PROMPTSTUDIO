@@ -18,7 +18,7 @@ const INTRO: Record<SunoOpKind, string> = {
 }
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
-const input = 'mt-1 w-full rounded-xl bg-[#0a0a0a] border border-[#1a1a1a] p-2.5 text-sm text-zinc-100 focus:outline-none focus:border-primary/60'
+const input = 'mt-1 w-full font-normal rounded-xl bg-[#0a0a0a] border border-[#1a1a1a] p-2.5 text-sm text-zinc-100 focus:outline-none focus:border-primary/60'
 
 export default function SunoOpDialog({
   song, kind, priceMilli, onClose, onChanged, onBalance,

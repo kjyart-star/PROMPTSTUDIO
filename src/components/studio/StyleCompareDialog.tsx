@@ -16,7 +16,7 @@ type Entry = {
   note?: string
 }
 
-const input = 'w-full rounded-xl bg-[#0a0a0a] border border-[#1a1a1a] p-2.5 text-sm text-zinc-100 focus:outline-none focus:border-primary/60'
+const input = 'w-full font-normal rounded-xl bg-[#0a0a0a] border border-[#1a1a1a] p-2.5 text-sm text-zinc-100 focus:outline-none focus:border-primary/60'
 
 /** 결과 곡 하나 — 비공개 저장소 경로를 재생 주소로 바꿔 보여 준다 */
 function Player({ path, label }: { path: string; label: string }) {

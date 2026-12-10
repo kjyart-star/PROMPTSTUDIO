@@ -3,7 +3,7 @@
  * 모두 APIPASS 전용이다(kie 에는 없다). 요청 모양은 문서를 그대로 따른다:
  *   https://apipass.dev/model/suno/suno_extend · _replace-section · _cover-generate · _add-vocals · _add-instrumental (2026-12-10)
  */
-import { parseTaskRef, type ApipassOpModel } from '@/lib/suno/channel'
+import type { ApipassOpModel } from '@/lib/suno/channel' // 타입만 — channel.ts 는 서버 전용이라 값으로 가져오면 브라우저 번들이 깨진다
 import { normalizeSunoModelVersion, normalizeVocalGender } from '@/lib/suno/versions'
 import type { CreditAction } from '@/lib/credits/suite'
 
@@ -93,6 +93,8 @@ export interface OpParams {
   end?: number
 }
 
+/** `apipass:xxx` → `xxx` (접두사가 없는 옛 id 는 그대로). 서버 channel.ts 의 parseTaskRef 와 같은 규칙 */
+const taskIdOf = (taskRef: string) => (/^(apipass|kie):/.test(taskRef) ? taskRef.slice(taskRef.indexOf(':') + 1) : taskRef)
 const clip = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 const round2 = (n: number) => Math.round(n * 100) / 100
 
@@ -108,7 +110,7 @@ export function buildOpInput(
   const style = clip(p.style, 1000) || clip(item.prompt, 1000)
   const negative = clip(p.negativeTags, 200) || 'none'
   const gender = normalizeVocalGender(p.vocalGender)
-  const { ref } = parseTaskRef(String(item.suno_task_id || ''))
+  const ref = taskIdOf(String(item.suno_task_id || ''))
   const audioId = String(item.form?.suno_audio_id || '')
 
   if (kind === 'extend') {
