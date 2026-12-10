@@ -23,7 +23,7 @@ export default function OutputRightsPage() {
 
       <section className={card}><h2 className="font-black text-white">제1조 회사가 하는 일</h2>
         <ul className={ul}>
-          <li>쿠키뮤직의 곡 만들기는 외부 음악 생성 서비스인 Suno를 연결해 제공하는 기능이에요.</li>
+          <li>쿠키뮤직의 곡 만들기는 외부 음악 생성 서비스인 Suno를 이용자께 연결해 드리는 <b className="text-white">중계 서비스</b>예요. 곡은 Suno에서 만들어지고, 쿠키뮤직은 요청을 전달하고 받은 곡을 보관·재생·편집하실 수 있도록 도와드려요.</li>
           <li>회사는 <b className="text-white">곡을 누가 언제 만들었는지</b>(만든 사람, 만든 날짜, 곡 고유번호)만 기록하고 보여 드려요. 곡 상세 화면과 내려받은 파일 정보에서 볼 수 있어요.</li>
           <li>회사는 만든 곡의 소유를 주장하지 않아요. 만든 곡의 권리와 이용 범위는 <a href={SOURCE_TERMS_URL} target="_blank" rel="noopener noreferrer" className={a}>Suno 이용약관</a>과 관계 법령을 따라요. 그 약관이 바뀌면 바뀐 내용이 적용돼요.</li>
         </ul></section>
