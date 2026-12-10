@@ -31,6 +31,7 @@ export default function GuidePage() {
         <ul className="mt-2 text-xs leading-relaxed space-y-1.5 list-disc pl-5 text-zinc-300">
           <li>올릴 때 두 가지에 동의해야 해요. (1) 이 곡을 올릴 권리가 나에게 있고, 사용한 AI 도구의 약관상 공개·상업 이용이 허용돼요. (2) 다른 사람의 저작물이나 목소리를 도용한 곡이 아니에요.</li>
           <li>실존 가수나 기존 곡 이름, 「커버」·「리메이크」 표기가 제목·설명에 있으면 곡이 공개되기 전에 운영팀이 확인해요(보류).</li>
+          <li>만든 곡을 어디까지 쓸 수 있는지는 <Link href="/output-rights" className="underline">만든 곡의 권리와 이용</Link>에서 볼 수 있어요.</li>
           <li>동의와 달리 권리를 침해한 곡은 내려갈 수 있고, 그 곡의 정산은 보류돼요.</li>
           <li><b className="text-white">내 곡이 허락 없이 올라와 있다면</b> <Link href="/rights" className="underline">권리 침해 신고</Link>에서 알려 주세요. 접수되면 곡을 바로 내리고 올린 분께 알려요. 올린 분은 권리를 증명해 다시 공개를 요청할 수 있어요.</li>
         </ul></section>
