@@ -138,46 +138,6 @@ export function StudioWorkspace({
             </span>
           </button>
 
-          {/* 3. 보관함 */}
-          <button
-            type="button"
-            onClick={() => { setCurrentTab('library'); onPickPlaylist?.(null) }}
-            className={`w-full px-3 py-2.5 rounded-[10px] flex items-center gap-2.5 text-xs font-bold transition-all cursor-pointer ${
-              currentTab === 'library' 
-                ? 'text-white shadow-md border border-white/20' 
-                : 'text-zinc-400 hover:text-white bg-[#14161b]/80 hover:bg-[#1c1f26] border border-white/[0.04]'
-            }`}
-            style={currentTab === 'library' ? { background: 'linear-gradient(90deg, #14b48b 0%, #289eba 50%, #3688e9 100%)' } : {}}
-          >
-            <FolderOpen className="w-4 h-4 shrink-0" />
-            <span className="truncate">보관함</span>
-            <span className="ml-auto text-[10px] font-mono text-zinc-500">{history.length}</span>
-          </button>
-          {/* 폴더(재생목록) — 새로 만들기·이름 바꾸기·삭제·곡 끌어 넣기, 곡 수 */}
-          {onPickPlaylist && folderActions && (
-            <FolderSidebar
-              folders={playlists as FolderItem[]}
-              counts={Object.fromEntries(playlists.map((pl) => [pl.id, history.filter((h: any) => h.playlist_id === pl.id).length]))}
-              activeId={currentTab === 'library' ? activePlaylistId : null}
-              onPick={onPickPlaylist}
-              total={history.length}
-              {...folderActions}
-            />
-          )}
-
-          {onOpenTrash && (
-            <button
-              type="button"
-              onClick={onOpenTrash}
-              aria-pressed={trashActive}
-              className={`ml-3 pl-2 mb-1 py-1.5 pr-2 rounded-lg flex items-center gap-2 text-[11px] font-bold cursor-pointer border-l border-white/[0.06] ${trashActive ? 'text-red-300 bg-red-500/10' : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'}`}
-            >
-              <Trash2 className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">휴지통</span>
-              <span className="ml-auto font-mono text-[10px] text-zinc-500">{trashCount}</span>
-            </button>
-          )}
-
           {/* 4. AI 커버 스튜디오 */}
           <button
             type="button"
@@ -258,6 +218,46 @@ export function StudioWorkspace({
             <span className="min-w-0 break-keep leading-snug">크리에이터 수익</span>
             {isFreeStudioTab('earnings') && <FreeBadge />}
           </button>
+
+          {/* 3. 보관함 */}
+          <button
+            type="button"
+            onClick={() => { setCurrentTab('library'); onPickPlaylist?.(null) }}
+            className={`w-full px-3 py-2.5 rounded-[10px] flex items-center gap-2.5 text-xs font-bold transition-all cursor-pointer ${
+              currentTab === 'library' 
+                ? 'text-white shadow-md border border-white/20' 
+                : 'text-zinc-400 hover:text-white bg-[#14161b]/80 hover:bg-[#1c1f26] border border-white/[0.04]'
+            }`}
+            style={currentTab === 'library' ? { background: 'linear-gradient(90deg, #14b48b 0%, #289eba 50%, #3688e9 100%)' } : {}}
+          >
+            <FolderOpen className="w-4 h-4 shrink-0" />
+            <span className="truncate">보관함</span>
+            <span className="ml-auto text-[10px] font-mono text-zinc-500">{history.length}</span>
+          </button>
+          {/* 폴더(재생목록) — 새로 만들기·이름 바꾸기·삭제·곡 끌어 넣기, 곡 수 */}
+          {onPickPlaylist && folderActions && (
+            <FolderSidebar
+              folders={playlists as FolderItem[]}
+              counts={Object.fromEntries(playlists.map((pl) => [pl.id, history.filter((h: any) => h.playlist_id === pl.id).length]))}
+              activeId={currentTab === 'library' ? activePlaylistId : null}
+              onPick={onPickPlaylist}
+              total={history.length}
+              {...folderActions}
+            />
+          )}
+
+          {onOpenTrash && (
+            <button
+              type="button"
+              onClick={onOpenTrash}
+              aria-pressed={trashActive}
+              className={`ml-3 pl-2 mb-1 py-1.5 pr-2 rounded-lg flex items-center gap-2 text-[11px] font-bold cursor-pointer border-l border-white/[0.06] ${trashActive ? 'text-red-300 bg-red-500/10' : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'}`}
+            >
+              <Trash2 className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">휴지통</span>
+              <span className="ml-auto font-mono text-[10px] text-zinc-500">{trashCount}</span>
+            </button>
+          )}
         </aside>
 
         {/* 2. Main Workspace Content Pane (프롬프트 / Suno 생성 / AI 커버 / 마스터링 / 보관함 폼이 전체 화면을 넓게 사용) */}
