@@ -7,10 +7,12 @@ import { suiteHref } from '@/lib/basePath'
 type Phase = 'idle' | 'processing' | 'done' | 'failed'
 
 export default function StemDialog({
-  song, priceMilli, onClose, onChanged, onBalance,
+  song, priceMilli, midiMilli, onClose, onChanged, onBalance,
 }: {
   song: any
   priceMilli: number | null | undefined
+  /** MIDI 받기 단가(밀리크레딧) — 모르면 undefined */
+  midiMilli?: number | null
   onClose: () => void
   /** 상태가 바뀌면(시작·완료·실패) 보관함을 다시 읽게 한다 */
   onChanged: () => void
@@ -61,6 +63,40 @@ export default function StemDialog({
     }
   }
 
+  // MIDI — 분리가 끝난 곡에서만. 상태는 서버(form.midi)에 있어 창을 닫아도 이어진다.
+  const midi0 = song.form?.midi?.status
+  const [midi, setMidi] = useState<'idle' | 'confirm' | 'processing' | 'done' | 'failed'>(midi0 === 'processing' ? 'processing' : midi0 === 'done' ? 'done' : 'idle')
+  const [midiUrl, setMidiUrl] = useState('')
+  const [midiMsg, setMidiMsg] = useState('')
+  const midiTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pollMidi = (n = 0) => {
+    midiTimer.current = setTimeout(async () => {
+      if (dead.current) return
+      try {
+        const d = await (await fetch(`/api/suno/midi?historyId=${song.id}`)).json()
+        if (d.status === 'done') { setMidiUrl(d.midiUrl); setMidi('done'); onChanged(); return }
+        if (d.status === 'failed') { setMidi('failed'); setMidiMsg(d.refunded ? 'MIDI 를 만들지 못했어요. 크레딧은 돌려드렸어요.' : 'MIDI 를 만들지 못했어요. 크레딧 환불을 처리 중이에요.'); onChanged(); return }
+      } catch { /* 다음 확인에서 다시 */ }
+      if (n > 90) { setMidiMsg('시간이 오래 걸리고 있어요. 잠시 뒤 다시 열어 확인해 주세요.'); return }
+      pollMidi(n + 1)
+    }, n === 0 ? 1500 : 4000)
+  }
+  useEffect(() => {
+    if (midi === 'processing' || midi === 'done') pollMidi()
+    return () => { if (midiTimer.current) clearTimeout(midiTimer.current) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const startMidi = async () => {
+    setMidiMsg('')
+    try {
+      const res = await fetch('/api/suno/midi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ historyId: song.id }) })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) { setMidi('failed'); setMidiMsg(res.status === 402 ? '크레딧이 모자라요. 충전한 뒤 다시 시도해 주세요.' : stemFailText(d)); return }
+      if (typeof d.balance === 'number') onBalance?.(d.balance)
+      setMidi('processing'); onChanged(); pollMidi()
+    } catch { setMidi('failed'); setMidiMsg('연결이 끊겼어요. 크레딧이 빠졌다면 자동으로 돌려드려요.') }
+  }
+
   const part = (label: string, url: string, name: string) => (
     <div className="rounded-xl border border-[#232323] bg-[#0f0f0f] p-3 space-y-2">
       <div className="flex items-center gap-2">
@@ -88,6 +124,24 @@ export default function StemDialog({
         {phase === 'done' && (urls
           ? <div className="space-y-2">{part('보컬', urls.vocals, '보컬')}{part('악기', urls.instrumental, '악기')}</div>
           : <p className="text-xs text-zinc-400">결과를 불러오는 중…</p>)}
+        {phase === 'done' && urls && (
+          <div className="rounded-xl border border-[#232323] bg-[#0f0f0f] p-3 space-y-2">
+            <p className="text-xs font-bold text-white">MIDI 로 받기</p>
+            {midi === 'idle' && <>
+              <p className="text-xs text-zinc-400">나눈 소리를 악기별 음표(MIDI 파일)로 바꿔요. 작곡 프로그램에서 열어 고칠 수 있어요.</p>
+              <button type="button" onClick={() => setMidi('confirm')} className="px-3 py-1.5 rounded-lg bg-primary text-black text-xs font-extrabold cursor-pointer">
+                MIDI 받기 <PriceBadge milli={midiMilli} className="ml-1 !bg-black/20 !text-black" />
+              </button>
+            </>}
+            {midi === 'confirm' && <PaidConfirm milli={midiMilli} what="MIDI 변환" onYes={() => { setMidi('processing'); startMidi() }} onNo={() => setMidi('idle')} />}
+            {midi === 'processing' && <p role="status" className="text-xs text-zinc-300">변환하는 중이에요… 창을 닫아도 계속 진행됩니다.</p>}
+            {midi === 'done' && (midiUrl
+              ? <a href={midiUrl} download={`${song.title || 'track'}.mid`} className="inline-block text-xs font-bold text-primary hover:underline">MIDI 내려받기</a>
+              : <p className="text-xs text-zinc-400">결과를 불러오는 중…</p>)}
+            {midi === 'failed' && <button type="button" onClick={() => { setMidi('idle'); setMidiMsg('') }} className="px-3 py-1.5 rounded-lg border border-[#262626] text-xs font-bold text-zinc-300 cursor-pointer">다시 시도</button>}
+            {midiMsg && <p role="alert" className="text-xs text-red-400">{midiMsg}</p>}
+          </div>
+        )}
         {phase === 'failed' && (
           <button type="button" onClick={() => { setPhase('idle'); setMsg('') }} className="px-4 py-2 rounded-xl border border-[#262626] text-xs font-bold text-zinc-300 cursor-pointer">다시 시도</button>
         )}

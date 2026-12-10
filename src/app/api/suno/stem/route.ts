@@ -10,7 +10,7 @@ import { hasServiceKey, serviceCreds, SERVICE_KEY_MISSING } from '@/lib/supabase
 import { assertSafeUrl } from '@/lib/security/ssrf'
 import { MAX_AUDIO_BYTES, readCapped } from '@/lib/security/downloadHosts'
 import { takeQuota } from '@/lib/studio/usageLimit'
-import { pickStems, stemIdempotencyKey, variantIndex, type StemState } from '@/lib/studio/stem'
+import { pickStems, stemAvailability, stemIdempotencyKey, variantIndex, type StemState } from '@/lib/studio/stem'
 
 /**
  * 스템 분리(보컬/악기 2트랙) — 유료(music.stem2).
@@ -131,7 +131,7 @@ export async function GET(request: Request) {
     const { supabase, user, item } = owned
     const form = (item.form && typeof item.form === 'object' ? item.form : {}) as Record<string, any>
     const st = form.stems as StemState | undefined
-    if (!st) return NextResponse.json({ status: 'none' })
+    if (!st) return NextResponse.json({ status: 'none', available: stemAvailability(item) === 'ready' })
 
     if (st.status === 'done' && st.vocals && st.instrumental) {
       return NextResponse.json({ status: 'done', vocalsUrl: await signed(st.vocals), instrumentalUrl: await signed(st.instrumental) })

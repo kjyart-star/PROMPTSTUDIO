@@ -49,8 +49,8 @@ vi.mock('@/lib/supabase/server', () => ({
 import { GET, POST } from './route'
 
 const stemmed = (o: any = {}) => ({ id: 'h1', user_id: 'u1', status: 'completed', audio_url: 'audio/a.mp3', form: { stems: { status: 'done', taskRef: 'apipass:stem1' }, ...o } })
-const post = () => POST(new Request('http://x/api/suno/midi', { method: 'POST', body: JSON.stringify({ historyId: 'h1' }) }))
-const get = () => GET(new Request('http://x/api/suno/midi?historyId=h1'))
+const post = async () => (await POST(new Request('http://x/api/suno/midi', { method: 'POST', body: JSON.stringify({ historyId: 'h1' }) })))!
+const get = async () => (await GET(new Request('http://x/api/suno/midi?historyId=h1')))!
 
 beforeEach(() => {
   rows = { h1: stemmed() }

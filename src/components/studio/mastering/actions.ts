@@ -247,6 +247,15 @@ export function addStemFiles(trackId: string, files: File[]) {
   st().updateTrack(trackId, t => ({ ...t, stems: [...t.stems, ...stems] }), 'stems')
 }
 
+/** 이미 만들어진 소리(자동 분리 결과 등)를 스템 채널로 붙인다 */
+export function addStemBlobs(trackId: string, items: { title: string; blob: Blob }[]) {
+  const stems: Stem[] = items.map(i => ({
+    id: crypto.randomUUID(), title: i.title, blob: i.blob, gain: 0, pan: 0, mute: false, solo: false, eq: { low: 0, mid: 0, high: 0 },
+  }))
+  if (!stems.length) return
+  st().updateTrack(trackId, t => ({ ...t, stems: [...t.stems, ...stems] }), 'stems')
+}
+
 // ───────────────────────── 분석 · 자동 맞춤 · 자동 마스터링 ─────────────────────────
 
 export async function autoMatch() {

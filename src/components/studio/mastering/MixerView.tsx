@@ -10,6 +10,7 @@ import { FolderOpen, X } from 'lucide-react'
 import type { SlotId } from '@/lib/mastering/dsp'
 import { useMastering, type Stem, type TrackItem } from './store'
 import { getEngine, enterStems, addStemFiles } from './actions'
+import { AutoSplit } from './AutoSplit'
 import { Knob, Fader, Led, NumField } from './controls'
 import { ModulePanel } from './ModulePanel'
 import { MODULE_LABEL } from './labels'
@@ -255,7 +256,9 @@ export function MixerView() {
           <div className="ms-mixempty">
             <div className="min-w-0">
               <p>스템(보컬·드럼·베이스·반주처럼 나뉜 파일)을 넣으면 채널이 생겨요</p>
-              <p className="dim">자동으로 나누기는 준비 중이에요.{!t && ' 곡을 먼저 불러오세요.'}</p>
+              {t?.source === 'library' && t.song?.id
+                ? <AutoSplit key={t.id} trackId={t.id} songId={t.song.id} />
+                : <p className="dim">{t ? '보관함 곡은 버튼 하나로 자동으로 나눌 수 있어요.' : '곡을 먼저 불러오세요.'}</p>}
             </div>
             <div className="flex flex-wrap items-center gap-2 flex-none">
               <button type="button" className="ms-btn" disabled={!t} onClick={() => fileRef.current?.click()}><FolderOpen className="w-3.5 h-3.5" /> 스템 파일 추가</button>
