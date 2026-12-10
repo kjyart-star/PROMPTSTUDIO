@@ -242,6 +242,7 @@ export function CreatorUploadClient({ user }: { user: { id: string } | null }) {
           {busy ? <><Loader2 className="w-4 h-4 animate-spin" />{busy}</> : <><ShieldCheck className="w-4 h-4" />올리고 자동 심사 받기</>}
         </button>
         <p className="text-[11px] text-zinc-500">올리기는 이벤트 기간에 무료예요. 공개 전에는 나만 들을 수 있어요.</p>
+        <p className="text-[11px] text-zinc-500">유통사로 발매할 때 Content ID(저작권 자동 인식) 등록은 하지 말아 주세요. 같은 곡을 쓰는 다른 분이 저작권 경고를 받을 수 있어요.</p>
       </section>
 
       {outcome && (

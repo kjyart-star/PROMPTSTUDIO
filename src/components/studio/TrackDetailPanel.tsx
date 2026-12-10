@@ -9,6 +9,7 @@ import {
 import LyricSyncButton from '@/components/lyricsSync/LyricSyncButton'
 import { hasSyncedLrc } from '@/lib/lyricsSync/publishGate'
 import { historyAudioPath } from '@/lib/studio/playQueue'
+import { TRACK_METHOD_LABEL, formatProvenanceTime, getTrackMethod, getTrackProvenance } from '@/lib/studio/trackProvenance'
 
 interface TrackDetailPanelProps {
   track: any | null
@@ -68,7 +69,7 @@ export function TrackDetailPanel({
   onTrash,
   durationSlot
 }: TrackDetailPanelProps) {
-  const [copied, setCopied] = useState<'style' | 'lyrics' | null>(null)
+  const [copied, setCopied] = useState<'style' | 'lyrics' | 'info' | null>(null)
   const [syncedIds, setSyncedIds] = useState<string[]>([])
   const [styleExpanded, setStyleExpanded] = useState(false)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -139,23 +140,35 @@ export function TrackDetailPanel({
     : ''
 
   /* 생성 메타 — 곡에 실제로 남아 있는 값만 줄로 만든다.
-     엔진·버전은 「음악 생성」에서 만든 곡에만 저장돼 있어, 없으면 그 줄을 아예 그리지 않는다. */
+     엔진·버전은 「음악 생성」에서 만든 곡에만 저장돼 있어, 없으면 그 줄을 아예 그리지 않는다.
+     곡 고유번호·만든 시각·만든 방법은 곡 데이터에서 확인되는 것만 보여 준다(결제 여부는 판별하지 않는다). */
   const engineKey = typeof track.form?.modelProvider === 'string' ? track.form.modelProvider.trim() : ''
   const engineName = engineKey ? (ENGINE_NAMES[engineKey.toLowerCase()] || engineKey) : ''
   const modelVersion = typeof track.form?.modelVersion === 'string' ? track.form.modelVersion.trim().toUpperCase() : ''
+  const provenance = getTrackProvenance(track)
+  const method = getTrackMethod(track)
+  const methodName = method ? TRACK_METHOD_LABEL[method][uiLanguage === 'KO' ? 'ko' : uiLanguage === 'JA' ? 'ja' : 'en'] : ''
+  const createdFull = provenance?.createdAt ? formatProvenanceTime(provenance.createdAt, uiLanguage) : ''
 
-  const metaRows: { key: string; label: string; value: string }[] = []
+  const metaRows: { key: string; label: string; value: string; mono?: boolean }[] = []
+  if (createdFull) {
+    metaRows.push({ key: 'created', label: t(uiLanguage, '만든 날짜·시각', '作成日時', 'Created'), value: createdFull })
+  }
+  if (methodName) {
+    metaRows.push({ key: 'method', label: t(uiLanguage, '만든 방법', '作成方法', 'Method'), value: methodName })
+  }
   if (engineName) {
     metaRows.push({ key: 'engine', label: t(uiLanguage, '생성 엔진', '生成エンジン', 'Made with'), value: engineName })
   }
   if (modelVersion) {
     metaRows.push({ key: 'model', label: t(uiLanguage, '모델 버전', 'モデルバージョン', 'Model version'), value: modelVersion })
   }
-  if (createdAt) {
-    metaRows.push({ key: 'created', label: t(uiLanguage, '만든 날짜', '作成日', 'Created'), value: createdAt })
+  if (provenance) {
+    metaRows.push({ key: 'id', label: t(uiLanguage, '곡 고유번호', '曲の固有番号', 'Track ID'), value: provenance.trackId, mono: true })
   }
+  const infoText = metaRows.map(row => `${row.label}: ${row.value}`).join('\n')
 
-  const handleCopy = async (kind: 'style' | 'lyrics', text: string) => {
+  const handleCopy = async (kind: 'style' | 'lyrics' | 'info', text: string) => {
     if (!text) return
     try {
       await navigator.clipboard.writeText(text)
@@ -167,7 +180,7 @@ export function TrackDetailPanel({
     }
   }
 
-  const copyButton = (kind: 'style' | 'lyrics', text: string) => (
+  const copyButton = (kind: 'style' | 'lyrics' | 'info', text: string) => (
     <button
       type="button"
       onClick={() => handleCopy(kind, text)}
@@ -257,6 +270,14 @@ export function TrackDetailPanel({
           )}
         </div>
 
+        {/* 발매 안내 — 내려받기 바로 아래 */}
+        <p className="text-[10px] leading-relaxed text-zinc-500 text-center break-words">
+          {t(uiLanguage,
+            '유통사로 발매할 때 Content ID(저작권 자동 인식) 등록은 하지 말아 주세요. 같은 곡을 쓰는 다른 분이 저작권 경고를 받을 수 있어요.',
+            '配信会社からリリースする際は、Content ID（著作権の自動検出）の登録はしないでください。同じ曲を使う他の方が著作権警告を受ける可能性があります。',
+            'When releasing through a distributor, please do not register Content ID (automatic copyright detection). Others who use the same track may receive copyright claims.')}
+        </p>
+
         {/* 3. 제목 + 캡션 */}
         <div className="text-center space-y-1">
           <h3 className="text-base font-black text-white break-words leading-snug">
@@ -293,14 +314,17 @@ export function TrackDetailPanel({
         {/* 정보 카드 — 무엇으로 만들었는지. 남아 있는 값이 하나도 없으면 카드째 생략한다. */}
         {metaRows.length > 0 && (
           <section className="rounded-xl bg-surface-container-lowest border border-outline-variant p-3 space-y-2">
-            <h4 className="text-[10px] font-black uppercase tracking-wider text-zinc-400">
-              {t(uiLanguage, '정보', '情報', 'Info')}
-            </h4>
+            <div className="flex items-center justify-between">
+              <h4 className="text-[10px] font-black uppercase tracking-wider text-zinc-400">
+                {t(uiLanguage, '정보', '情報', 'Info')}
+              </h4>
+              {copyButton('info', infoText)}
+            </div>
             <dl className="space-y-1.5">
               {metaRows.map(row => (
                 <div key={row.key} className="flex items-start justify-between gap-3">
                   <dt className="text-[10px] text-zinc-500 shrink-0 pt-px">{row.label}</dt>
-                  <dd className="text-[11px] font-bold text-zinc-200 text-right break-words">{row.value}</dd>
+                  <dd className={`text-[11px] font-bold text-zinc-200 text-right break-words ${row.mono ? 'font-mono font-medium text-[10px] select-all' : ''}`}>{row.value}</dd>
                 </div>
               ))}
             </dl>

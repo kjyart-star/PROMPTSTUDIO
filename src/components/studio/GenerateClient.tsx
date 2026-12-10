@@ -151,10 +151,10 @@ export function GenerateClient({
   }
 
 
-  const handleDownloadTrack = async (url: string, filename: string, imageUrl?: string) => {
+  const handleDownloadTrack = async (url: string, filename: string, imageUrl?: string, track?: any) => {
     if (!url) return
     try {
-      await downloadStudioTrack(url, filename, imageUrl)
+      await downloadStudioTrack(url, filename, imageUrl, track)
     } catch (e) {
       console.error(e)
       alert(e instanceof Error ? e.message : '다운로드에 실패했습니다.')
@@ -1236,7 +1236,7 @@ export function GenerateClient({
                           </div>
                               <button
                                 aria-label={L('다운로드', 'ダウンロード', 'Download')}
-                                onClick={() => handleDownloadTrack(track.audio_url, track.title, track.image_url)}
+                                onClick={() => handleDownloadTrack(track.audio_url, track.title, track.image_url, track)}
                                 className={iconBtn}
                                 title={L('다운로드', 'ダウンロード', 'Download')}
                               >
@@ -1315,7 +1315,7 @@ export function GenerateClient({
         isPlaying={!!detailTrack && currentTrack?.id === detailTrack.id && isPlaying}
         onPlayToggle={() => detailTrack && playListTrack(detailTrack)}
         onLikeToggle={() => detailTrack && handleLikeToggle(detailTrack)}
-        onDownload={() => detailTrack && handleDownloadTrack(detailTrack.audio_url, detailTrack.title, detailTrack.image_url)}
+        onDownload={() => detailTrack && handleDownloadTrack(detailTrack.audio_url, detailTrack.title, detailTrack.image_url, detailTrack)}
         onLoadIntoForm={() => detailTrack && handleSelectTrack(detailTrack)}
         durationSlot={detailTrack?.audio_url ? <AudioDuration url={detailTrack.audio_url} /> : null}
       />}

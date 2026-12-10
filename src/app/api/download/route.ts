@@ -3,6 +3,7 @@ import NodeID3 from 'node-id3'
 import { createClient } from '@/lib/supabase/server'
 import { assertSafeUrl } from '@/lib/security/ssrf'
 import { MAX_AUDIO_BYTES, MAX_IMAGE_BYTES, isAllowedDownloadHost, readCapped } from '@/lib/security/downloadHosts'
+import { buildTrackId3Tags, parseTrackProvenanceParams } from '@/lib/studio/trackId3'
 
 export async function GET(request: NextRequest) {
   // Require an authenticated session — this endpoint proxies server-side
@@ -49,21 +50,31 @@ export async function GET(request: NextRequest) {
     if (!capped) return NextResponse.json({ error: 'File too large' }, { status: 413 })
     let audioBuffer = capped
 
-    // 2. Fetch Image file if provided
+    // 2. 앨범 아트(있을 때만) + 곡 근거 태그(곡 고유번호·만든 시각·만든 방법, 데이터로 확인되는 값만)
+    let imageBuffer: Buffer | null = null
+    let imageMime = 'image/jpeg'
     if (imageUrl) {
       try {
         const safeImageUrl = await assertSafeUrl(imageUrl)
         if (!isAllowedDownloadHost(safeImageUrl)) throw new Error('image host not allowed')
         const imageRes = await fetch(safeImageUrl, { redirect: 'error' })
-        const imageBuffer = imageRes.ok ? await readCapped(imageRes, MAX_IMAGE_BYTES) : null
-        if (imageRes.ok && imageBuffer) {
-          const mimeType = imageRes.headers.get('Content-Type') || 'image/jpeg'
+        imageBuffer = imageRes.ok ? await readCapped(imageRes, MAX_IMAGE_BYTES) : null
+        imageMime = imageRes.headers.get('Content-Type') || 'image/jpeg'
+      } catch (imgError) {
+        console.error('Failed to embed album art:', imgError)
+        // Non-blocking: continue without image embedding if image fetch fails
+      }
+    }
 
-          // Write ID3 Tags with Album Art (APIC frame)
-          const tags = {
+    const provenance = parseTrackProvenanceParams(searchParams)
+    const provenanceTags = provenance ? buildTrackId3Tags(provenance) : null
+    if (imageBuffer || provenanceTags) {
+      try {
+        const tags = {
+          ...(imageBuffer ? {
             title: filename.replace(/\.mp3$/i, ''),
             image: {
-              mime: mimeType,
+              mime: imageMime,
               type: {
                 id: 3, // Cover (front)
                 name: 'front cover'
@@ -71,13 +82,13 @@ export async function GET(request: NextRequest) {
               description: 'Album Art',
               imageBuffer: imageBuffer
             }
-          }
-
-          audioBuffer = Buffer.from(NodeID3.write(tags, audioBuffer))
+          } : {}),
+          ...(provenanceTags ?? {}),
         }
-      } catch (imgError) {
-        console.error('Failed to embed album art:', imgError)
-        // Non-blocking: continue without image embedding if image fetch fails
+        audioBuffer = Buffer.from(NodeID3.write(tags, audioBuffer))
+      } catch (tagError) {
+        console.error('Failed to write ID3 tags:', tagError)
+        // Non-blocking: 태그를 못 넣어도 음원은 내려준다
       }
     }
 

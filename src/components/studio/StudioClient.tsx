@@ -1027,7 +1027,7 @@ export function StudioClient({ user, canUseAi = false }: StudioClientProps) {
     if (!url) return
     const filename = item.title || 'Untitled'
     try {
-      await downloadStudioTrack(url, filename, item.image_url)
+      await downloadStudioTrack(url, filename, item.image_url, item)
     } catch (e) {
       console.error(e)
       alert(e instanceof Error ? e.message : '다운로드에 실패했습니다.')
