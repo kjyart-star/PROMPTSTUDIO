@@ -270,14 +270,6 @@ export function TrackDetailPanel({
           )}
         </div>
 
-        {/* 발매 안내 — 내려받기 바로 아래 */}
-        <p className="text-[10px] leading-relaxed text-zinc-500 text-center break-words">
-          {t(uiLanguage,
-            '유통사로 발매할 때 Content ID(저작권 자동 인식) 등록은 하지 말아 주세요. 같은 곡을 쓰는 다른 분이 저작권 경고를 받을 수 있어요.',
-            '配信会社からリリースする際は、Content ID（著作権の自動検出）の登録はしないでください。同じ曲を使う他の方が著作権警告を受ける可能性があります。',
-            'When releasing through a distributor, please do not register Content ID (automatic copyright detection). Others who use the same track may receive copyright claims.')}
-        </p>
-
         {/* 3. 제목 + 캡션 */}
         <div className="text-center space-y-1">
           <h3 className="text-base font-black text-white break-words leading-snug">
