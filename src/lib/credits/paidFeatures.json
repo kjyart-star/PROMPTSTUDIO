@@ -6,9 +6,103 @@
   "deepestKrwPerCredit": 80,
   "minMultiple": 2,
   "features": [
-    { "id": "music.generate", "serviceId": "cookiemusic", "action": "music.generate", "credits": 8, "costUsd": 0.06, "failureFactor": 1.2, "storageKrw": 3 },
-    { "id": "music.cover", "serviceId": "cookiemusic", "action": "music.cover", "credits": 8, "costUsd": 0.06, "failureFactor": 1.2, "storageKrw": 3 },
-    { "id": "music.stem2", "serviceId": "cookiemusic", "action": "music.stem2", "credits": 3, "costUsd": 0.06, "failureFactor": 1.2, "storageKrw": 3, "note": "원가 미확정(apipass 표기 $0.005 / $0.06) → 큰 쪽" },
-    { "id": "image.albumart", "serviceId": "cookieplay", "action": "image.generate.gpt-image-2-5", "credits": 1, "costUsd": 0.01317, "failureFactor": 1.1, "storageKrw": 0.5, "note": "fal 1024² 보통 1장, 게이트웨이 경유" }
+    {
+      "id": "music.generate",
+      "serviceId": "cookiemusic",
+      "action": "music.generate",
+      "credits": 3,
+      "costUsd": 0.06,
+      "failureFactor": 1.2,
+      "storageKrw": 3
+    },
+    {
+      "id": "music.cover",
+      "serviceId": "cookiemusic",
+      "action": "music.cover",
+      "credits": 3,
+      "costUsd": 0.06,
+      "failureFactor": 1.2,
+      "storageKrw": 3
+    },
+    {
+      "id": "music.stem2",
+      "serviceId": "cookiemusic",
+      "action": "music.stem2",
+      "credits": 3,
+      "costUsd": 0.06,
+      "failureFactor": 1.2,
+      "storageKrw": 3,
+      "note": "원가 미확정(apipass 표기 $0.005 / $0.06) → 큰 쪽. 2026-12-10 수노 전 기능 3 CR 로 통일"
+    },
+    {
+      "id": "music.extend",
+      "serviceId": "cookiemusic",
+      "action": "music.extend",
+      "credits": 3,
+      "costUsd": 0.06,
+      "failureFactor": 1.2,
+      "storageKrw": 3,
+      "note": "곡 연장 — apipass.dev/features/suno 2026-12-10 $0.06/회"
+    },
+    {
+      "id": "music.replace",
+      "serviceId": "cookiemusic",
+      "action": "music.replace",
+      "credits": 3,
+      "costUsd": 0.06,
+      "failureFactor": 1.2,
+      "storageKrw": 3,
+      "note": "구간 다시 만들기 — apipass.dev/features/suno 2026-12-10 $0.06/회"
+    },
+    {
+      "id": "music.remix",
+      "serviceId": "cookiemusic",
+      "action": "music.remix",
+      "credits": 3,
+      "costUsd": 0.06,
+      "failureFactor": 1.2,
+      "storageKrw": 3,
+      "note": "스타일 바꾸기 — apipass.dev/features/suno 2026-12-10 $0.06/회"
+    },
+    {
+      "id": "music.add_vocals",
+      "serviceId": "cookiemusic",
+      "action": "music.add_vocals",
+      "credits": 3,
+      "costUsd": 0.06,
+      "failureFactor": 1.2,
+      "storageKrw": 3,
+      "note": "보컬 추가 — apipass.dev/features/suno 2026-12-10 $0.06/회"
+    },
+    {
+      "id": "music.add_instrumental",
+      "serviceId": "cookiemusic",
+      "action": "music.add_instrumental",
+      "credits": 3,
+      "costUsd": 0.06,
+      "failureFactor": 1.2,
+      "storageKrw": 3,
+      "note": "반주 추가 — apipass.dev/features/suno 2026-12-10 $0.06/회"
+    },
+    {
+      "id": "music.midi",
+      "serviceId": "cookiemusic",
+      "action": "music.midi",
+      "credits": 3,
+      "costUsd": 0.06,
+      "failureFactor": 1.2,
+      "storageKrw": 3,
+      "note": "MIDI 받기 — apipass.dev/features/suno 2026-12-10 $0.06/회"
+    },
+    {
+      "id": "image.albumart",
+      "serviceId": "cookieplay",
+      "action": "image.generate.gpt-image-2-5",
+      "credits": 1,
+      "costUsd": 0.01317,
+      "failureFactor": 1.1,
+      "storageKrw": 0.5,
+      "note": "fal 1024² 보통 1장, 게이트웨이 경유"
+    }
   ]
 }
