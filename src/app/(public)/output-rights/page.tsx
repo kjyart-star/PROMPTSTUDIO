@@ -21,11 +21,11 @@ export default function OutputRightsPage() {
         <p className="text-sm text-zinc-400 mt-1">쿠키뮤직에서 만든 곡의 권리와 이용 범위를 정리했어요. 개정일 {REVISED}</p>
       </header>
 
-      <section className={card}><h2 className="font-black text-white">제1조 권리와 이용 범위의 기준</h2>
+      <section className={card}><h2 className="font-black text-white">제1조 회사가 하는 일</h2>
         <ul className={ul}>
-          <li>쿠키뮤직의 곡 만들기는 외부 음악 생성 서비스인 Suno를 연결해 제공하는 기능이에요. 만든 곡의 권리, 소유, 상업적 이용 여부와 범위는 <a href={SOURCE_TERMS_URL} target="_blank" rel="noopener noreferrer" className={a}>Suno 이용약관</a>을 따라요.</li>
-          <li>회사는 만든 곡의 소유를 주장하지 않아요. 또한 회사가 곡에 대한 권리를 따로 주거나 넓혀 드리지 않아요.</li>
-          <li>Suno 이용약관이 바뀌면 그 바뀐 내용이 적용돼요. 쓰기 전에 원래 약관을 직접 확인해 주세요.</li>
+          <li>쿠키뮤직의 곡 만들기는 외부 음악 생성 서비스인 Suno를 연결해 제공하는 기능이에요.</li>
+          <li>회사는 <b className="text-white">곡을 누가 언제 만들었는지</b>(만든 사람, 만든 날짜, 곡 고유번호)만 기록하고 보여 드려요. 곡 상세 화면과 내려받은 파일 정보에서 볼 수 있어요.</li>
+          <li>회사는 만든 곡의 소유를 주장하지 않고, 곡에 대한 권리를 주거나 보장하지 않아요. 만든 곡의 권리와 이용 범위는 <a href={SOURCE_TERMS_URL} target="_blank" rel="noopener noreferrer" className={a}>Suno 이용약관</a>과 관계 법령을 따라요. 그 약관이 바뀌면 바뀐 내용이 적용돼요.</li>
         </ul></section>
 
       <section className={card}><h2 className="font-black text-white">제2조 회사에 주는 이용 허락</h2>
@@ -33,7 +33,7 @@ export default function OutputRightsPage() {
 
       <section className={card}><h2 className="font-black text-white">제3조 보증하지 않는 것과 책임</h2>
         <ul className={ul}>
-          <li>회사는 만든 곡에 저작권이 생기는지, 곡이 독창적인지, 남의 권리를 침해하지 않는지, 특정 용도(발매·수익화·광고 등)에 쓸 수 있는지를 보증하지 않아요. AI가 만든 부분에는 저작권이 생기지 않을 수 있어요.</li>
+          <li>회사는 만든 곡에 대해 아무것도 보증하지 않아요. 저작권이 생기는지, 곡이 독창적인지, 남의 권리를 침해하지 않는지, 특정 용도(발매·수익화·광고 등)에 쓸 수 있는지 모두 포함해요. AI가 만든 부분에는 저작권이 생기지 않을 수 있어요.</li>
           <li>곡을 어디에 어떻게 쓸지는 쓰는 분이 Suno 이용약관과 쓰려는 곳(음원 유통사, 영상 플랫폼)의 규정을 확인해 정해 주세요. 곡의 이용으로 생긴 다툼과 손해는 쓰는 분의 책임이에요. 다만 회사의 고의나 중대한 과실로 생긴 손해는 예외예요.</li>
         </ul></section>
 
