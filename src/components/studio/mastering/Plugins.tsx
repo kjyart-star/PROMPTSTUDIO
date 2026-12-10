@@ -1,6 +1,7 @@
 'use client'
 
 /** 인서트 슬롯별 플러그인 패널 */
+import { MS_ACCENT } from './tone'
 import React, { useEffect, useRef } from 'react'
 import {
   compCurve, eqResponseDb, saturate, softClip, MATCH_FREQS,
@@ -78,9 +79,9 @@ export function EqGraph({ eq, onChange, bare }: { eq: EqParams; onChange: (fn: (
       const y = gy(Math.max(-G_RANGE - 6, Math.min(G_RANGE + 6, db)))
       if (x === 0) g.moveTo(x, y); else g.lineTo(x, y)
     }
-    g.strokeStyle = '#2ed48a'; g.lineWidth = 2; g.stroke()
+    g.strokeStyle = MS_ACCENT; g.lineWidth = 2; g.stroke()
     g.lineTo(w, gy(0)); g.lineTo(0, gy(0)); g.closePath()
-    g.fillStyle = 'rgba(46,212,138,0.14)'; g.fill()
+    g.fillStyle = 'rgba(149,176,161,0.14)'; g.fill()
     g.lineWidth = 1
     // 핸들
     for (const b of BANDS) {
@@ -235,7 +236,7 @@ export function TransferCurve({ threshold, ratio, knee, makeup = 0 }: { threshol
       ))}
       <line x1={0} y1={S} x2={S} y2={0} stroke="#333" strokeDasharray="3 3" />
       <line x1={map(threshold)} y1={0} x2={map(threshold)} y2={S} stroke="#f59e0b" strokeOpacity={0.4} />
-      <path d={d} stroke="#2ed48a" strokeWidth={2} fill="none" />
+      <path d={d} stroke={MS_ACCENT} strokeWidth={2} fill="none" />
     </svg>
   )
 }
@@ -376,7 +377,7 @@ export function SatCurve({ drive, mode }: { drive: number; mode: SatMode }) {
   return (
     <svg width={S} height={S} className="rounded-md bg-[var(--m-well)] border border-[var(--m-line-soft)] shrink-0" aria-label="왜곡 곡선">
       <line x1={0} y1={S} x2={S} y2={0} stroke="#333" strokeDasharray="3 3" />
-      <path d={d} stroke="#2ed48a" strokeWidth={2} fill="none" />
+      <path d={d} stroke={MS_ACCENT} strokeWidth={2} fill="none" />
     </svg>
   )
 }
@@ -611,7 +612,7 @@ function MatchPanel({ p, set }: { p: ChainParams; set: Setter }) {
     <div className="flex flex-col gap-2">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[120px] rounded-md bg-[var(--m-well)] border border-[var(--m-line-soft)]" preserveAspectRatio="none" aria-label="매칭 곡선">
         {[-6, 0, 6].map(d => <line key={d} x1={0} x2={W} y1={y(d)} y2={y(d)} stroke={d === 0 ? '#2c3036' : '#222'} />)}
-        {has && <polyline points={pts} fill="none" stroke="#2ed48a" strokeWidth={2} vectorEffect="non-scaling-stroke" />}
+        {has && <polyline points={pts} fill="none" stroke={MS_ACCENT} strokeWidth={2} vectorEffect="non-scaling-stroke" />}
       </svg>
       <div className="flex flex-wrap items-center gap-3">
         <Knob label="강도" value={m.strength} min={0} max={100} def={70} step={1} unit="%" onChange={v => set(c => ({ ...c, match: { ...c.match, strength: v } }))} />
@@ -679,7 +680,7 @@ function ClipperPanel({ p, set }: { p: ChainParams; set: Setter }) {
     <div className="flex flex-wrap items-start gap-4">
       <svg width={S} height={S} className="rounded-md bg-[var(--m-well)] border border-[var(--m-line-soft)] shrink-0" aria-label="클리핑 곡선">
         <line x1={0} y1={S} x2={S} y2={0} stroke="#333" strokeDasharray="3 3" />
-        <path d={d} stroke="#2ed48a" strokeWidth={2} fill="none" />
+        <path d={d} stroke={MS_ACCENT} strokeWidth={2} fill="none" />
       </svg>
       <Knob size={48} label="스레숄드" value={c.threshold} min={-12} max={0} def={-0.5} unit="dB" onChange={v => u({ threshold: v })} />
       <Knob label="부드럽게" value={c.softness} min={0} max={100} def={40} step={1} unit="%" onChange={v => u({ softness: v })} />

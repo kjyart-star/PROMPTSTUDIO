@@ -5,6 +5,7 @@
  * 슬롯을 누르면 고정 패널에서 편집한다(한 번에 하나, 떠 있는 창 없음).
  * 스템이 없으면 믹서 영역은 작은 안내 카드로 접고, 남는 높이는 마스터 모듈 패널이 쓴다(빈 영역 없음).
  */
+import { MS_ACCENT } from './tone'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { FolderOpen, X } from 'lucide-react'
 import type { SlotId } from '@/lib/mastering/dsp'
@@ -54,7 +55,7 @@ function LevelMeter({ read, height, label }: { read: () => number[]; height: num
         for (let s = 0; s < 60; s += 1.5) {
           const segDb = -60 + s
           if (db < segDb) break
-          g.fillStyle = segDb > -1 ? '#e5484d' : segDb > -6 ? '#f0a43a' : '#2ed48a'
+          g.fillStyle = segDb > -1 ? '#e5484d' : segDb > -6 ? '#f0a43a' : MS_ACCENT
           g.fillRect(x, Y(segDb + 1.5) + 0.5, bw, Math.max(1, Y(segDb) - Y(segDb + 1.5) - 1))
         }
         if (hold[i] === undefined) { hold[i] = -90; holdT[i] = 0 }

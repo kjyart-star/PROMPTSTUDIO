@@ -6,3 +6,6 @@ export type StudioTab = (typeof STUDIO_TABS)[number]
 export function parseStudioTab(v: string | null | undefined): StudioTab | null {
   return (STUDIO_TABS as readonly string[]).includes(v ?? '') ? (v as StudioTab) : null
 }
+
+/** 듣기용 하단 재생 바가 필요 없는 작업 화면 — 마스터링·플레이리스트 영상·내 곡 올리기·수익 보기 */
+export const TABS_WITHOUT_PLAYER_BAR: readonly StudioTab[] = ['mastering', 'cinema', 'upload', 'earnings']

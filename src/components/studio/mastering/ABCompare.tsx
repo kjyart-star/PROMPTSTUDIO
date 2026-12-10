@@ -61,7 +61,7 @@ export function ABCompare({ srcBlob, outBlob, srcLufs, outLufs }: { srcBlob: Blo
           <button type="button" aria-pressed={side === 'b'} onClick={() => pick('b')} className={`px-3 py-1.5 text-xs font-bold cursor-pointer ${side === 'b' ? 'bg-primary/15 text-primary' : 'text-zinc-400'}`}>마스터링</button>
         </div>
         <label className="inline-flex items-center gap-1.5 text-[11px] text-zinc-300 cursor-pointer">
-          <input type="checkbox" checked={match} onChange={e => setMatch(e.target.checked)} className="accent-[#2ed48a]" /> 음량 맞춰 비교
+          <input type="checkbox" checked={match} onChange={e => setMatch(e.target.checked)} className="accent-[var(--m-green)]" /> 음량 맞춰 비교
         </label>
       </div>
       <p className="text-[10px] text-zinc-500">

@@ -4,6 +4,7 @@
  * 오른쪽 미터 열 — 입력/출력 피크·RMS, LUFS(모멘터리·단기·통합), 트루 피크,
  * 게인 리덕션, 스펙트럼, 상관(위상) 미터. 화면 갱신은 rAF 로 캔버스에 직접 그린다.
  */
+import { MS_ACCENT } from './tone'
 import React, { useCallback, useEffect, useRef } from 'react'
 import type { MasteringEngine } from './engine'
 import { MONO } from './controls'
@@ -19,7 +20,7 @@ const fmt = (v: number, d = 1) => (Number.isFinite(v) && v > -150 ? v.toFixed(d)
 function levelColor(db: number) {
   if (db > -1) return '#ef4444'
   if (db > -6) return '#f59e0b'
-  return '#2ed48a'
+  return MS_ACCENT
 }
 
 function setupCanvas(c: HTMLCanvasElement) {
@@ -128,7 +129,7 @@ export function MeterColumn({ engine, targetLufs, ceiling, playing }: { engine: 
           g.fillRect(x, 4, bw, h - 18)
           if (Number.isFinite(v)) {
             const over = v > tgt + 1
-            g.fillStyle = over ? '#f59e0b' : i === 2 ? '#347dd7' : '#2ed48a'
+            g.fillStyle = over ? '#f59e0b' : i === 2 ? '#347dd7' : MS_ACCENT
             g.fillRect(x, y(v), bw, h - 14 - y(v))
           }
           g.fillStyle = '#7b828b'
@@ -203,9 +204,9 @@ export function MeterColumn({ engine, targetLufs, ceiling, playing }: { engine: 
           g.strokeStyle = 'rgba(200,200,200,0.35)'; g.lineWidth = 1; g.stroke()
           path(freqPost)
           g.lineTo(w, h); g.lineTo(0, h); g.closePath()
-          g.fillStyle = 'rgba(46,212,138,0.22)'; g.fill()
+          g.fillStyle = 'rgba(149,176,161,0.22)'; g.fill()
           path(freqPost)
-          g.strokeStyle = '#2ed48a'; g.lineWidth = 1.5; g.stroke()
+          g.strokeStyle = MS_ACCENT; g.lineWidth = 1.5; g.stroke()
         }
       }
 
@@ -222,7 +223,7 @@ export function MeterColumn({ engine, targetLufs, ceiling, playing }: { engine: 
         if (on && engine.anL && engine.anR) {
           if (!tdL || tdL.length !== engine.anL.fftSize) { tdL = new Float32Array(engine.anL.fftSize); tdR = new Float32Array(engine.anR.fftSize) }
           engine.anL.getFloatTimeDomainData(tdL); engine.anR.getFloatTimeDomainData(tdR!)
-          g.fillStyle = 'rgba(46,212,138,0.55)'
+          g.fillStyle = 'rgba(149,176,161,0.55)'
           const sc = Math.min(w, h) * 0.45
           for (let i = 0; i < tdL.length; i += 2) {
             const l = tdL[i], r = tdR![i]
@@ -241,7 +242,7 @@ export function MeterColumn({ engine, targetLufs, ceiling, playing }: { engine: 
         g.fillStyle = '#3a3f46'; g.fillRect(w / 2 - 0.5, 2, 1, h - 12)
         const c = on && m ? m.correlation : 0
         const x = ((c + 1) / 2) * w
-        g.fillStyle = c < 0 ? '#ef4444' : c < 0.3 ? '#f59e0b' : '#2ed48a'
+        g.fillStyle = c < 0 ? '#ef4444' : c < 0.3 ? '#f59e0b' : MS_ACCENT
         g.fillRect(Math.min(w / 2, x), 6, Math.abs(x - w / 2), h - 20)
         g.fillStyle = '#e4e4e4'; g.fillRect(x - 1, 2, 2, h - 12)
         g.font = '9px ui-monospace, monospace'; g.fillStyle = '#7b828b'

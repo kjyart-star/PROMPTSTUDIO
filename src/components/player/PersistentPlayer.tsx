@@ -8,6 +8,7 @@ import {
   Volume2, VolumeX, Shuffle, Repeat, Mic, ListMusic, PictureInPicture2, Heart, PanelRight, Music, Maximize2, Share2
 } from 'lucide-react';
 import { usePlayerStore, hydrateVolume, hydratePlayMode } from '@/stores/playerStore';
+import { usePlayerBarStore } from '@/stores/playerBarStore';
 import { createClient } from '@/lib/supabase/client';
 import { MiniPlayerPip } from './MiniPlayerPip';
 import { ImmersivePlayer } from './ImmersivePlayer';
@@ -42,6 +43,10 @@ export function PersistentPlayer({ hasMobileNav = false, hasSidePanel = false }:
     _setGetFrequencyData,
   } = usePlayerStore();
 
+  // 듣기용이 아닌 작업 화면에서는 바만 감춘다(오디오·상태는 유지). 감춘 동안 소리가 계속 나면
+  // 끌 방법이 없으므로, 감추는 순간 재생 중이던 곡은 일시정지한다(곡·위치는 보존).
+  const barHidden = usePlayerBarStore((s) => s.hidden);
+  useEffect(() => { if (barHidden && usePlayerStore.getState().isPlaying) _setIsPlaying(false); }, [barHidden]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggleInfo = () => { if (hasSidePanel) setNowPlayingOpen(!isNowPlayingOpen); else setImmersiveOpen(true); };
   useEffect(() => { hydrateVolume(); hydratePlayMode(); }, []);
   const [isLiked, setIsLiked] = useState(false);
@@ -307,6 +312,7 @@ export function PersistentPlayer({ hasMobileNav = false, hasSidePanel = false }:
   // 전역 단축키 (유튜브·스포티파이 관례) — 키 목록은 playerShortcuts.ts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (usePlayerBarStore.getState().hidden) return; // 바를 감춘 작업 화면에서는 스페이스 등이 마스터링 재생과 겹치지 않게
       handlePlayerShortcut(e, audioRef);
     };
 
@@ -452,7 +458,7 @@ export function PersistentPlayer({ hasMobileNav = false, hasSidePanel = false }:
 
       {/* 하단 고정 플레이어 UI */}
       {/* 모바일에선 하단 내비(h-24)가 bottom-0 을 차지하므로 플레이어를 그 바로 위에 얹는다. md+ 는 내비가 없어 종전대로 bottom-0. */}
-      <footer className={`fixed left-0 w-full z-50 flex items-center justify-between px-[32px] h-24 glass-panel border-t border-outline-variant/10 ${
+      <footer data-player-bar aria-hidden={barHidden || undefined} style={barHidden ? { display: 'none' } : undefined} className={`fixed left-0 w-full z-50 flex items-center justify-between px-[32px] h-24 glass-panel border-t border-outline-variant/10 ${
         hasMobileNav ? 'bottom-24 md:bottom-0' : 'bottom-0'
       }`}>
         
@@ -756,7 +762,7 @@ export function PersistentPlayer({ hasMobileNav = false, hasSidePanel = false }:
       </footer>
 
       {/* 재생 실패 토스트 */}
-      {playbackError && (
+      {playbackError && !barHidden && (
         <div className="fixed bottom-28 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 bg-[#18181b] border border-outline-variant/10 text-on-surface text-[12px] font-black rounded-lg shadow-xl">
           <span role="status">{playbackError}</span>
         </div>

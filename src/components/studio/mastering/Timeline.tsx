@@ -6,6 +6,7 @@
  * 오토메이션 레인: 빈 곳 클릭 = 점 추가, 점 드래그 = 이동, 점 더블클릭 = 삭제.
  * 확대하면 이 영역만 가로로 스크롤된다.
  */
+import { MS_WAVE_FILL } from './tone'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { evalAuto, fadeShape, type AutoPoint, type AutoTarget, type EditParams } from '@/lib/mastering/dsp'
 import type { ClipEvent } from '@/lib/mastering/analyze'
@@ -104,7 +105,7 @@ export function Timeline({
       }
       // 전후 겹침: 원본은 뒤에 희미한 회색, 처리본은 앞에 선명한 녹색
       if (peaks) drawPeaks(peaks, processedPeaks ? 'rgba(170,175,182,0.32)' : 'rgba(170,175,182,0.6)')
-      if (processedPeaks) drawPeaks(processedPeaks, 'rgba(46,212,138,0.85)')
+      if (processedPeaks) drawPeaks(processedPeaks, MS_WAVE_FILL)
       if (duration > 0) {
         const X = (t: number) => (t / duration) * w
         // 잘라 낼 앞뒤는 어둡게

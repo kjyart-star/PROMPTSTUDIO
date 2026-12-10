@@ -14,9 +14,9 @@
   --m-text: #e2e4e7;
   --m-dim: #9aa0a8;
   --m-faint: #8b929b;
-  --m-green: #2ed48a;
-  --m-green-dim: var(--cm-studio-accent, #0c9965);
-  --m-green-rgb: 46,212,138;
+  --m-green: #95b0a1; /* 세이지(차분한 녹색) — 파형만 tone.ts 의 MS_WAVE 로 선명한 녹색 유지 */
+  --m-green-dim: #5f7d6e;
+  --m-green-rgb: 149,176,161;
   --m-hl: rgba(255,255,255,.045);
   --m-shade: rgba(0,0,0,.55);
   --m-bevel: inset 0 1px 0 var(--m-hl), inset 0 -1px 0 var(--m-shade), 0 1px 2px rgba(0,0,0,.45);
@@ -86,8 +86,8 @@
 .ms-btn:hover { background: var(--m-key-hi); }
 .ms-btn:active { box-shadow: inset 0 2px 4px rgba(0,0,0,.7); background: var(--m-raise); }
 .ms-btn:disabled { opacity: .4; }
-.ms-btn.go { background: linear-gradient(180deg,#12a86f,#0a7a51); border-color: #0a7a51; color: #fff; }
-.ms-btn.go:hover { background: linear-gradient(180deg,#16b97b,#0c8a5c); }
+.ms-btn.go { background: linear-gradient(180deg,#58766a,#4a6558); border-color: #4a6558; color: #fff; }
+.ms-btn.go:hover { background: linear-gradient(180deg,#628175,#52705f); }
 .ms-btn.changed { border-color: var(--m-amber); }
 .ms-select { height: 28px; max-width: 100%; border-radius: 4px; background: var(--m-panel-2); border: 1px solid #30353b; box-shadow: var(--m-bevel); color: var(--m-text); font-size: 12px; padding: 0 6px; }
 .ms-input { height: 28px; border-radius: 4px; background: var(--m-well); box-shadow: var(--m-inset); border: 1px solid var(--m-line-soft); color: var(--m-text); font-size: 12px; padding: 0 6px; outline: none; }
@@ -187,7 +187,7 @@
 .ms-mod.drag { outline: 1px dashed var(--m-green); }
 .ms-mod.off .name { opacity: .5; }
 .ms-mod .led { width: 12px; height: 12px; border-radius: 50%; flex: none; background: radial-gradient(circle at 35% 35%, #3a3f46, #1e2125); border: 0; box-shadow: inset 0 1px 2px rgba(0,0,0,.8); }
-.ms-mod .led[aria-pressed='true'] { background: radial-gradient(circle at 35% 35%, #8df5c0, var(--m-green) 60%); border: 0; box-shadow: 0 0 6px rgba(var(--m-green-rgb),.55); }
+.ms-mod .led[aria-pressed='true'] { background: radial-gradient(circle at 35% 35%, #c3d4ca, var(--m-green) 60%); border: 0; box-shadow: 0 0 6px rgba(var(--m-green-rgb),.55); }
 .ms-mod .name { flex: 1; min-width: 0; text-align: left; }
 .ms-mod .name .t { text-shadow: var(--m-engrave); display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; line-height: 1.25; word-break: keep-all; }
 .ms-mod .name .d { display: block; font-size: 10px; color: var(--m-dim); font-family: var(--m-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -257,8 +257,8 @@
 .ms-status { display: flex; justify-content: space-between; gap: 12px; min-height: 24px; align-items: center; padding: 0 10px; font-size: 11px; color: var(--m-dim); border-top: 1px solid var(--m-line-soft); background: var(--m-panel); box-shadow: inset 0 1px 0 var(--m-hl); border-radius: 0 0 8px 8px; white-space: nowrap; overflow: hidden; }
 
 /* 공용 */
-.ms-bigbtn { height: 44px; padding: 0 22px; border-radius: 6px; background: linear-gradient(180deg,#12a86f,#0a7a51); border: 1px solid #0a7a51; box-shadow: var(--m-bevel); color: #fff; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
-.ms-bigbtn:hover { background: linear-gradient(180deg,#16b97b,#0c8a5c); }
+.ms-bigbtn { height: 44px; padding: 0 22px; border-radius: 6px; background: linear-gradient(180deg,#58766a,#4a6558); border: 1px solid #4a6558; box-shadow: var(--m-bevel); color: #fff; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
+.ms-bigbtn:hover { background: linear-gradient(180deg,#628175,#52705f); }
 .ms-bigbtn:disabled { opacity: .4; }
 .ms-ghost { height: 44px; padding: 0 16px; border-radius: 6px; border: 1px solid #30353b; background: var(--m-key); box-shadow: var(--m-bevel); color: var(--m-text); font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
 .ms-ghost:hover { background: var(--m-key-hi); }
@@ -347,7 +347,7 @@
 .ms-ptog { height: 22px; padding: 0 6px; border-radius: 4px; border: 1px solid #30353b; background: var(--m-key); box-shadow: var(--m-bevel); font-size: 11px; color: var(--m-dim); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .ms-ptog .led { width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #3a3f46, #1e2125); box-shadow: inset 0 1px 2px rgba(0,0,0,.8); flex: none; }
 .ms-ptog[aria-pressed='true'] { color: var(--m-text); }
-.ms-ptog[aria-pressed='true'] .led { background: radial-gradient(circle at 35% 35%, #8df5c0, var(--m-green) 60%); box-shadow: 0 0 6px rgba(var(--m-green-rgb),.55); }
+.ms-ptog[aria-pressed='true'] .led { background: radial-gradient(circle at 35% 35%, #c3d4ca, var(--m-green) 60%); box-shadow: 0 0 6px rgba(var(--m-green-rgb),.55); }
 .ms-ptog.changed, .ms-psel.changed .ms-select { border-color: var(--m-amber); }
 .ms-psel { position: relative; display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; font-size: 11px; color: var(--m-dim); white-space: nowrap; }
 /* 다듬기(EQ) 열은 좁아 선택 상자 이름을 화면에서만 숨긴다(읽어 주는 이름은 select 에 그대로) */

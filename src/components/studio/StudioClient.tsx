@@ -32,7 +32,8 @@ const CinemaClient = dynamic(() => import('./cinema/CinemaClient'), { ssr: false
 import { GenreModal } from './GenreModal'
 import { StudioHeader } from './StudioHeader'
 import { StudioHero } from './StudioHero'
-import { parseStudioTab, type StudioTab } from './studioTabs'
+import { parseStudioTab, TABS_WITHOUT_PLAYER_BAR, type StudioTab } from './studioTabs'
+import { useHidePlayerBar } from '@/components/player/PlayerBarGate'
 import { CreatorUploadClient } from './CreatorUploadClient'
 import { CreatorEarningsClient } from './CreatorEarningsClient'
 import EasyCreate, { type EasyDraft } from './EasyCreate'
@@ -886,6 +887,7 @@ export function StudioClient({ user, canUseAi = false }: StudioClientProps) {
   const [searchTerm, setSearchTerm] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   
+  useHidePlayerBar(TABS_WITHOUT_PLAYER_BAR.includes(currentTab))
   // 위 currentTab 과 같은 이유로 쿼리 파라미터를 첫 렌더에서 바로 채운다
   const [form, setForm] = useState(() => {
     const title = searchParams.get('title')

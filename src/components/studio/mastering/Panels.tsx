@@ -1,6 +1,7 @@
 'use client'
 
 /** 아래 탭 패널 — 템플릿 · 분석 · 레퍼런스 · 편집 · 앨범 · 스템 · 내보내기 */
+import { MS_ACCENT } from './tone'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Star, Play, Check, X, Wand2, Search, FolderOpen, Library, ArrowUp, ArrowDown, Trash2, Scissors, Download, Save, Loader2 } from 'lucide-react'
 import { AUTO_TARGETS, MATCH_FREQS, type AutoTarget, type FadeCurve } from '@/lib/mastering/dsp'
@@ -102,7 +103,7 @@ export function AutoNotes() {
   if (!notes.length) return null
   return (
     <div className="rounded-md border border-[var(--cm-brand)]/40 bg-[var(--cm-brand)]/5 px-3 py-2">
-      <div className="text-[11px] font-bold text-emerald-200 mb-1">자동 마스터링이 바꾼 것</div>
+      <div className="text-[11px] font-bold text-[var(--m-green)] mb-1">자동 마스터링이 바꾼 것</div>
       <ul className="text-[11px] text-[var(--m-text)] list-disc pl-4 space-y-0.5">{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
     </div>
   )
@@ -188,7 +189,7 @@ function LufsGraph({ src, out, target }: { src?: Analysis; out?: Analysis; targe
         g.stroke(); g.lineWidth = 1
       }
       line(src, 'rgba(180,180,180,0.6)')
-      line(out, '#2ed48a')
+      line(out, MS_ACCENT)
     }
     draw()
     const ro = new ResizeObserver(draw)
@@ -243,7 +244,7 @@ function ClipList({ a, which }: { a?: Analysis; which: string }) {
             </button>
           ))}
         </div>
-      ) : <p className="text-[11px] text-emerald-300/80">클리핑이 없어요.</p>}
+      ) : <p className="text-[11px] text-[var(--m-green)]">클리핑이 없어요.</p>}
     </div>
   )
 }
@@ -282,7 +283,7 @@ export function ReferencePanel({ onPickLibrary }: { onPickLibrary: (cb: (s: Libr
 
 function SpectrumOverlay({ src, out, ref_ }: { src?: Analysis; out?: Analysis; ref_?: Analysis }) {
   const W = 600, H = 170
-  const lines: [Analysis | undefined, string, string][] = [[src, 'rgba(180,180,180,0.8)', '원본'], [out, '#2ed48a', '처리본'], [ref_, '#f59e0b', '레퍼런스']]
+  const lines: [Analysis | undefined, string, string][] = [[src, 'rgba(180,180,180,0.8)', '원본'], [out, MS_ACCENT, '처리본'], [ref_, '#f59e0b', '레퍼런스']]
   const x = (i: number) => (i / (MATCH_FREQS.length - 1)) * W
   const y = (v: number) => H / 2 - (v / 24) * (H / 2 - 10)
   return (
@@ -561,7 +562,7 @@ export function ExportPanel() {
                       <td className={`text-right ${r.pass.peak ? 'text-[var(--m-text)]' : 'text-red-300'}`}>{fmt(r.truePeak)}</td>
                       <td className="text-right text-[var(--m-text)]">{fmt(r.lra)}</td>
                       <td className="text-right text-[var(--m-text)]">{fmt(r.plr)}</td>
-                      <td className={`text-right font-bold ${ok ? 'text-emerald-300' : 'text-red-300'}`}>{ok ? '합격' : '불합격'}</td>
+                      <td className={`text-right font-bold ${ok ? 'text-[var(--m-green)]' : 'text-red-300'}`}>{ok ? '합격' : '불합격'}</td>
                     </tr>
                   )
                 })}

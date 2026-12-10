@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { PersistentPlayer } from '@/components/player/PersistentPlayer'
+import { PlayerBarRouteGate } from '@/components/player/PlayerBarGate'
 import { LayoutDashboard, Users, Library, Music, Home, LogOut, FileText, Megaphone, CreditCard, MessagesSquare } from 'lucide-react'
 import { AdminAuthGuard } from '@/components/admin/AdminAuthGuard'
 
@@ -123,6 +124,8 @@ export default async function AdminLayout({
         </div>
 
         {/* Persistent global music player */}
+        {/* 곡을 듣는 화면(곡 관리·UGC)에서만 바를 보인다 */}
+        <PlayerBarRouteGate showOn={['/music/tracks', '/music/ugc']} />
         <PersistentPlayer />
       </div>
     </AdminAuthGuard>

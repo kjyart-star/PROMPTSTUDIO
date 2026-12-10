@@ -4,9 +4,10 @@
  * 발매 점검 결과 카드 — 6항목 신호등(통과·주의·문제) + 통과 못 한 항목의 원인·해결 방법.
  * 간단 마스터링 결과, 고급 마스터링 내보내기, 「발매 점검」 도구가 같이 쓴다.
  */
+import { MS_ACCENT } from './tone'
 import { worstStatus, type CheckItem, type CheckStatus } from '@/lib/mastering/releaseCheck'
 
-const COLOR: Record<CheckStatus, string> = { ok: '#2ed48a', warn: '#f0a43a', bad: '#e5484d' }
+const COLOR: Record<CheckStatus, string> = { ok: MS_ACCENT, warn: '#f0a43a', bad: '#e5484d' }
 const WORD: Record<CheckStatus, string> = { ok: '통과', warn: '주의', bad: '문제' }
 
 export function ReleaseCheckCard({ items, title = '발매 점검', note, retried, compact = false }: {

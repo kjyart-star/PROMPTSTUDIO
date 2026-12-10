@@ -246,7 +246,7 @@ export function Led({ on, onClick, label, title, tone = 'brand' }: { on: boolean
       aria-pressed={on}
       className={`inline-flex items-center gap-1.5 h-6 px-2 rounded-md border text-[10px] font-semibold whitespace-nowrap transition-colors ${on ? 'border-[var(--m-line)] bg-[var(--m-raise)] text-white' : 'border-[var(--m-line-soft)] bg-[var(--m-well)] text-[var(--m-faint)] hover:text-[var(--m-text)]'}`}
     >
-      <span className="w-1.5 h-1.5 rounded-full" style={{ background: on ? `radial-gradient(circle at 35% 35%, #8df5c0, ${color} 60%)` : 'radial-gradient(circle at 35% 35%, #3a3f46, #1e2125)', boxShadow: on ? `0 0 6px ${color}` : 'inset 0 1px 2px rgba(0,0,0,.8)' }} />
+      <span className="w-1.5 h-1.5 rounded-full" style={{ background: on ? `radial-gradient(circle at 35% 35%, #c3d4ca, ${color} 60%)` : 'radial-gradient(circle at 35% 35%, #3a3f46, #1e2125)', boxShadow: on ? `0 0 6px ${color}` : 'inset 0 1px 2px rgba(0,0,0,.8)' }} />
       {label}
     </button>
   )
