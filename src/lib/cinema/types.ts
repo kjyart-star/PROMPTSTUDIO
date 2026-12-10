@@ -9,8 +9,12 @@ export type VizShapeId =
   | 'bars-slim' | 'bars-round' | 'bars-mirror' | 'blocks'
   | 'dots' | 'bars-reflect' | 'wave-line' | 'wave-dual' | 'area-soft' | 'area-mirror'
   | 'ribbon' | 'ring-bars' | 'ring-line' | 'ring-dual' | 'radial-dots' | 'ring-oval'
+  // 저음(앞쪽 막대)에 크게 반응하는 형태
+  | 'bass-pulse' | 'bass-bloom' | 'spikes' | 'orbit' | 'cover-halo' | 'sunburst' | 'tunnel'
+  | 'mountain' | 'led-stack' | 'depth-bars' | 'stair' | 'scope'
 
-export type FontStyle = 'auto' | 'serif' | 'sans' | 'hand'
+import type { ExtraFontId } from './fontCatalog'
+export type FontStyle = 'auto' | 'serif' | 'sans' | 'hand' | ExtraFontId
 export type LyricLines = 'auto' | 'one' | 'three'
 
 /** 직접 조정할 수 있는 화면 요소 */
@@ -41,6 +45,8 @@ export interface CinemaFrame {
   trackIndex: number
   trackCount: number
   trackTitle: string
+  /** 아티스트 이름(없으면 빈 문자열) */
+  trackArtist?: string
   /** 타이틀 문구(영상 이름이 아니라 화면 상단 작은 글귀) */
   headline: string
   /** 커버 이미지. 없으면 null — 템플릿은 coverSeed 기반 대체 그림(drawCover)을 쓴다 */
@@ -81,6 +87,12 @@ export interface CinemaTemplate {
   defaultShape: VizShapeId
   /** 한 프레임을 그린다. ctx 는 (0,0)~(f.w,f.h) 를 가득 채워야 한다 */
   draw(ctx: CanvasRenderingContext2D, f: CinemaFrame): void
+  /** 템플릿 묶음: 장면(기본) · 가사 스타일 · 커버 플레이어 */
+  group?: 'scene' | 'lyric' | 'player'
+  /** 가사 스타일의 분위기 이름(카드 위 묶음 표시용) */
+  mood?: string
+  /** 이 템플릿이 쓰는 웹폰트 id(fontCatalog) — prepareScene 이 미리 불러 둔다 */
+  families?: string[]
   /** 미리 불러 둘 배경 사진 이름(public/cinema/scenes/<이름>.webp). prepareScene 이 불러 둔다 */
   assets?: string[]
   /** 장면 전용 서체(Noto Serif KR 등)를 쓰면 true */

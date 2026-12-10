@@ -5,6 +5,7 @@
  * 서체: Google Fonts(OFL) — Noto Serif KR, IBM Plex Sans KR, Instrument Serif, Nanum Pen Script(손글씨)
  */
 import { withBase } from '@/lib/basePath'
+import { FONT_CATALOG } from './fontCatalog'
 
 const plates = new Map<string, ImageBitmap | HTMLImageElement>()
 const pending = new Map<string, Promise<void>>()
@@ -53,4 +54,38 @@ export async function loadFonts(text: string): Promise<void> {
     new Promise(r => setTimeout(r, 12000)),
   ])
   for (const c of chars) loadedText.add(c)
+}
+
+const linked = new Map<string, Promise<void>>()
+const loadedFamText = new Map<string, Set<string>>()
+
+/** 가사 스타일·사용자가 고른 글꼴 등, 카탈로그의 웹폰트를 필요한 만큼만 불러온다. 실패해도 throw 하지 않는다 */
+export async function loadFamilies(keys: readonly string[], text: string): Promise<void> {
+  if (typeof document === 'undefined' || !document.fonts) return
+  const defs = keys.map(k => (FONT_CATALOG as Record<string, { css: string; gf: string; weights: number[] }>)[k]).filter(Boolean)
+  await Promise.all(defs.map(d => {
+    let p = linked.get(d.css)
+    if (!p) {
+      p = new Promise<void>(res => {
+        const l = document.createElement('link')
+        l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?family=${d.gf}&display=block`; l.dataset.cinemaFont = d.css
+        l.onload = () => res(); l.onerror = () => res()
+        document.head.appendChild(l)
+        setTimeout(res, 8000)
+      })
+      linked.set(d.css, p)
+    }
+    return p
+  }))
+  const base = Array.from(new Set(Array.from(text + '0123456789:/.No 가나다라마바사 ABCabc')))
+  await Promise.race([
+    Promise.all(defs.flatMap(d => {
+      const seen = loadedFamText.get(d.css) ?? new Set<string>()
+      loadedFamText.set(d.css, seen)
+      const chars = base.filter(c => !seen.has(c)).join('')
+      if (!chars) return []
+      return d.weights.map(w => document.fonts.load(`${w} 40px "${d.css}"`, chars).then(() => { for (const c of chars) seen.add(c) }).catch(() => []))
+    })),
+    new Promise(r => setTimeout(r, 12000)),
+  ])
 }

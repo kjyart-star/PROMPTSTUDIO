@@ -7,7 +7,7 @@ function fakeCtx() {
   const target: Record<string, unknown> = {}
   const ctx = new Proxy(target, {
     get(_, k: string) {
-      if (k === 'createLinearGradient') return (...a: number[]) => { log.push(`${k}(${a.map(v => v.toFixed(3))})`); return { addColorStop: (...s: unknown[]) => log.push(`stop(${s})`) } }
+      if (k === 'createLinearGradient' || k === 'createRadialGradient') return (...a: number[]) => { log.push(`${k}(${a.map(v => v.toFixed(3))})`); return { addColorStop: (...s: unknown[]) => log.push(`stop(${s})`) } }
       return (...a: unknown[]) => { log.push(`${k}(${a.map(v => typeof v === 'number' ? v.toFixed(3) : String(v))})`) }
     },
     set(_, k: string, v) { log.push(`set ${k}=${typeof v === 'object' ? 'obj' : String(v)}`); return true },
@@ -19,7 +19,7 @@ const DRAW = /^(fillRect|arc|stroke|fill)\(/
 const mk = (f: (i: number) => number) => Float32Array.from({ length: 64 }, (_, i) => f(i))
 
 describe('viz', () => {
-  it('16종', () => { expect(VIZ_SHAPES).toHaveLength(16); expect(VIZ_SHAPES.filter(v => isCircular(v.id))).toHaveLength(5) })
+  it('28종(기존 16 + 저음 반응 12)', () => { expect(VIZ_SHAPES).toHaveLength(28); expect(VIZ_SHAPES.filter(v => isCircular(v.id))).toHaveLength(12) })
   for (const s of VIZ_SHAPES) {
     it(`${s.id} 그리기·결정성·빈 입력`, () => {
       const bars = mk(i => (Math.sin(i / 5) + 1) / 2)

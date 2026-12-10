@@ -1,14 +1,16 @@
 /** 템플릿 공용 그리기 도구. 모든 템플릿은 여기 함수로 커버·글자·가사를 그린다. */
-import type { CinemaFrame, Box } from './types'
+import type { CinemaFrame, Box, FontStyle } from './types'
+import { EXTRA_FONT_STACK } from './fontCatalog'
 import { curAdj, curKey, textKey, withEl, activeFrame } from './layout'
 
 export const FONT = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif'
 
 /** 사용자가 고른 글꼴(글자 탭) → 실제 서체. 'auto' 면 템플릿 기본 */
-export const STYLE_FONT: Record<'serif' | 'sans' | 'hand', string> = {
+export const STYLE_FONT: Record<Exclude<FontStyle, 'auto'>, string> = {
   serif: '"Noto Serif KR", "Nanum Myeongjo", AppleMyungjo, serif',
   sans: `"IBM Plex Sans KR", ${FONT}`,
   hand: '"Nanum Pen Script", "Noto Serif KR", cursive',
+  ...EXTRA_FONT_STACK,
 }
 export const userFont = (f: Pick<CinemaFrame, 'fontStyle'>, base: string) => (f.fontStyle && f.fontStyle !== 'auto' ? STYLE_FONT[f.fontStyle] : base)
 
