@@ -31,10 +31,12 @@ export default function OutputRightsPage() {
       <section className={card}><h2 className="font-black text-white">제2조 회사에 주는 이용 허락</h2>
         <p className="mt-2 text-xs leading-relaxed text-zinc-300">차트, 검색, 추천처럼 서비스를 운영하고 알리려고, 만든 분이 <b className="text-white">공개한 곡에 한해</b> 회사가 곡을 재생하고 보여 주고 소개하는 것을 독점이 아닌 방식으로 허락해 주셔야 해요. 비공개 곡에는 적용되지 않고, 곡을 비공개로 바꾸거나 내리면 새로 쓰지 않아요.</p></section>
 
-      <section className={card}><h2 className="font-black text-white">제3조 활용하실 때 알아 두실 점</h2>
+      <section className={card}><h2 className="font-black text-white">제3조 안심하고 활용하시도록</h2>
         <ul className={ul}>
-          <li>AI로 만든 곡은 저작권이 인정되는지, 다른 곡과 얼마나 비슷한지, 발매·수익화·광고 같은 용도에 쓸 수 있는지를 미리 판단하기 어려워요. 그래서 이런 부분은 회사가 약속해 드리기 어려운 점 너그러이 양해 부탁드려요.</li>
-          <li>곡을 활용하시기 전에 Suno 이용약관과 사용하시려는 곳(음원 유통사, 영상 플랫폼)의 규정을 한 번 확인해 주세요. 곡을 활용하며 생긴 일은 활용하신 분께서 맡아 주셔야 해요. 다만 회사의 고의나 중대한 과실로 생긴 손해는 회사가 책임져요.</li>
+          <li>AI 음악의 저작권 기준은 아직 나라와 플랫폼마다 다르고 계속 바뀌고 있어요. 그래서 저작권이 인정되는지, 발매·수익화·광고에 쓸 수 있는지는 곡마다, 쓰시는 곳마다 달라질 수 있어요.</li>
+          <li>회사는 곡을 만드신 분과 만든 날짜, 곡 고유번호를 기록해 두어요. 유통사나 플랫폼에서 확인을 요청하면 이 기록을 근거로 보여 주실 수 있어요.</li>
+          <li>발매나 수익화를 하실 때는 Suno 이용약관과 사용하시려는 곳(음원 유통사, 영상 플랫폼)의 규정을 함께 확인하시면 더 안전해요.</li>
+          <li>곡을 어디에 어떻게 쓰실지는 만드신 분이 정하시는 만큼, 그 결과도 만드신 분께 돌아가요. 다만 회사의 잘못(고의나 중대한 과실)으로 생긴 손해는 회사가 책임져요.</li>
         </ul></section>
 
       <section className={card}><h2 className="font-black text-white">제4조 하면 안 되는 일</h2>

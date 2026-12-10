@@ -11,7 +11,7 @@ describe('만든 곡의 권리와 이용', () => {
     const text = render(<Page />).container.textContent ?? ''
     expect(text).toMatch(/소유를 주장하지 않/)
     expect(text).toMatch(/누가 언제 만들었는지/)
-    expect(text).toMatch(/약속해 드리기 어려운/)
+    expect(text).toMatch(/기록을 근거로/)
     expect(text).toMatch(/고의나 중대한 과실/)
     expect(text).toMatch(/개정일 2026-12-10/)
     expect(text).not.toMatch(/\d+개월/)
