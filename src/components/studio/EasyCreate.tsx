@@ -5,6 +5,7 @@ import { Sparkles, RefreshCw, ArrowRight } from 'lucide-react'
 import { withBase } from '@/lib/basePath'
 import { formatPriceCredits } from '@/lib/credits/format'
 import { pickEasyPrompts } from '@/lib/studio/easyPrompts'
+import ComposeChat from './ComposeChat'
 
 /** 장르 칩 — 고르지 않아도 된다. label 은 화면, en 은 스타일 문장에 들어가는 영어 */
 export const EASY_GENRES = [
@@ -59,6 +60,7 @@ function chipClass(on: boolean) {
 }
 
 export default function EasyCreate({ user, canUseAi, draftPrice, musicPrice, onCreate, onSwitchDetail }: Props) {
+  const [mode, setMode] = useState<'chat' | 'quick'>('chat')
   const [phase, setPhase] = useState<'write' | 'drafting' | 'review'>('write')
   const [request, setRequest] = useState('')
   // 서버 렌더와 날짜가 어긋나지 않도록 마운트 뒤에 오늘 날짜로 고른다
@@ -122,6 +124,13 @@ export default function EasyCreate({ user, canUseAi, draftPrice, musicPrice, onC
     </div>
   )
 
+  const modeTabs = (
+    <div className="flex flex-wrap gap-2" role="tablist" aria-label="만드는 방법">
+      <button type="button" role="tab" aria-selected={mode === 'chat'} onClick={() => setMode('chat')} className={chipClass(mode === 'chat')}>대화로 만들기</button>
+      <button type="button" role="tab" aria-selected={mode === 'quick'} onClick={() => setMode('quick')} className={chipClass(mode === 'quick')}>한 줄로 만들기</button>
+    </div>
+  )
+
   if (!user) {
     return (
       <div className="w-full max-w-4xl mx-auto space-y-4">
@@ -136,6 +145,17 @@ export default function EasyCreate({ user, canUseAi, draftPrice, musicPrice, onC
       <div className="w-full max-w-4xl mx-auto space-y-4">
         {header}
         <p className="text-[13px] text-zinc-400">간편 만들기는 아직 준비 중이에요. 지금은 상세 설정으로 만들 수 있어요.</p>
+      </div>
+    )
+  }
+
+  if (mode === 'chat') {
+    return (
+      <div className="w-full max-w-4xl mx-auto space-y-4">
+        {header}
+        {modeTabs}
+        <p className="text-[13px] text-zinc-400">상황·인물·분위기를 이야기하면 가사와 스타일 초안을 써 드려요. 마음에 안 드는 곳은 말로 고쳐 달라고 하세요.</p>
+        <ComposeChat userId={user.id} turnPrice={draftPrice} musicPrice={musicPrice} onCreate={onCreate} />
       </div>
     )
   }
@@ -199,6 +219,7 @@ export default function EasyCreate({ user, canUseAi, draftPrice, musicPrice, onC
   return (
     <div className="w-full max-w-4xl mx-auto space-y-4">
       {header}
+      {modeTabs}
       <p className="text-[13px] text-zinc-400">어떤 노래가 필요한지 한 줄만 적어 주세요. 제목·스타일·가사 초안을 만들어 드려요.</p>
 
       <div className="cm-panel-console bg-[#111111] border border-[#1e1e1e] rounded-xl p-4 space-y-4">
