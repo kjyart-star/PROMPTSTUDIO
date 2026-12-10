@@ -9,3 +9,12 @@ export function parseStudioTab(v: string | null | undefined): StudioTab | null {
 
 /** 듣기용 하단 재생 바가 필요 없는 작업 화면 — 마스터링·플레이리스트 영상·내 곡 올리기·수익 보기 */
 export const TABS_WITHOUT_PLAYER_BAR: readonly StudioTab[] = ['mastering', 'cinema', 'upload', 'earnings']
+
+/** 왼쪽 메뉴 맨 위 탭 — `?tab=` 없이 들어오면 항상 여기서 시작한다 */
+export const DEFAULT_STUDIO_TAB: StudioTab = 'easy'
+
+/** 첫 진입 탭: 음악 프롬프트 파라미터(title·style·prompt)가 있으면 프롬프트 탭, 아니면 `?tab=`, 그것도 없으면 첫 화면 */
+export function resolveInitialTab(params: { get(name: string): string | null }): StudioTab {
+  if (params.get('title') || params.get('style') || params.get('prompt')) return 'studio'
+  return parseStudioTab(params.get('tab')) ?? DEFAULT_STUDIO_TAB
+}

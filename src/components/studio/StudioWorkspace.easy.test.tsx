@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, cleanup, fireEvent, screen } from '@testing-library/react'
 import { StudioWorkspace } from './StudioWorkspace'
-import { parseStudioTab } from './studioTabs'
+import { parseStudioTab, resolveInitialTab } from './studioTabs'
 
 afterEach(cleanup)
 
@@ -42,5 +42,21 @@ describe('탭 id 폴백', () => {
     expect(parseStudioTab('detail')).toBeNull()
     expect(parseStudioTab('')).toBeNull()
     expect(parseStudioTab(null)).toBeNull()
+  })
+})
+
+describe('첫 진입 탭', () => {
+  const q = (s: string) => new URLSearchParams(s)
+  it('?tab 없이 들어오면 메뉴 맨 위 첫 화면(간편 만들기)', () => {
+    expect(resolveInitialTab(q(''))).toBe('easy')
+    expect(resolveInitialTab(q('tab=detail'))).toBe('easy')
+  })
+  it('?tab=x 가 있으면 그 탭', () => {
+    expect(resolveInitialTab(q('tab=library'))).toBe('library')
+    expect(resolveInitialTab(q('tab=studio'))).toBe('studio')
+  })
+  it('title·style·prompt 로 들어오면 음악 프롬프트 탭', () => {
+    expect(resolveInitialTab(q('title=a'))).toBe('studio')
+    expect(resolveInitialTab(q('tab=library&style=x'))).toBe('studio')
   })
 })

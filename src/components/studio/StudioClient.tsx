@@ -32,7 +32,7 @@ const CinemaClient = dynamic(() => import('./cinema/CinemaClient'), { ssr: false
 import { GenreModal } from './GenreModal'
 import { StudioHeader } from './StudioHeader'
 import { StudioHero } from './StudioHero'
-import { parseStudioTab, TABS_WITHOUT_PLAYER_BAR, type StudioTab } from './studioTabs'
+import { parseStudioTab, resolveInitialTab, TABS_WITHOUT_PLAYER_BAR, type StudioTab } from './studioTabs'
 import { useHidePlayerBar } from '@/components/player/PlayerBarGate'
 import { CreatorUploadClient } from './CreatorUploadClient'
 import { CreatorEarningsClient } from './CreatorEarningsClient'
@@ -844,11 +844,7 @@ export function StudioClient({ user, canUseAi = false }: StudioClientProps) {
    * 아예 돌지 않아 `?tab=`·`?title=`·`?style=` 이 통째로 무시됐다.
    * 초깃값으로 넣으면 서버 렌더 HTML 자체가 이미 맞는 탭·입력값을 담는다.
    */
-  const [currentTab, setCurrentTab] = useState<StudioTab>(() => {
-    // title/style/prompt 가 오면 아래 effect 와 같은 규칙으로 음악 프롬프트 탭이 이긴다
-    if (searchParams.get('title') || searchParams.get('style') || searchParams.get('prompt')) return 'studio'
-    return parseStudioTab(tabParam) ?? 'studio'
-  })
+  const [currentTab, setCurrentTab] = useState<StudioTab>(() => resolveInitialTab(searchParams))
 
   useEffect(() => {
     const t = parseStudioTab(tabParam)
