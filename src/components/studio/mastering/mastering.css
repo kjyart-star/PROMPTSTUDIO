@@ -105,7 +105,7 @@
 .ms-left, .ms-center, .ms-right { min-width: 0; padding: 10px; height: 100%; max-height: max(var(--ms-colh), 100%); min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .ms-right { padding: 8px; }
 /* 전문 설정을 펼치면 체인·도구를 위로, 스타일 목록은 아래로 */
-.ms-left:has([aria-label='체인']) > [aria-label='스타일'] { order: 1; }
+.ms-left:has([aria-label='체인']) > [aria-label='스타일'], .ms-left:has([aria-label='체인']) > [aria-label='자동 맞춤'] { order: 1; }
 .ms-left { border-right: 1px solid var(--m-line-soft); display: flex; flex-direction: column; gap: 10px; }
 .ms-left > *, .ms-center > * { flex-shrink: 0; }
 .ms-center { display: flex; flex-direction: column; gap: 10px; }
@@ -360,3 +360,64 @@
 .ms-tour { position: fixed; z-index: 91; width: 320px; max-width: calc(100vw - 16px); left: 8px; top: 72px; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 8px; border: 1px solid var(--m-green-dim); background: var(--m-panel-2); color: var(--m-text); box-shadow: 0 8px 24px rgba(0,0,0,.5); font-size: 12px; }
 .ms-tour h4 { font-size: 13px; font-weight: 700; }
 .ms-tour p { line-height: 1.5; word-break: keep-all; }
+
+/* ── 화면 정리(2026-12-17): 같은 카드 틀 · 라벨은 작게 값은 크게 · 들어 보기 묶음은 아래 ── */
+.ms-card, .ms-meterbox { border: 1px solid var(--m-line-soft); border-radius: 8px; background: var(--m-panel); box-shadow: var(--m-bevel); padding: 10px; min-width: 0; }
+.ms-cardhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; margin-bottom: 6px; }
+.ms-cardhead .ms-rowlabel { margin-bottom: 0; }
+.ms-state { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--m-green); white-space: nowrap; }
+.ms-legend { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--m-faint); white-space: nowrap; }
+.ms-legend i { width: 10px; height: 2px; border-radius: 1px; display: inline-block; }
+.ms-legend i + i, .ms-legend i:not(:first-child) { margin-left: 8px; }
+.ms-bigval { font-size: 18px; font-weight: 600; line-height: 1; color: var(--m-text); }
+/* 왼쪽 맨 위 — 자동 맞춤 */
+.ms-auto { display: flex; flex-direction: column; gap: 8px; }
+.ms-auto .ms-cardhead { margin-bottom: 0; }
+.ms-auto .who { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
+.ms-auto .who img { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; background: var(--m-well); flex: none; }
+.ms-auto h2 { font-size: 15px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.ms-auto p { font-size: 11px; color: var(--m-dim); line-height: 1.45; word-break: keep-all; }
+.ms-auto > .ms-btn { width: 100%; height: auto; min-height: 30px; padding: 4px 10px; white-space: normal; text-align: left; justify-content: flex-start; }
+/* 가운데 — 스펙트럼 · 노브 줄 · 캐릭터/강도 */
+.ms-stage { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ms-spec { height: 150px; min-width: 0; }
+.ms-kstrip { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
+.ms-kstrip > .ms-kcell { grid-column: span 4; }
+.ms-kstrip > .ms-kcell.main { grid-column: span 3; }
+.ms-kstrip > .ms-kcell.wide { grid-column: span 6; }
+.ms-kstrip > .ms-kcell.wide + .ms-kcell { grid-column: span 3; }
+.ms-kcell { display: flex; align-items: flex-end; justify-content: center; gap: 10px; min-width: 0; padding: 8px 4px 6px; border-radius: 8px; border: 1px solid transparent; }
+.ms-kcell:hover, .ms-kcell:focus-within { background: var(--m-panel-2); }
+.ms-kcell.main { border-color: var(--m-green-dim); background: var(--m-raise); box-shadow: inset 0 0 0 1px rgba(var(--m-green-rgb),.18); }
+.ms-kcell .side { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-bottom: 2px; min-width: 0; }
+/* 노브 부품: 이름(작게) → 노브 → 값(크게) */
+.ms-kcell > div:first-child { width: auto !important; min-width: 64px; gap: 6px; }
+.ms-kcell > div:first-child > span:first-child { font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+.ms-kcell > div:first-child > :last-child { font-size: 15px !important; font-weight: 600; line-height: 1.1; white-space: nowrap; color: var(--m-text); }
+.ms-kcell.main > div:first-child > :last-child { font-size: 18px !important; }
+.ms-hintline { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding-top: 6px; border-top: 1px solid var(--m-line-soft); }
+.ms-hintline p { flex: 1 1 220px; min-width: 0; margin: 0; font-size: 11px; line-height: 1.45; color: var(--m-faint); word-break: keep-all; }
+.ms-auto .ms-hint { margin-top: 0; }
+.ms-auto .ms-rowlabel { margin-bottom: 4px; }
+.ms-stage { container: msstage / inline-size; }
+@container msstage (min-width: 600px) {
+  .ms-kstrip { grid-template-columns: minmax(124px, 1.3fr) minmax(0, 2fr) repeat(4, minmax(0, 1fr)); }
+  .ms-kstrip > .ms-kcell, .ms-kstrip > .ms-kcell.main, .ms-kstrip > .ms-kcell.wide, .ms-kstrip > .ms-kcell.wide + .ms-kcell { grid-column: auto; }
+}
+/* 들어 보기 — 비교 전환 · 재생 · 파형(본문 아래, 내보내기 줄 위) */
+.ms-listen { border-top: 1px solid var(--m-line-soft); background: var(--m-panel); box-shadow: inset 0 1px 0 var(--m-hl); }
+.ms-listen .ms-transport { border-bottom: 0; padding-bottom: 0; }
+.ms-listen .ms-timeline { border-bottom: 0; }
+.ms-seg.lg > button { height: 32px; padding: 0 14px; font-size: 13px; font-weight: 700; }
+.ms-seg.lg > button[aria-pressed='true'] { box-shadow: inset 0 2px 4px rgba(0,0,0,.7), inset 0 -3px 0 var(--m-green); }
+.ms-right > [data-tour='meters'] + .ms-meterbox { margin-top: 8px; }
+@media (min-width: 1200px) and (min-height: 700px) {
+  .ms-fit .ms-center .ms-spec { height: clamp(150px, calc(100cqh - 250px), 300px); }
+}
+/* 가운데가 아주 좁을 때(태블릿) — 목표 음량·선명하게 / 소리 넓이 / 저·중·고 세 줄 */
+@container msstage (max-width: 420px) {
+  .ms-kstrip > .ms-kcell { order: 2; }
+  .ms-kstrip > .ms-kcell.main, .ms-kstrip > .ms-kcell.wide + .ms-kcell { grid-column: span 6; order: 0; }
+  .ms-kstrip > .ms-kcell.wide { grid-column: 1 / -1; order: 1; }
+  .ms-kstrip > .ms-hintline { order: 3; }
+}

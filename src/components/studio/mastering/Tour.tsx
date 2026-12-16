@@ -13,7 +13,7 @@ const LS_TOUR = 'cm.mastering.tour.v1'
 const STEPS: { id: string; title: string; body: string }[] = [
   { id: 'timeline', title: '트랙', body: '곡의 파형이에요. 누르면 그 위치부터 듣고, 끌면 반복 구간을 정해요. 회색은 원본, 녹색은 마스터예요.' },
   { id: 'chain', title: '체인', body: '소리가 위에서 아래로 이 모듈들을 지나요. 이름을 누르면 설정이 열리고, 동그라미를 누르면 켜고 꺼요.' },
-  { id: 'panel', title: '모듈 패널', body: '고른 모듈의 그래프와 값이 파형 바로 아래에 열려요. 「이 모듈은?」을 누르면 짧은 설명이 나와요.' },
+  { id: 'panel', title: '모듈 패널', body: '고른 모듈의 그래프와 값이 가운데 맨 위에 열려요. 「이 모듈은?」을 누르면 짧은 설명이 나와요.' },
   { id: 'meters', title: '미터', body: '지금 음량과 가장 큰 순간을 보여 줘요. 녹색은 목표 안, 주황은 조금 벗어남, 빨강은 넘침이에요.' },
   { id: 'export', title: '내보내기', body: '어디에 쓸 곡인지 고르면 목표 음량이 맞춰져요. 「파일로 받기」로 저장해요.' },
 ]

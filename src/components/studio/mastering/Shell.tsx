@@ -4,12 +4,12 @@
  * 마스터링 화면의 공통 골격 — 전송 줄 · 타임라인 · 도킹 모듈 패널(가운데 칸 맨 위) · 경고 줄 · 하단 줄(목표 음량·내보내기) · 쉬운 미터.
  */
 import React, { useEffect, useRef, useState } from 'react'
-import { Play, Pause, Square, Repeat, Flag, SkipBack, Wand2, ZoomIn, ZoomOut, Volume2, VolumeX, X, Download, Save, Check, AlertTriangle, ChevronDown } from 'lucide-react'
+import { Play, Pause, Square, Repeat, Flag, SkipBack, Wand2, ZoomIn, ZoomOut, Volume2, VolumeX, X, Download, Save, Check, AlertTriangle, ChevronDown, Headphones } from 'lucide-react'
 import { type AutoTarget, type ChainParams } from '@/lib/mastering/dsp'
 import { DESTS, DERIVATIVES, destById } from './destination'
 import { loudnessWords } from '@/lib/mastering/compose'
 import { useMastering, type LibrarySong } from './store'
-import { useUi, autoMatch, exportActive, exportForDestinations, saveToLibrary, type ExportOpts } from './actions'
+import { useUi, autoMatch, playFromLoudest, exportActive, exportForDestinations, saveToLibrary, type ExportOpts } from './actions'
 import { Timeline, fmtClock, AUTO_RANGE } from './Timeline'
 import { METER_HELP, loudTone, peakTone } from './labels'
 import { applyStyle } from './StylePanel'
@@ -54,6 +54,17 @@ export function TransportBar({ ctx, counterRef }: { ctx: ViewCtx; counterRef: Re
   const setUi = useUi(s => s.set)
   return (
     <div className="ms-transport" role="toolbar" aria-label="재생">
+      <div className="ms-box listen">
+        <Headphones className="w-4 h-4 dim" aria-hidden />
+        <div className="ms-seg lg" role="group" aria-label="비교 듣기">
+          <button type="button" aria-pressed={ctx.compare === 'a'} onClick={() => ctx.setListenMode('a')} title="처리하기 전 소리(같은 크기로 맞춰 들려줘요)">원본</button>
+          <button type="button" aria-pressed={ctx.compare === 'b'} onClick={() => ctx.setListenMode('b')} title="마스터링한 소리">마스터</button>
+          <button type="button" aria-pressed={ctx.compare === 'r'} onClick={() => ctx.setListenMode('r')} title="불러온 레퍼런스 곡(전문 설정 → 레퍼런스)">레퍼런스</button>
+        </div>
+        <button type="button" className="ms-btn" aria-pressed={ctx.matchAB} onClick={() => ctx.setMatchAB(!ctx.matchAB)}
+          style={ctx.matchAB ? { color: 'var(--m-green)', borderColor: 'var(--m-green-dim)' } : undefined}
+          title="처리본이 커진 만큼 원본을 올려 들려줘요. 내보내기엔 영향 없어요">음량 맞춰 비교</button>
+      </div>
       <div className="ms-box" style={{ gap: 4 }}>
         <button type="button" className="ms-tbtn play" aria-pressed={ctx.playing} onClick={ctx.togglePlay} disabled={!active} aria-label={ctx.playing ? '일시정지 (Space)' : '재생 (Space)'} title="재생 / 일시정지 (Space)">
           {ctx.playing ? <Pause className="w-4 h-4" fill="currentColor" /> : <Play className="w-4 h-4" fill="currentColor" />}
@@ -62,20 +73,11 @@ export function TransportBar({ ctx, counterRef }: { ctx: ViewCtx; counterRef: Re
         <button type="button" className="ms-tbtn" aria-pressed={loopOn} onClick={() => setUi({ loopOn: !loopOn })} disabled={!active} aria-label="구간 반복 (L)" title="구간 반복 (L) — 파형을 끌어 구간을 정해요"><Repeat className="w-4 h-4" /></button>
         <button type="button" className="ms-tbtn" onClick={() => ctx.engine.seek(startAt)} disabled={!active} aria-label="처음으로" title="처음으로"><SkipBack className="w-4 h-4" /></button>
         <button type="button" className="ms-tbtn" onClick={ctx.addMarker} disabled={!active} aria-label="마커 추가 (M)" title="마커 추가 (M)"><Flag className="w-4 h-4" /></button>
+        <button type="button" className="ms-btn" disabled={!active} onClick={() => { ctx.setListenMode('b'); void playFromLoudest() }} title="곡에서 가장 큰 부분으로 가서 마스터 소리로 들려줘요"><Play className="w-3.5 h-3.5" /> 가장 큰 부분부터 듣기</button>
       </div>
       <div className="ms-box" aria-label="재생 위치">
         <span ref={counterRef} className="ms-counter">00:00.000</span>
         <span className="mono dim text-[11px]">{loop ? `반복 ${fmtClock(loop.start)}–${fmtClock(loop.end)}` : `길이 ${fmtClock(ctx.duration)}`}</span>
-      </div>
-      <div className="ms-box">
-        <div className="ms-seg" role="group" aria-label="비교 듣기">
-          <button type="button" aria-pressed={ctx.compare === 'a'} onClick={() => ctx.setListenMode('a')} title="처리하기 전 소리">원본</button>
-          <button type="button" aria-pressed={ctx.compare === 'b'} onClick={() => ctx.setListenMode('b')} title="마스터링한 소리">마스터</button>
-          <button type="button" aria-pressed={ctx.compare === 'r'} onClick={() => ctx.setListenMode('r')} title="불러온 레퍼런스 곡(전문 설정 → 레퍼런스)">레퍼런스</button>
-        </div>
-        <button type="button" className="ms-btn" aria-pressed={ctx.matchAB} onClick={() => ctx.setMatchAB(!ctx.matchAB)}
-          style={ctx.matchAB ? { color: 'var(--m-green)', borderColor: 'var(--m-green-dim)' } : undefined}
-          title="처리본이 커진 만큼 원본을 올려 들려줘요. 내보내기엔 영향 없어요">음량 맞춰 비교</button>
       </div>
       <div className="ms-box ml-auto">
         <button type="button" onClick={() => ctx.setMuted(!ctx.muted)} aria-label={ctx.muted ? '소리 켜기' : '소리 끄기'} className="dim hover:text-white">{ctx.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}</button>
@@ -103,7 +105,7 @@ export function TimelineStrip({ ctx }: { ctx: ViewCtx }) {
     const f = () => {
       const ms = document.querySelector<HTMLElement>('.ms.ms-fit')
       const fit = !!ms && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1200px) and (min-height: 700px)').matches
-      setWaveH(fit ? Math.round(Math.min(200, Math.max(72, ms!.clientHeight * 0.16))) : 92)
+      setWaveH(fit ? Math.round(Math.min(160, Math.max(64, ms!.clientHeight * 0.12))) : 92)
     }
     f(); window.addEventListener('resize', f)
     return () => window.removeEventListener('resize', f)

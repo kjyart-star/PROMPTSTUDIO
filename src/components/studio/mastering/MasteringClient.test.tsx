@@ -83,9 +83,9 @@ describe('마스터링 화면 — 한 화면 단계적 펼침', () => {
     fireEvent.click(screen.getByRole('button', { name: '압축(컴프레서) 설정 열기' }))
     const panel = screen.getByRole('region', { name: '모듈 패널' })
     expect(within(panel).getByRole('heading', { level: 3 }).textContent).toBe('마스터 · 압축(컴프레서)')
-    // DOM 순서: 타임라인 → 패널 → 3열 본문, 가운데는 스타일 패널 그대로
+    // DOM 순서: 3열 본문(패널) → 들어 보기(타임라인), 가운데는 스타일 패널 그대로
     const timeline = container.querySelector('.ms-timeline')!, body = container.querySelector('.ms-body')!
-    expect(timeline.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(panel.compareDocumentPosition(timeline) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // 패널은 3열 본문의 가운데 칸 맨 위에 자리를 차지한다(다른 영역을 밀거나 덮지 않는다)
     expect(body.querySelector('.ms-center')!.firstElementChild!.contains(panel)).toBe(true)
     expect(within(list).getByRole('button', { name: '압축(컴프레서) 설정 열기' }).closest('li')!.className).toContain('sel')

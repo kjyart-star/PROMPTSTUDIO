@@ -9,7 +9,7 @@
  *  - 보관함 저장: 결과만 tracks 버킷에 올리고 새 곡으로 기록(원곡은 그대로)
  * 한 화면에서 단계적으로 펼친다: 기본은 초보 흐름(스타일 → 자동 적용 → 노브 → 비교 → 내보내기),
  * 「전문 설정」을 펼치면 같은 화면에 체인 15 모듈·도구·전체 미터가 나온다. 보기는 「마스터링」/「믹서」 두 가지.
- * 골격: 메뉴 줄 / 전송 줄 / 타임라인 / 본문 3열(왼쪽 목록 · 가운데 패널 · 오른쪽 미터) / 하단 줄.
+ * 골격: 메뉴 줄 / 본문 3열(왼쪽 자동 맞춤·스타일 · 가운데 스펙트럼·노브 · 오른쪽 미터) / 들어 보기(비교·재생·파형) / 하단 줄.
  * 상태는 store.ts, 동작은 actions.ts.
  */
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -21,7 +21,7 @@ import {
   useUi, getEngine, cancelRef, addFiles, addLibrarySong, fetchLibrary, saveSession, loadSessionFile, exportPresetFile, importPresetFile, activate,
 } from './mastering/actions'
 import { TransportBar, TimelineStrip, DockPanel, WarningsBar, BottomBar, EasyMeters, type ViewCtx } from './mastering/Shell'
-import { StyleList, StyleCenter } from './mastering/StylePanel'
+import { StyleList, StyleCenter, AutoCard, ChangeCard } from './mastering/StylePanel'
 import { ChainList, ToolList, ToolPanel, StatusLine, TOOLS, type CenterView } from './mastering/ChainList'
 import { ModulePanel } from './mastering/ModulePanel'
 import { MeterColumn } from './mastering/Meters'
@@ -317,15 +317,13 @@ export function MasteringClient() {
         </div>
       )}
 
-      <TransportBar ctx={viewCtx} counterRef={counterRef} />
-      <TimelineStrip ctx={viewCtx} />
-
       {view === 'mixer' ? (
         <div className="ms-mixerwrap"><MixerView /></div>
       ) : (
         <div className="ms-work"><div className="ms-body">
           {/* 왼쪽: 스타일 · (펼침) 체인 · 도구 */}
           <aside className="ms-left">
+            <AutoCard />
             <StyleList expanded={expanded} ctx={viewCtx} />
             <button type="button" className="ms-fold strong" aria-expanded={expanded} onClick={toggleExpanded}>
               {expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />} {expanded ? '전문 설정 접기' : '전문 설정 펼치기(체인 보기)'}
@@ -359,10 +357,16 @@ export function MasteringClient() {
           <aside className="ms-right">
             {expanded
               ? <MeterColumn engine={engine} targetLufs={target.lufs} ceiling={params.limiter.ceiling} playing={playing} />
-              : <EasyMeters engine={engine} />}
+              : <><EasyMeters engine={engine} /><ChangeCard /></>}
           </aside>
         </div></div>
       )}
+
+      {/* 들어 보기 — 비교 전환 · 재생 · 파형 */}
+      <div className="ms-listen">
+        <TransportBar ctx={viewCtx} counterRef={counterRef} />
+        <TimelineStrip ctx={viewCtx} />
+      </div>
 
       <BottomBar expanded={expanded} />
       {expanded && <StatusLine engine={engine} />}

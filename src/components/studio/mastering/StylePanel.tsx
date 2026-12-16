@@ -206,21 +206,13 @@ function StyleRow({ img, title, text, fit, on, onClick, icon, pick, ctx }: { img
 
 export function StyleCenter({ ctx }: { ctx: ViewCtx }) {
   const active = useMastering(s => s.tracks.find(t => t.id === s.activeId) ?? null)
-  const src = useMastering(s => (s.activeId ? s.srcAnalysis[s.activeId] : undefined))
-  const templateId = useMastering(s => s.templateId)
   const target = useMastering(s => s.target)
   const params = useMastering(s => s.params)
   const setParams = useMastering(s => s.setParams)
-  const busy = useUi(s => s.busy)
-  const loopOn = useUi(s => s.loopOn)
   const tplParams = useUi(s => s.templateParams)
-  const { pick, character, strength } = useStyleSel()
-  const style = resolveStyle(pick, src)
-  const applied = isStyleApplied(templateId)
-  const [str, setStr] = useState(strength)
-  const strTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [hint, setHint] = useState<'lufs' | 'width' | 'excite' | 'eq'>('lufs')
   const lufsTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(() => () => { if (strTimer.current) clearTimeout(strTimer.current); if (lufsTimer.current) clearTimeout(lufsTimer.current) }, [])
+  useEffect(() => () => { if (lufsTimer.current) clearTimeout(lufsTimer.current) }, [])
 
   if (!active) {
     return (
@@ -235,24 +227,11 @@ export function StyleCenter({ ctx }: { ctx: ViewCtx }) {
     )
   }
 
-  const setStrength = (v: number) => {
-    setStr(v)
-    if (strTimer.current) clearTimeout(strTimer.current)
-    strTimer.current = setTimeout(() => { useStyleSel.getState().set({ strength: v }); applyStyle('template', undefined, true) }, 150)
-  }
-  const setCharacter = (c: TextureId | null) => {
-    useStyleSel.getState().set({ character: c })
-    applyStyle('template', undefined, true)
-  }
   const setLufs = (v: number) => {
     const t = useMastering.getState().target
     useMastering.getState().setTarget({ ...t, id: 'custom', label: '직접 지정', lufs: v })
     if (lufsTimer.current) clearTimeout(lufsTimer.current)
     lufsTimer.current = setTimeout(() => { if (activeSrc()) void autoMatch() }, 300)
-  }
-  const reanalyze = async () => {
-    const a = await analyzeForAuto()
-    if (a) await oneClickMaster(a, 'automaster')
   }
   const exciteNow = params.bypass.saturation ? 0 : Math.max(0, Math.min(100, Math.round(params.saturation.drive / 0.12)))
   const setExcite = (v: number) => setParams(p => {
@@ -264,33 +243,19 @@ export function StyleCenter({ ctx }: { ctx: ViewCtx }) {
   const setBand = (k: 'lf' | 'mf' | 'hf', v: number) => setParams(p => ({ ...p, bypass: { ...p.bypass, eq: false }, eq: { ...p.eq, [k]: { ...p.eq[k], on: true, gain: v } } }), 'slot:eq')
 
   const dest = destById(target.id)
-  const bars = changeBars(composeChoice({ use: dest?.useId ?? TARGET_USE[target.id] ?? 'use-stream', genre: style.genre, texture: character ?? style.texture }), src)
   const bgmMidOn = params.eq.mf.on && Math.abs(params.eq.mf.freq - 2000) < 1 && params.eq.mf.gain <= -2
   const toggleBgmMid = () => setParams(p => ({ ...p, bypass: { ...p.bypass, eq: false }, eq: { ...p.eq, mf: bgmMidOn ? { ...p.eq.mf, gain: 0 } : { ...p.eq.mf, on: true, freq: 2000, gain: -2 } } }), 'bgm-mid')
 
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="ms-stylehead">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={withBase(imageSrc(style.image))} alt="" />
-        <div className="min-w-0 flex-1">
-          <div className="text-[11px] dim">{applied ? '적용됨' : '고른 스타일'}</div>
-          <h2 className="text-[18px] font-bold">{style.title}</h2>
-          <p className="dim text-[12px] mt-0.5">{style.plain}</p>
-          <div className="flex flex-wrap gap-2 mt-2">
-            <button type="button" className="ms-btn go" style={{ height: 32 }} disabled={!!busy} onClick={reanalyze}
-              title={loopOn ? '반복 구간을 다시 들어 보고 그 부분 기준으로 맞춰요' : '곡을 다시 들어 보고 스타일·목표 음량에 맞춰요'}>
-              <Wand2 className="w-4 h-4" /> 다시 분석해서 맞추기{loopOn ? ' (반복 구간 기준)' : ''}
-            </button>
-            <button type="button" className="ms-btn" style={{ height: 32 }} disabled={!tplParams}
-              title="직접 바꾼 값을 모두 버리고 마지막 템플릿 적용 결과로"
-              onClick={() => tplParams && setParams(p => ({ ...structuredClone(tplParams), listenOriginal: p.listenOriginal, originalTrim: p.originalTrim }), 'template')}>
-              <RotateCcw className="w-4 h-4" /> 전부 템플릿 값으로
-            </button>
-          </div>
-        </div>
-      </div>
+  const HINTS = {
+    lufs: '목표 음량 — 올리면 소리가 커지고 강약 차이는 줄어들어요',
+    width: '소리 넓이 — 100%가 원래 그대로예요. 너무 넓히면 모노에서 소리가 빠져요',
+    excite: '선명하게 — 배음을 더해 또렷하게 해요. 높이면 거칠어져요',
+    eq: '저음·중음·고음 — 위 그래프의 점을 끌거나 노브로 조금씩 다듬어요',
+  }
+  const over = (k: keyof typeof HINTS) => ({ onPointerEnter: () => setHint(k), onFocus: () => setHint(k) })
 
+  return (
+    <div className="ms-stage">
       {dest?.bgmMode && (
         <div className="ms-note" role="note">
           <span className="min-w-0">대사와 섞일 음악이라 강약을 넓게 두고 중음을 살짝 비워요</span>
@@ -299,70 +264,135 @@ export function StyleCenter({ ctx }: { ctx: ViewCtx }) {
         </div>
       )}
 
+      <section className="ms-card" aria-label="직접 다듬기">
+        <div className="ms-cardhead">
+          <span className="ms-rowlabel">스펙트럼 · 직접 다듬기(EQ)</span>
+          <span className="ms-legend"><i style={{ background: 'var(--m-dim)' }} />처리 전<i style={{ background: 'var(--m-green)' }} />처리 후</span>
+        </div>
+        <div className="ms-spec"><EqWithSpectrum p={params} set={fn => setParams(fn, 'slot:eq')} engine={ctx.engine} /></div>
+      </section>
+
+      <section className="ms-card ms-kstrip" aria-label="주요 조절">
+        <div className="ms-kcell main" {...over('lufs')}>
+          <Knob label="목표 음량" value={target.lufs} min={-20} max={-6} def={-14} step={0.5} unit="LUFS" size={64} color="var(--m-green)" onChange={setLufs} />
+        </div>
+        <div className="ms-kcell wide" {...over('width')}>
+          <Knob label="소리 넓이" value={params.stereo.width} min={0} max={200} def={100} step={1} unit="%" size={52} color="#b07be8"
+            onChange={v => setParams(p => ({ ...p, bypass: { ...p.bypass, stereo: false }, stereo: { ...p.stereo, width: v } }), 'slot:stereo')} />
+          <div className="side">
+            <Correlation ctx={ctx} />
+            <button type="button" className="ms-btn" aria-pressed={ctx.mono} onClick={() => ctx.setMono(!ctx.mono)}
+              title="스피커로 가는 소리만 한 채널로 합쳐 들려줘요. 내보내기엔 영향 없어요"
+              style={ctx.mono ? { color: 'var(--m-amber)', borderColor: 'var(--m-amber)' } : undefined}>모노로 확인</button>
+          </div>
+        </div>
+        <div className="ms-kcell" {...over('excite')}>
+          <Knob label="선명하게" value={exciteNow} min={0} max={100} def={0} step={1} unit="%" size={52} color="var(--m-amber)" onChange={setExcite} />
+        </div>
+        <div className="ms-kcell" {...over('eq')}>
+          <Knob label="저음" value={params.eq.lf.gain} min={-6} max={6} def={0} step={0.5} unit="dB" size={52} bipolar color="var(--m-blue)" onChange={v => setBand('lf', v)} />
+        </div>
+        <div className="ms-kcell" {...over('eq')}>
+          <Knob label="중음" value={params.eq.mf.gain} min={-6} max={6} def={0} step={0.5} unit="dB" size={52} bipolar color="var(--m-blue)" onChange={v => setBand('mf', v)} />
+        </div>
+        <div className="ms-kcell" {...over('eq')}>
+          <Knob label="고음" value={params.eq.hf.gain} min={-6} max={6} def={0} step={0.5} unit="dB" size={52} bipolar color="var(--m-blue)" onChange={v => setBand('hf', v)} />
+        </div>
+        <div className="ms-hintline">
+          <p>{HINTS[hint]}</p>
+          <button type="button" className="ms-btn" disabled={!tplParams}
+            title="직접 바꾼 값을 모두 버리고 마지막 템플릿 적용 결과로"
+            onClick={() => tplParams && setParams(p => ({ ...structuredClone(tplParams), listenOriginal: p.listenOriginal, originalTrim: p.originalTrim }), 'template')}>
+            <RotateCcw className="w-4 h-4" /> 전부 템플릿 값으로
+          </button>
+        </div>
+      </section>
+
+      {ctx.expanded && <ChangeCard />}
+    </div>
+  )
+}
+
+/** 왼쪽 맨 위 — 지금 적용된 스타일과 「다시 분석」「템플릿 값으로」 */
+export function AutoCard() {
+  const hasTrack = useMastering(s => !!s.activeId)
+  const src = useMastering(s => (s.activeId ? s.srcAnalysis[s.activeId] : undefined))
+  const templateId = useMastering(s => s.templateId)
+  const busy = useUi(s => s.busy)
+  const loopOn = useUi(s => s.loopOn)
+  const { pick, character, strength } = useStyleSel()
+  const [str, setStr] = useState(strength)
+  const strTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (strTimer.current) clearTimeout(strTimer.current) }, [])
+  if (!hasTrack) return null
+  const style = resolveStyle(pick, src)
+  const setStrength = (v: number) => {
+    setStr(v)
+    if (strTimer.current) clearTimeout(strTimer.current)
+    strTimer.current = setTimeout(() => { useStyleSel.getState().set({ strength: v }); applyStyle('template', undefined, true) }, 150)
+  }
+  const setCharacter = (c: TextureId | null) => {
+    useStyleSel.getState().set({ character: c })
+    applyStyle('template', undefined, true)
+  }
+  const reanalyze = async () => {
+    const a = await analyzeForAuto()
+    if (a) await oneClickMaster(a, 'automaster')
+  }
+  return (
+    <section className="ms-card ms-auto" aria-label="자동 맞춤">
+      <div className="ms-cardhead">
+        <span className="ms-rowlabel">자동 맞춤</span>
+        <span className="ms-state">{isStyleApplied(templateId) ? <><Check className="w-3 h-3" /> 적용됨</> : '고른 스타일'}</span>
+      </div>
+      <div className="who">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={withBase(imageSrc(style.image))} alt="" />
+        <div className="min-w-0">
+          <h2>{style.title}</h2>
+          <p>{style.plain}</p>
+        </div>
+      </div>
       <section aria-label="캐릭터">
         <div className="ms-rowlabel">캐릭터</div>
         <div className="flex flex-wrap gap-1.5">
           {CHARACTERS.map(c => (
-            <button key={c.label} type="button" className="ms-chipbtn lg" aria-pressed={character === c.id} title={c.help} onClick={() => setCharacter(c.id)}>{c.label}</button>
+            <button key={c.label} type="button" className="ms-chipbtn" aria-pressed={character === c.id} title={c.help} onClick={() => setCharacter(c.id)}>{c.label}</button>
           ))}
         </div>
       </section>
-
-      <section className="ms-knobrow" aria-label="주요 조절">
-        <div className="ms-knobcell">
-          <Knob label="목표 음량" value={target.lufs} min={-20} max={-6} def={-14} step={0.5} unit="LUFS" size={48} color="var(--m-green)" onChange={setLufs} />
-          <p className="ms-hint">올리면 소리가 커지고 강약 차이는 줄어들어요</p>
-        </div>
-        <div className="ms-knobcell">
-          <div className="flex items-start gap-3">
-            <Knob label="소리 넓이" value={params.stereo.width} min={0} max={200} def={100} step={1} unit="%" size={48} color="#b07be8"
-              onChange={v => setParams(p => ({ ...p, bypass: { ...p.bypass, stereo: false }, stereo: { ...p.stereo, width: v } }), 'slot:stereo')} />
-            <div className="flex flex-col gap-1.5 pt-3">
-              <Correlation ctx={ctx} />
-              <button type="button" className="ms-btn" aria-pressed={ctx.mono} onClick={() => ctx.setMono(!ctx.mono)}
-                title="스피커로 가는 소리만 한 채널로 합쳐 들려줘요. 내보내기엔 영향 없어요"
-                style={ctx.mono ? { color: 'var(--m-amber)', borderColor: 'var(--m-amber)' } : undefined}>모노로 확인</button>
-            </div>
-          </div>
-          <p className="ms-hint">100%가 원래 그대로예요. 너무 넓히면 모노에서 소리가 빠져요</p>
-        </div>
-        <div className="ms-knobcell">
-          <Knob label="선명하게" value={exciteNow} min={0} max={100} def={0} step={1} unit="%" size={48} color="var(--m-amber)" onChange={setExcite} />
-          <p className="ms-hint">배음을 더해 또렷하게 해요. 높이면 거칠어져요</p>
-        </div>
-      </section>
-
       <section aria-label="강도">
-        <div className="flex items-center justify-between">
+        <div className="flex items-baseline justify-between">
           <label htmlFor="ms-strength" className="ms-rowlabel">강도</label>
-          <span className="mono">{str}%</span>
+          <span className="mono ms-bigval">{str}%</span>
         </div>
         <input id="ms-strength" type="range" min={0} max={100} step={1} value={str} onChange={e => setStrength(Number(e.target.value))} className="w-full accent-[var(--m-green)]"
           title="원본(0%)과 템플릿(100%) 사이 — 음량 목표는 그대로" />
         <p className="ms-hint">0%는 원본 그대로, 100%는 템플릿 그대로예요</p>
       </section>
+      <button type="button" className="ms-btn go" disabled={!!busy} onClick={reanalyze}
+        title={loopOn ? '반복 구간을 다시 들어 보고 그 부분 기준으로 맞춰요' : '곡을 다시 들어 보고 스타일·목표 음량에 맞춰요'}>
+        <Wand2 className="w-4 h-4" /> 다시 분석해서 맞추기{loopOn ? ' (반복 구간 기준)' : ''}
+      </button>
+    </section>
+  )
+}
 
-      <section aria-label="직접 다듬기">
-        <div className="ms-rowlabel">직접 다듬기(EQ)</div>
-        <div className="grid gap-3 items-center" style={{ gridTemplateColumns: 'minmax(0, 1fr) auto' }}>
-          <EqWithSpectrum p={params} set={fn => setParams(fn, 'slot:eq')} engine={ctx.engine} height={110} />
-          <div className="flex gap-1">
-            <Knob label="저음" value={params.eq.lf.gain} min={-6} max={6} def={0} step={0.5} unit="dB" size={40} bipolar color="var(--m-blue)" onChange={v => setBand('lf', v)} />
-            <Knob label="중음" value={params.eq.mf.gain} min={-6} max={6} def={0} step={0.5} unit="dB" size={40} bipolar color="var(--m-blue)" onChange={v => setBand('mf', v)} />
-            <Knob label="고음" value={params.eq.hf.gain} min={-6} max={6} def={0} step={0.5} unit="dB" size={40} bipolar color="var(--m-blue)" onChange={v => setBand('hf', v)} />
-          </div>
-        </div>
-      </section>
-
-      <section aria-label="비교">
-        <ChangeBars bars={bars} />
-        <div className="grid grid-cols-2 gap-2 mt-3">
-          <button type="button" className="ms-abbig" aria-pressed={ctx.compare === 'a'} onClick={() => ctx.setListenMode('a')} title="처리하기 전 소리(같은 크기로 맞춰 들려줘요)">원본</button>
-          <button type="button" className="ms-abbig" aria-pressed={ctx.compare === 'b'} onClick={() => ctx.setListenMode('b')}>마스터</button>
-        </div>
-        <button type="button" className="ms-ghost mt-2" style={{ height: 36 }} onClick={() => { ctx.setListenMode('b'); void playFromLoudest() }}><Play className="w-4 h-4" /> 가장 큰 부분부터 듣기</button>
-      </section>
-    </div>
+/** 전후 변화 — 이 스타일·용도가 음량·밝기·넓이를 어느 쪽으로 옮기는지 */
+export function ChangeCard() {
+  const hasTrack = useMastering(s => !!s.activeId)
+  const src = useMastering(s => (s.activeId ? s.srcAnalysis[s.activeId] : undefined))
+  const target = useMastering(s => s.target)
+  const { pick, character } = useStyleSel()
+  if (!hasTrack) return null
+  const style = resolveStyle(pick, src)
+  const dest = destById(target.id)
+  const bars = changeBars(composeChoice({ use: dest?.useId ?? TARGET_USE[target.id] ?? 'use-stream', genre: style.genre, texture: character ?? style.texture }), src)
+  return (
+    <section className="ms-meterbox" aria-label="비교">
+      <div className="ms-rowlabel">전후 변화</div>
+      <ChangeBars bars={bars} />
+    </section>
   )
 }
 
