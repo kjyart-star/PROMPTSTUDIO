@@ -55,7 +55,8 @@ function drawSegBar(g: CanvasRenderingContext2D, x: number, y: number, w: number
   }
 }
 
-export function MeterColumn({ engine, targetLufs, ceiling, playing }: { engine: MasteringEngine; targetLufs: number; ceiling: number; playing: boolean }) {
+/** compact: 기본 화면용 — 레벨 · 라우드니스 · 스펙트럼/고니오/위상 상관 세 칸만 보인다(재는 방법은 같다) */
+export function MeterColumn({ engine, targetLufs, ceiling, playing, compact }: { engine: MasteringEngine; targetLufs: number; ceiling: number; playing: boolean; compact?: boolean }) {
   const lvRef = useRef<HTMLCanvasElement>(null)
   const ldRef = useRef<HTMLCanvasElement>(null)
   const spRef = useRef<HTMLCanvasElement>(null)
@@ -277,7 +278,7 @@ export function MeterColumn({ engine, targetLufs, ceiling, playing }: { engine: 
 
   // 높이 고정형(METER_COL_MAX_H 안) — 레벨·라우드니스 2열, 수치 한 줄, 누름, 스펙트럼 옆에 고니오·상관
   return (
-    <div className="ms-meters flex flex-col gap-1 min-w-0 flex-1 min-h-0" style={{ maxHeight: METER_COL_MAX_H, overflowY: 'auto' }} data-testid="meter-column">
+    <div className={`ms-meters flex flex-col gap-1 min-w-0 flex-1 min-h-0${compact ? ' compact' : ''}`} style={compact ? undefined : { maxHeight: METER_COL_MAX_H, overflowY: 'auto' }} data-testid="meter-column">
       <div className="grid grid-cols-2 gap-1 flex-[1_1_auto] min-h-[96px]">
         <Section title="레벨" className="flex flex-col" help={METER_HELP.level}>
           <canvas ref={lvRef} className="w-full min-h-[80px] block" style={{ flex: '1 1 80px' }} />
@@ -295,6 +296,7 @@ export function MeterColumn({ engine, targetLufs, ceiling, playing }: { engine: 
           </div>
         </Section>
       </div>
+      {!compact && (<>
       <Section title="" help={`트루 피크: ${METER_HELP.tp} · LRA: ${METER_HELP.lra}`}>
         <div className="grid grid-cols-4 gap-1" style={MONO}>
           <MiniStat label="피크" k="tp" unit="dBTP" reg={reg} help={METER_HELP.tp} />
@@ -306,6 +308,7 @@ export function MeterColumn({ engine, targetLufs, ceiling, playing }: { engine: 
       <Section title="게인 리덕션(누르는 양)" help={METER_HELP.gr}>
         <canvas ref={grRef} className="w-full h-[50px] block" />
       </Section>
+      </>)}
       <Section title="스펙트럼 · 고니오 · 위상 상관" className="flex flex-col flex-[1_1_auto]" help={`스펙트럼: ${METER_HELP.spectrum} · 고니오미터: ${METER_HELP.gonio} · 위상 상관: ${METER_HELP.corr}`}
         right={<span ref={reg} data-k="corr" className="text-[10px] text-[var(--m-text)]" style={MONO} title="위상 상관">—</span>}>
         <div className="flex gap-1.5 flex-1 min-h-0">

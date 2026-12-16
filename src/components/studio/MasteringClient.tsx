@@ -357,7 +357,11 @@ export function MasteringClient() {
           <aside className="ms-right">
             {expanded
               ? <MeterColumn engine={engine} targetLufs={target.lufs} ceiling={params.limiter.ceiling} playing={playing} />
-              : <><EasyMeters engine={engine} /><ChangeCard /></>}
+              : <>
+                  <EasyMeters engine={engine} />
+                  <MeterColumn compact engine={engine} targetLufs={target.lufs} ceiling={params.limiter.ceiling} playing={playing} />
+                  <ChangeCard />
+                </>}
           </aside>
         </div></div>
       )}

@@ -268,13 +268,18 @@ export function StyleCenter({ ctx }: { ctx: ViewCtx }) {
         <div className="ms-cardhead">
           <span className="ms-rowlabel">스펙트럼 · 직접 다듬기(EQ)</span>
           <span className="ms-legend"><i style={{ background: 'var(--m-dim)' }} />처리 전<i style={{ background: 'var(--m-green)' }} />처리 후</span>
+          <button type="button" className="ms-btn" disabled={!tplParams}
+            title="직접 바꾼 값을 모두 버리고 마지막 템플릿 적용 결과로"
+            onClick={() => tplParams && setParams(p => ({ ...structuredClone(tplParams), listenOriginal: p.listenOriginal, originalTrim: p.originalTrim }), 'template')}>
+            <RotateCcw className="w-4 h-4" /> 전부 템플릿 값으로
+          </button>
         </div>
         <div className="ms-spec"><EqWithSpectrum p={params} set={fn => setParams(fn, 'slot:eq')} engine={ctx.engine} /></div>
       </section>
 
       <section className="ms-card ms-kstrip" aria-label="주요 조절">
         <div className="ms-kcell main" {...over('lufs')}>
-          <Knob label="목표 음량" value={target.lufs} min={-20} max={-6} def={-14} step={0.5} unit="LUFS" size={64} color="var(--m-green)" onChange={setLufs} />
+          <Knob label="목표 음량" value={target.lufs} min={-20} max={-6} def={-14} step={0.5} unit="LUFS" size={56} color="var(--m-green)" onChange={setLufs} />
         </div>
         <div className="ms-kcell wide" {...over('width')}>
           <Knob label="소리 넓이" value={params.stereo.width} min={0} max={200} def={100} step={1} unit="%" size={52} color="#b07be8"
@@ -300,11 +305,6 @@ export function StyleCenter({ ctx }: { ctx: ViewCtx }) {
         </div>
         <div className="ms-hintline">
           <p>{HINTS[hint]}</p>
-          <button type="button" className="ms-btn" disabled={!tplParams}
-            title="직접 바꾼 값을 모두 버리고 마지막 템플릿 적용 결과로"
-            onClick={() => tplParams && setParams(p => ({ ...structuredClone(tplParams), listenOriginal: p.listenOriginal, originalTrim: p.originalTrim }), 'template')}>
-            <RotateCcw className="w-4 h-4" /> 전부 템플릿 값으로
-          </button>
         </div>
       </section>
 

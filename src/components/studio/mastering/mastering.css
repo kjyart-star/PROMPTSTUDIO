@@ -386,7 +386,7 @@
 .ms-kstrip > .ms-kcell.main { grid-column: span 3; }
 .ms-kstrip > .ms-kcell.wide { grid-column: span 6; }
 .ms-kstrip > .ms-kcell.wide + .ms-kcell { grid-column: span 3; }
-.ms-kcell { display: flex; align-items: flex-end; justify-content: center; gap: 10px; min-width: 0; padding: 8px 4px 6px; border-radius: 8px; border: 1px solid transparent; }
+.ms-kcell { display: flex; align-items: flex-end; justify-content: center; gap: 10px; min-width: 0; padding: 6px 4px 4px; border-radius: 8px; border: 1px solid transparent; }
 .ms-kcell:hover, .ms-kcell:focus-within { background: var(--m-panel-2); }
 .ms-kcell.main { border-color: var(--m-green-dim); background: var(--m-raise); box-shadow: inset 0 0 0 1px rgba(var(--m-green-rgb),.18); }
 .ms-kcell .side { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-bottom: 2px; min-width: 0; }
@@ -412,7 +412,7 @@
 .ms-seg.lg > button[aria-pressed='true'] { box-shadow: inset 0 2px 4px rgba(0,0,0,.7), inset 0 -3px 0 var(--m-green); }
 .ms-right > [data-tour='meters'] + .ms-meterbox { margin-top: 8px; }
 @media (min-width: 1200px) and (min-height: 700px) {
-  .ms-fit .ms-center .ms-spec { height: clamp(150px, calc(100cqh - 250px), 300px); }
+  .ms-fit .ms-center .ms-spec { height: clamp(92px, calc(100cqh - 234px), 300px); }
 }
 /* 가운데가 아주 좁을 때(태블릿) — 목표 음량·선명하게 / 소리 넓이 / 저·중·고 세 줄 */
 @container msstage (max-width: 420px) {
@@ -420,4 +420,15 @@
   .ms-kstrip > .ms-kcell.main, .ms-kstrip > .ms-kcell.wide + .ms-kcell { grid-column: span 6; order: 0; }
   .ms-kstrip > .ms-kcell.wide { grid-column: 1 / -1; order: 1; }
   .ms-kstrip > .ms-hintline { order: 3; }
+}
+
+/* 기본 화면 미터 묶음(레벨 · 라우드니스 · 스펙트럼/고니오/위상 상관) — 오른쪽 열 안에서만 세로 스크롤 */
+.ms-spec > div { min-height: 0 !important; }
+.ms-cardhead .ms-btn { height: 24px; padding: 0 8px; margin-left: auto; }
+.ms-hintline { min-height: 0; }
+.ms .ms-meters.compact { flex: 0 0 auto; margin-top: 8px; }
+.ms .ms-meters.compact + .ms-meterbox { margin-top: 8px; }
+.ms-right > .ms-meterbox, .ms-right > [data-tour='meters'] { flex-shrink: 0; }
+@container mswork (min-width: 960px) {
+  .ms .ms-meters.compact { height: 250px; }
 }
