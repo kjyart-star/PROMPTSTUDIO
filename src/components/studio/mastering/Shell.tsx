@@ -105,7 +105,7 @@ export function TimelineStrip({ ctx }: { ctx: ViewCtx }) {
     const f = () => {
       const ms = document.querySelector<HTMLElement>('.ms.ms-fit')
       const fit = !!ms && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1200px) and (min-height: 700px)').matches
-      setWaveH(fit ? Math.round(Math.min(160, Math.max(64, ms!.clientHeight * 0.12))) : 92)
+      setWaveH(fit ? Math.round(Math.min(160, Math.max(56, ms!.clientHeight * 0.09))) : 92)
     }
     f(); window.addEventListener('resize', f)
     return () => window.removeEventListener('resize', f)
@@ -375,6 +375,7 @@ export function EasyMeters({ engine }: { engine: MasteringEngine }) {
   const lufs = useRef<HTMLSpanElement>(null)
   const st = useRef<HTMLSpanElement>(null)
   const tp = useRef<HTMLSpanElement>(null)
+  const [help, setHelp] = useState(false)
   const lo = -36, hi = -4
   const pos = (v: number) => `${((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * 100}%`
   useEffect(() => {
@@ -399,31 +400,32 @@ export function EasyMeters({ engine }: { engine: MasteringEngine }) {
     return () => cancelAnimationFrame(raf)
   }, [engine, target.lufs, ceiling]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="flex flex-col gap-2" data-tour="meters">
-      <div className="ms-meterbox">
-        <div className="flex items-baseline justify-between">
-          <span className="ms-rowlabel">지금 음량</span>
-          <span ref={word} className="text-[16px] font-bold">재생하면 재요</span>
-        </div>
-        <div className="relative h-4 mt-2 rounded-md bg-[var(--m-well)] overflow-hidden" aria-hidden>
-          <div className="absolute top-0 bottom-0 bg-[var(--m-green-dim)]/40" style={{ left: pos(target.lufs - 1), width: `calc(${pos(target.lufs + 1)} - ${pos(target.lufs - 1)})` }} />
-          <div ref={fill} className="absolute left-0 top-0 bottom-0 bg-[var(--m-green)]" style={{ width: 0, opacity: 0.85 }} />
-          <div className="absolute top-0 bottom-0 w-0.5 bg-white" style={{ left: pos(target.lufs) }} />
-        </div>
-        <div className="flex justify-between text-[10px] faint mt-1"><span>작게</span><span>목표</span><span>크게</span></div>
+    <div className="ms-meterbox ms-easy" data-tour="meters">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="ms-rowlabel">지금 음량</span>
+        <span ref={word} className="text-[16px] font-bold">재생하면 재요</span>
       </div>
-      <div className="ms-meterbox grid grid-cols-2 gap-2">
+      <div className="relative h-3.5 rounded-md bg-[var(--m-well)] overflow-hidden" aria-hidden>
+        <div className="absolute top-0 bottom-0 bg-[var(--m-green-dim)]/40" style={{ left: pos(target.lufs - 1), width: `calc(${pos(target.lufs + 1)} - ${pos(target.lufs - 1)})` }} />
+        <div ref={fill} className="absolute left-0 top-0 bottom-0 bg-[var(--m-green)]" style={{ width: 0, opacity: 0.85 }} />
+        <div className="absolute top-0 bottom-0 w-0.5 bg-white" style={{ left: pos(target.lufs) }} />
+      </div>
+      <div className="flex justify-between text-[10px] faint leading-none"><span>작게</span><span>목표</span><span>크게</span></div>
+      <div className="nums">
         <div title={METER_HELP.lufs}>
           <div className="ms-rowlabel">통합 음량</div>
-          <span ref={lufs} className="mono text-[20px] font-semibold">—</span> <span className="text-[10px] dim">LUFS</span>
+          <span ref={lufs} className="mono text-[20px] font-semibold leading-none">—</span> <span className="text-[10px] dim">LUFS</span>
           <div className="text-[10px] dim">목표 <span className="mono">{target.lufs}</span> · 단기 <span ref={st} className="mono">—</span></div>
         </div>
         <div title={METER_HELP.tp}>
           <div className="ms-rowlabel">가장 큰 순간</div>
-          <span ref={tp} className="mono text-[20px] font-semibold">—</span> <span className="text-[10px] dim">dBTP</span>
+          <span ref={tp} className="mono text-[20px] font-semibold leading-none">—</span> <span className="text-[10px] dim">dBTP</span>
           <div className="text-[10px] dim">천장 <span className="mono">{ceiling.toFixed(1)}</span></div>
         </div>
-        <p className="col-span-2 text-[10px] faint leading-relaxed">음량: {METER_HELP.lufs}. 가장 큰 순간: {METER_HELP.tp}. 녹색은 목표 안, 주황은 조금 벗어남, 빨강은 넘침이에요.</p>
+        <button type="button" className="ms-helpq" aria-label="음량과 가장 큰 순간 읽는 법" aria-expanded={help} aria-describedby="ms-easy-help"
+          onClick={() => setHelp(true)} onFocus={() => setHelp(true)} onBlur={() => setHelp(false)} onPointerEnter={() => setHelp(true)} onPointerLeave={e => { if (document.activeElement !== e.currentTarget) setHelp(false) }}
+          onKeyDown={e => { if (e.key === 'Escape') setHelp(false) }}>?</button>
+        <p id="ms-easy-help" role="tooltip" className={`ms-helppop${help ? ' open' : ''}`}>음량: {METER_HELP.lufs}. 가장 큰 순간: {METER_HELP.tp}. 녹색은 목표 안, 주황은 조금 벗어남, 빨강은 넘침이에요.</p>
       </div>
     </div>
   )

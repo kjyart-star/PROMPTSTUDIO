@@ -412,7 +412,10 @@
 .ms-seg.lg > button[aria-pressed='true'] { box-shadow: inset 0 2px 4px rgba(0,0,0,.7), inset 0 -3px 0 var(--m-green); }
 .ms-right > [data-tour='meters'] + .ms-meterbox { margin-top: 8px; }
 @media (min-width: 1200px) and (min-height: 700px) {
-  .ms-fit .ms-center .ms-spec { height: clamp(92px, calc(100cqh - 234px), 300px); }
+  /* 스펙트럼이 가운데 칸의 남는 높이를 채운다(노브 줄은 항상 온전히) */
+  .ms-fit .ms-center > .ms-stage { flex: 1 1 auto; min-height: 0; }
+  .ms-fit .ms-stage > .ms-card:first-of-type { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+  .ms-fit .ms-stage .ms-spec { flex: 1 1 auto; height: auto; min-height: 92px; max-height: 300px; }
 }
 /* 가운데가 아주 좁을 때(태블릿) — 목표 음량·선명하게 / 소리 넓이 / 저·중·고 세 줄 */
 @container msstage (max-width: 420px) {
@@ -426,9 +429,40 @@
 .ms-spec > div { min-height: 0 !important; }
 .ms-cardhead .ms-btn { height: 24px; padding: 0 8px; margin-left: auto; }
 .ms-hintline { min-height: 0; }
-.ms .ms-meters.compact { flex: 0 0 auto; margin-top: 8px; }
-.ms .ms-meters.compact + .ms-meterbox { margin-top: 8px; }
+.ms .ms-meters.compact { flex: 0 0 auto; margin-top: 6px; }
+.ms .ms-meters.compact + .ms-meterbox { margin-top: 6px; }
 .ms-right > .ms-meterbox, .ms-right > [data-tour='meters'] { flex-shrink: 0; }
 @container mswork (min-width: 960px) {
   .ms .ms-meters.compact { height: 250px; }
+}
+
+/* 마무리(2026-12-17): 오른쪽 열을 1440×900 한 화면에 — 지금 음량·수치 한 카드, 설명은 「?」로 */
+.ms-spec { position: relative; }
+.ms-spec > div { position: absolute !important; inset: 0; height: auto !important; }
+.ms-easy { display: flex; flex-direction: column; gap: 3px; padding: 6px 10px; }
+.ms-easy .ms-rowlabel { margin-bottom: 2px; }
+.ms-easy .nums { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 2px; border-top: 1px solid var(--m-line-soft); }
+.ms-helpq { position: absolute; top: 4px; right: 0; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--m-line); background: var(--m-key); color: var(--m-dim); font-size: 11px; font-weight: 700; line-height: 1; }
+.ms-helpq:hover, .ms-helpq[aria-expanded='true'] { color: var(--m-text); border-color: var(--m-green-dim); }
+.ms-helppop { display: none; position: absolute; z-index: 20; top: 28px; left: 0; right: 0; margin: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--m-line); background: var(--m-panel-2); box-shadow: 0 8px 24px rgba(0,0,0,.5); font-size: 11px; line-height: 1.5; color: var(--m-text); word-break: keep-all; }
+.ms-helppop.open { display: block; }
+.ms-right { padding: 4px 8px; }
+.ms-kstrip { padding: 8px 10px; }
+.ms-kcell { padding: 4px 4px 2px; }
+.ms-hintline { padding-top: 4px; }
+.ms-cardhead .ms-btn { height: 22px; }
+.ms .ms-meters.compact > div:first-child { flex: 0 0 auto; min-height: 0; }
+.ms .ms-meters.compact > div:first-child canvas { min-height: 64px !important; flex: 0 0 64px !important; }
+.ms .ms-meters.compact > section { flex: 0 0 auto; }
+.ms .ms-meters.compact > section canvas[aria-label='스펙트럼'] { min-height: 88px; }
+@container mswork (min-width: 960px) { .ms .ms-meters.compact { height: auto; } }
+/* 오른쪽 열에 「전후 변화」까지 다 안 들어가는 높이에서는 미터 묶음이 열 끝까지 채워, 다음 카드가 반쯤 걸치지 않고 스크롤 아래에서 시작한다 */
+@media (min-width: 1200px) and (min-height: 700px) {
+  .ms-fit .ms-right { container: msright / size; }
+  @container msright (max-height: 467px) {
+    .ms .ms-meters.compact { min-height: calc(100cqh - 131px); }
+    .ms .ms-meters.compact > div:first-child { flex: 1 1 auto; }
+    .ms .ms-meters.compact > div:first-child canvas { flex: 1 1 64px !important; }
+    .ms .ms-meters.compact > section { flex: 1 1 auto; }
+  }
 }
