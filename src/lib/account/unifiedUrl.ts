@@ -13,7 +13,9 @@ export function unifiedAccountUrl(
 ): string {
   const fixed = suiteOrigin.replace(/\/+$/, '')
   if (fixed) return `${fixed}${UNIFIED_ACCOUNT_PATH}`
-  const host = get('x-forwarded-host') ?? get('host')
+  // 본체가 /music 을 이 앱의 자체 도메인(music.<본체 도메인>)으로 중계하므로, 요청 호스트가 그 도메인으로
+  // 들어온다. 그대로 쓰면 이 앱의 /account(자기 자신)로 돌아가므로 본체 도메인으로 바꾼다.
+  const host = (get('x-forwarded-host') ?? get('host'))?.replace(/^music\./, '')
   const proto = get('x-forwarded-proto') ?? 'https'
   return host ? `${proto}://${host}${UNIFIED_ACCOUNT_PATH}` : UNIFIED_ACCOUNT_PATH
 }
