@@ -97,7 +97,7 @@ export type SpendResult =
   | { ok: false; kind: 'unavailable'; message: string }
 
 export type BalanceResult =
-  | { ok: true; balance: number }
+  | { ok: true; balance: number; baseline: number | null }
   | { ok: false; kind: 'unauthorized' | 'unavailable' }
 
 const UNAVAILABLE_MESSAGE = '크레딧 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'
@@ -255,7 +255,11 @@ export async function getSuiteBalance(): Promise<BalanceResult> {
     if (res.status === 401) return { ok: false, kind: 'unauthorized' }
     if (!res.ok) return { ok: false, kind: 'unavailable' }
     const body = await readJson(res)
-    return { ok: true, balance: Number(body?.wallet?.balanceMilli ?? body?.wallet?.balance ?? 0) }
+    /* 기준 잔액(가장 최근 크레딧이 들어온 직후의 잔액) — 같은 응답에 이미 들어 있어 요청이 늘지 않는다.
+       null·숫자가 아닌 값·0 이하는 「기준 없음」이라 화면이 % 와 막대를 그리지 않는다. */
+    const rawBaseline = body?.wallet?.baselineMilli
+    const baseline = typeof rawBaseline === 'number' && Number.isFinite(rawBaseline) && rawBaseline > 0 ? rawBaseline : null
+    return { ok: true, balance: Number(body?.wallet?.balanceMilli ?? body?.wallet?.balance ?? 0), baseline }
   } catch {
     return { ok: false, kind: 'unavailable' }
   }

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Coins } from 'lucide-react'
 import { suiteHref, withBase } from '@/lib/basePath'
 import { formatCredits } from '@/lib/credits/format'
+import { LOW_CREDIT_PERCENT, remainingPercent } from '@/lib/credits/remaining'
 
 /**
  * 스위트 공통 크레딧 알약 — 상단 바의 크레딧 자리는 하나다(대표 지시 2026-09-06).
@@ -33,6 +34,8 @@ const BALANCE_EVENT = 'suite-credits-changed'
 export function SuiteCreditPill() {
   /** null = 잔액 없음·못 읽음(비로그인 포함) */
   const [balance, setBalance] = useState<number | null>(null)
+  /** 기준 잔액 — null = 기준 없음(% 와 막대를 그리지 않는다). 같은 응답에서 같이 받는다 */
+  const [baseline, setBaseline] = useState<number | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -41,19 +44,31 @@ export function SuiteCreditPill() {
       /* 세션이 없으면 답이 정해져 있다 — 물어보면 401 이 콘솔에 쌓일 뿐이다.
          토큰 해석은 하지 않는다: 여기서 필요한 것은 "물어볼 가치가 있나"뿐이다. */
       if (!/(?:^|;\s*)sb-[a-z0-9]+-auth-token(?:\.\d+)?=/.test(document.cookie)) {
-        if (alive) setBalance(null)
+        if (alive) {
+          setBalance(null)
+          setBaseline(null)
+        }
         return
       }
       try {
         const res = await fetch(withBase('/api/credits/me'), { cache: 'no-store' })
         if (!res.ok) {
-          if (alive) setBalance(null)
+          if (alive) {
+            setBalance(null)
+            setBaseline(null)
+          }
           return
         }
         const data = await res.json()
-        if (alive) setBalance(typeof data?.balance === 'number' ? data.balance : null)
+        if (alive) {
+          setBalance(typeof data?.balance === 'number' ? data.balance : null)
+          setBaseline(typeof data?.baseline === 'number' ? data.baseline : null)
+        }
       } catch {
-        if (alive) setBalance(null)
+        if (alive) {
+          setBalance(null)
+          setBaseline(null)
+        }
       }
     }
     void load()
@@ -85,12 +100,47 @@ export function SuiteCreditPill() {
     )
   }
 
-  const label = `내 크레딧 ${formatCredits(balance)} — 충전하기`
+  const percent = remainingPercent(balance, baseline)
+  const low = percent != null && percent <= LOW_CREDIT_PERCENT
+  /* 쿠키플레이 본체 알약처럼 title 툴팁은 없고 aria-label 에만 % 를 싣는다 */
+  const label = `내 크레딧 ${formatCredits(balance)}${percent != null ? `, ${percent}% 남음` : ''} — 충전하기`
   return (
-    <a href={PRICING_HREF} title={label} aria-label={label} className={CREDIT_PILL}>
+    <a
+      href={PRICING_HREF}
+      aria-label={label}
+      className={CREDIT_PILL + ' relative' + (percent != null ? ' pb-1' : '')}
+    >
       <Coins className="h-3.5 w-3.5 shrink-0" aria-hidden />
       {/* 「187k」처럼 접지 않고 실제 잔액을 그대로(대표 2026-12-06) — 반올림으로 실제보다 크게 보이는 일도 없다 */}
       <span className="tabular-nums">{formatCredits(balance)}</span>
+      {percent != null && (
+        <span
+          data-credit-percent
+          className="hidden whitespace-nowrap text-[11px] tabular-nums sm:inline"
+          style={{ color: low ? 'var(--suite-destructive)' : 'var(--suite-muted-foreground)' }}
+        >
+          {percent}%
+        </span>
+      )}
+      {/* 알약 아래쪽 안쪽 가장자리에 얹는다 — 절대 위치라 머리글 높이(32px)·알약 크기가 변하지 않는다 */}
+      {percent != null && (
+        <span
+          role="progressbar"
+          aria-label={`크레딧 ${percent}% 남음`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          data-low={low ? 'true' : 'false'}
+          style={{ background: 'color-mix(in srgb, var(--suite-primary) 22%, transparent)' }}
+          className="absolute bottom-[3px] left-3 right-3 block h-[3px] overflow-hidden rounded-full"
+        >
+          <span
+            data-fill
+            className="block h-full rounded-full"
+            style={{ width: `${percent}%`, background: low ? 'var(--suite-destructive)' : 'var(--suite-primary)' }}
+          />
+        </span>
+      )}
     </a>
   )
 }

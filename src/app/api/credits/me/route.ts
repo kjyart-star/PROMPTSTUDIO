@@ -22,5 +22,5 @@ export async function GET() {
     )
   }
 
-  return NextResponse.json({ balance: result.balance, prices })
+  return NextResponse.json({ balance: result.balance, baseline: result.baseline, prices })
 }

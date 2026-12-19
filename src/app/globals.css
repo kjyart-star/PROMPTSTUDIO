@@ -14,6 +14,9 @@
   --suite-secondary: #161c00;
   --suite-secondary-border: #1e2400;
   --suite-secondary-foreground: #8ca931;
+  /* 크레딧 남은 비율 글자·경고색 — COOKIELAB index.css 의 --muted-foreground·--destructive 와 같은 값 */
+  --suite-muted-foreground: #a1a1a1;
+  --suite-destructive: #e91616;
   /* ─── 쿠키플레이 스위트 브랜드 토큰 — 에메랄드/틸 그린 ~ 코발트 블루 ─── */
   --cm-brand: #0c9965;          /* 단색 대표색(아이콘·보더·포커스링·진행바) */
   --cm-brand-dim: #0a7a51;      /* 눌림·보조 */
