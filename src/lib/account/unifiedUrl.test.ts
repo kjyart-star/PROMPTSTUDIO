@@ -6,10 +6,10 @@ const h = (m: Record<string, string>) => (n: string) => m[n] ?? null
 describe('unifiedAccountUrl', () => {
   it('운영: 요청 호스트의 허브 설정 탭으로 보낸다(basePath 없이)', () => {
     expect(unifiedAccountUrl(h({ 'x-forwarded-host': 'cookieplay.app', 'x-forwarded-proto': 'https' }), '')).toBe(
-      'https://cookieplay.app/account/settings',
+      'https://cookieplay.app/account',
     )
   })
   it('로컬: 허브 오리진 환경값을 쓴다', () => {
-    expect(unifiedAccountUrl(h({ host: 'localhost:3000' }), 'http://localhost:5177/')).toBe('http://localhost:5177/account/settings')
+    expect(unifiedAccountUrl(h({ host: 'localhost:3000' }), 'http://localhost:5177/')).toBe('http://localhost:5177/account')
   })
 })

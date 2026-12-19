@@ -6,7 +6,7 @@ import { unifiedAccountUrl } from '@/lib/account/unifiedUrl'
 export const revalidate = 0
 
 /**
- * 옛 계정 페이지 — 계정 편집은 쿠키플레이 「내 계정 › 설정」 한 곳으로 통합됐다(2026-12-19).
+ * 옛 계정 페이지 — 계정 편집은 쿠키플레이 「내 계정 › 프로필」 한 곳으로 통합됐다(2026-12-19).
  * 로그인한 사람은 그리로 보내고, 비로그인은 기존처럼 로그인 뒤 이 주소로 돌아온다(next=/account).
  * AccountClient 와 API 라우트는 남긴다 — 통합 폼이 같은 API 를 쓴다.
  *

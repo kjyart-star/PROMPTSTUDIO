@@ -318,7 +318,7 @@ export function SettingsClient({ user }: SettingsClientProps) {
                 {/* 계정 관리의 정본은 쿠키플레이 /account — 같은 profiles 테이블을 쓰므로 값은 어긋나지 않는다 */}
                 <p className="text-[11px] text-zinc-500 mt-2 text-left">
                   {uiLanguage === 'KO' ? '사진·이름·비밀번호 같은 계정 정보는 ' : uiLanguage === 'JA' ? '写真・名前・パスワードなどのアカウント情報は ' : 'Account info like photo, name, and password lives in '}
-                  <a href={suiteHref('/account/settings')} className="text-primary font-bold hover:underline">
+                  <a href={suiteHref('/account')} className="text-primary font-bold hover:underline">
                     {uiLanguage === 'KO' ? '쿠키플레이 계정 설정' : uiLanguage === 'JA' ? 'クッキープレイ アカウント設定' : 'CookiePlay account settings'}
                   </a>
                   {uiLanguage === 'KO' ? '에서 전체 관리합니다.' : uiLanguage === 'JA' ? 'で一括管理します。' : '.'}
@@ -506,7 +506,7 @@ export function SettingsClient({ user }: SettingsClientProps) {
                     <span className="text-[10px] text-on-surface-variant">{uiLanguage === 'KO' ? '쿠키플레이 계정은 하나라서, 계정 설정에서 삭제하면 모든 서비스의 계정이 함께 삭제됩니다.' : uiLanguage === 'JA' ? 'アカウントとすべてのデータを完全に削除します。' : 'Permanently delete your account and all data.'}</span>
                   </div>
                   <a
-                    href="https://cookieplay.app/account/settings"
+                    href="https://cookieplay.app/account"
                     className="px-4 py-2 text-xs font-extrabold rounded-xl bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white transition-colors cursor-pointer"
                   >
                     {uiLanguage === 'KO' ? '계정 설정으로 이동' : uiLanguage === 'JA' ? 'アカウント設定へ' : 'Go to account settings'}
