@@ -216,21 +216,20 @@ export default function AccountClient({ user }: Props) {
       className="min-h-screen bg-[#0d0d0d] text-white font-sans selection:bg-[var(--cp-brand)] selection:text-[var(--cp-on-brand)]"
       style={BRAND_VARS}
     >
-      {/* 상단 — 쿠키플레이 워드마크. 클릭하면 쿠키플레이 메인(origin 루트). */}
+      {/* 상단 — 쿠키플레이 로고. 클릭하면 쿠키플레이 메인(origin 루트). */}
       <header className="border-b border-[#292929]">
         <div className="max-w-[560px] mx-auto px-6 py-5 flex items-center justify-between">
-          <a href={suiteHref('/')} className="flex items-center gap-2 select-none w-fit">
-            {/* 허브 메인과 같은 쿠키 캐릭터 마크(대표 2026-08-28) */}
+          <a href={suiteHref('/')} className="flex items-center select-none w-fit" aria-label="쿠키플레이 홈">
+            {/* 허브 메인 머리글과 같은 현재 로고(가로형) */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={withBase('/images/cookie-mark.png')}
-              alt=""
-              aria-hidden="true"
-              className="h-7 w-7 shrink-0 rounded-full object-cover"
+              src={withBase('/brand/cookieplay-lockup.png')}
+              alt="COOKIEPLAY"
+              width={1439}
+              height={216}
+              className="h-auto w-[150px] shrink-0"
+              draggable={false}
             />
-            <span className="text-[18px] font-black tracking-tight leading-none">
-              <span className="cm-wordmark">COOKIE</span>
-              <span className="text-white">PLAY</span>
-            </span>
           </a>
           <a href={suiteHref('/')} className="flex items-center gap-1.5 text-[11px] font-semibold text-[#a1a1a1] hover:text-[var(--cp-brand)] transition-colors">
             <ArrowLeft className="w-3.5 h-3.5" />
