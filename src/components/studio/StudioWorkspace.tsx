@@ -97,9 +97,6 @@ export function StudioWorkspace({
           >
             <Sparkles className="w-4 h-4 shrink-0" />
             <span className="truncate">간편 만들기</span>
-            <span className="ml-auto text-[9px] font-black italic px-1.5 py-0.5 rounded-[4px] bg-[#a3e635] text-black shadow-sm leading-none">
-              NEW
-            </span>
           </button>
 
           {/* 1. 음악 프롬프트 */}
@@ -133,9 +130,6 @@ export function StudioWorkspace({
             {queueCount > 0 && (
               <span className="ml-auto min-w-[18px] h-[18px] px-1 rounded-full bg-white text-[10px] font-black text-black flex items-center justify-center" aria-label={`생성 중 ${queueCount}곡`}>{queueCount}</span>
             )}
-            <span className={`${queueCount > 0 ? '' : 'ml-auto '}text-[9px] font-black italic px-1.5 py-0.5 rounded-[4px] bg-[#0284c7] text-white shadow-sm leading-none`}>
-              HOT
-            </span>
           </button>
 
           {/* 4. AI 커버 스튜디오 */}
@@ -151,9 +145,6 @@ export function StudioWorkspace({
           >
             <ImageIcon className="w-4 h-4 shrink-0" />
             <span className="truncate">AI 커버</span>
-            <span className="ml-auto text-[9px] font-black italic px-1.5 py-0.5 rounded-[4px] bg-[#a3e635] text-black shadow-sm leading-none">
-              NEW
-            </span>
           </button>
 
           {/* 5. 마스터링 */}
@@ -201,7 +192,6 @@ export function StudioWorkspace({
           >
             <Upload className="w-4 h-4 shrink-0" />
             <span className="min-w-0 break-keep leading-snug">내 곡 올리기</span>
-            <span className="ml-auto text-[9px] font-black italic px-1.5 py-0.5 rounded-[4px] bg-[#a3e635] text-black shadow-sm leading-none">NEW</span>
           </button>
           {/* 8. 크리에이터 수익 */}
           <button

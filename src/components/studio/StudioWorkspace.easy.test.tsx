@@ -10,11 +10,11 @@ const mount = (currentTab: string, setCurrentTab = vi.fn()) =>
   render(<StudioWorkspace currentTab={currentTab} setCurrentTab={setCurrentTab} uiLanguage="KO" childrenLeft={<div>본문-{currentTab}</div>} />)
 
 describe('왼쪽 메뉴 「간편 만들기」', () => {
-  it('맨 위에 NEW 배지와 함께 있고 잘리지 않게 한 줄이다', () => {
+  it('맨 위에 있고 배지 없이 잘리지 않게 한 줄이다', () => {
     const { container } = mount('studio')
     const buttons = Array.from(container.querySelectorAll('aside button'))
     expect(buttons[0].textContent).toContain('간편 만들기')
-    expect(buttons[0].textContent).toContain('NEW')
+    expect(buttons[0].textContent).not.toContain('NEW')
     expect(buttons[1].textContent).toContain('음악 프롬프트')
     expect(buttons[2].textContent).toContain('음악 생성')
   })
