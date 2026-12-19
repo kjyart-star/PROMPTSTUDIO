@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { User, Users, Check, Upload, ArrowLeft, Settings, Sliders, Pencil, Plus, Globe, Info, X, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import { withBase } from '@/lib/basePath'
+import { suiteHref } from '@/lib/basePath'
 
 interface SettingsClientProps {
   user: any
@@ -318,7 +318,7 @@ export function SettingsClient({ user }: SettingsClientProps) {
                 {/* 계정 관리의 정본은 쿠키플레이 /account — 같은 profiles 테이블을 쓰므로 값은 어긋나지 않는다 */}
                 <p className="text-[11px] text-zinc-500 mt-2 text-left">
                   {uiLanguage === 'KO' ? '사진·이름·비밀번호 같은 계정 정보는 ' : uiLanguage === 'JA' ? '写真・名前・パスワードなどのアカウント情報は ' : 'Account info like photo, name, and password lives in '}
-                  <a href={withBase('/account')} className="text-primary font-bold hover:underline">
+                  <a href={suiteHref('/account/settings')} className="text-primary font-bold hover:underline">
                     {uiLanguage === 'KO' ? '쿠키플레이 계정 설정' : uiLanguage === 'JA' ? 'クッキープレイ アカウント設定' : 'CookiePlay account settings'}
                   </a>
                   {uiLanguage === 'KO' ? '에서 전체 관리합니다.' : uiLanguage === 'JA' ? 'で一括管理します。' : '.'}
