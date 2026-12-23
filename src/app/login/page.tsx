@@ -3,7 +3,7 @@
 import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { AlertCircle, Check, ArrowRight, MailCheck } from 'lucide-react'
+import { AlertCircle, ArrowRight, MailCheck } from 'lucide-react'
 import Image from 'next/image'
 import { readRedirectParam } from '@/lib/auth/redirectTarget'
 import { suiteHref, withBase } from '@/lib/basePath'
@@ -266,45 +266,6 @@ function LoginContent() {
 
         <div className="relative z-10">
           <Wordmark />
-        </div>
-
-        <div className="relative z-10">
-          <h1 className="text-4xl xl:text-5xl font-black text-white leading-[1.15] mb-5 tracking-tight">
-            쿠키플레이 계정 하나로<br />
-            <span className="text-[var(--suite-primary)]">만들고, 올리고, 즐깁니다</span>
-          </h1>
-
-          <p className="text-[#dedede] text-sm leading-relaxed max-w-lg mb-6">
-            하나의 계정으로 영상·사진·그림·음악·영화·캐릭터 대화·연습생 오디션까지
-            쿠키플레이의 모든 서비스를 잇습니다. 편집 도구는 계정 없이도 무료입니다.
-          </p>
-
-          <ul className="grid grid-cols-1 xl:grid-cols-2 gap-x-6 gap-y-2.5 max-w-xl xl:max-w-2xl">
-            {[
-              ['쿠키컷', '영상 편집, 설치 없이 무료'],
-              ['쿠키이펙트', '모션 그래픽과 합성'],
-              ['쿠키픽스', '사진 보정'],
-              ['쿠키일러스트', '벡터 드로잉'],
-              ['쿠키드림', 'AI 이미지·영상 만들기'],
-              ['쿠키뮤직 스튜디오', 'AI 음악 만들기'],
-              ['쿠키뮤직', '음악 듣기 · 내 채널 · 플레이리스트'],
-              ['쿠키시네마', 'AI 영화'],
-              ['쿠키챗', 'AI 캐릭터와 대화'],
-              ['쿠키엔터', 'AI 연습생 응원 · 투표로 함께 만드는 데뷔'],
-              ['쿠키포토스튜디오', '셀카 한 장으로 프로필 헤드샷'],
-            ].map(([name, desc]) => (
-              <li key={name} className="flex items-start gap-2.5 text-sm text-[#dedede] min-w-0">
-                <span className="mt-0.5 w-4 h-4 rounded-full bg-[var(--suite-primary)] flex items-center justify-center shrink-0">
-                  <Check className="w-2.5 h-2.5 text-[var(--suite-primary-foreground)]" strokeWidth={3} />
-                </span>
-                <span className="min-w-0">
-                  <span className="font-bold text-white">{name}</span>
-                  <span className="text-[#a1a1a1]"> — {desc}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 text-xs text-[#a1a1a1]">쿠키플레이 서비스 어디서나 같은 계정</p>
         </div>
       </div>
 
