@@ -3,6 +3,7 @@ import { lyricsOfItem, lrcOfItem } from '@/lib/studio/lyricsOf'
 import { createClient } from '@/lib/supabase/server'
 import { SearchClient } from '@/components/search/SearchClient'
 import { parsePlaylistDescription } from '@/lib/utils'
+import { channelForPlaylist } from '@/lib/channels/channelForPlaylist'
 import { Track, Album } from '@/types/music'
 import { withBase } from '@/lib/basePath'
 import { getPopularSearches } from '@/lib/search/popular'
@@ -41,12 +42,18 @@ export default async function PublicSearchPage({ searchParams }: PageProps) {
   const userIds = Array.from(new Set(songHistory.map((song: any) => song.user_id).filter(Boolean)))
   const playlistIds = Array.from(new Set(songHistory.map((song: any) => song.playlist_id).filter(Boolean)))
 
-  const [profilesRes, playlistsRes] = await Promise.all([
+  // 앨범 주인의 채널은 전부 읽는다(최신 200개 목록에는 가장 오래된 채널이 빠질 수 있다)
+  const albumOwnerIds = Array.from(new Set((userPlaylistsData || []).map((p: any) => p.user_id).filter(Boolean)))
+
+  const [profilesRes, playlistsRes, ownerChannelsRes] = await Promise.all([
     userIds.length > 0
       ? supabase.from('public_profiles').select('id, handle, display_name, avatar_url, is_admin, created_at').in('id', userIds)
       : Promise.resolve({ data: [] as any[] }),
     playlistIds.length > 0
       ? supabase.from('user_playlists').select('*').in('id', playlistIds)
+      : Promise.resolve({ data: [] as any[] }),
+    albumOwnerIds.length > 0
+      ? supabase.from('artists').select('*').in('owner_user_id', albumOwnerIds)
       : Promise.resolve({ data: [] as any[] })
   ])
 
@@ -161,9 +168,7 @@ export default async function PublicSearchPage({ searchParams }: PageProps) {
 
   const mappedAlbums: Album[] = dbAlbums.map((playlist: any) => {
     const parsedDesc = parsePlaylistDescription(playlist.description)
-    const songChannel = (artistsData || []).find(
-      (c: any) => c.id === parsedDesc.channelId || c.owner_user_id === playlist.user_id
-    )
+    const songChannel: any = channelForPlaylist<any>(ownerChannelsRes.data || [], parsedDesc.channelId, playlist.user_id)
     const songProfile = profiles.find((p: any) => p.id === playlist.user_id)
 
     const finalArtistId = songChannel ? songChannel.id : (songProfile ? songProfile.id : `artist-user-${playlist.user_id}`)

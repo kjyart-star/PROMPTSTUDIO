@@ -4,6 +4,8 @@ import { Album, Track } from '@/types/music'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { withBase } from '@/lib/basePath'
+import { parsePlaylistDescription } from '@/lib/utils'
+import { channelForPlaylist } from '@/lib/channels/channelForPlaylist'
 
 interface PageProps {
   params: Promise<{
@@ -63,7 +65,11 @@ export default async function PublicAlbumDetailPage({ params, searchParams }: Pa
         .from('artists')
         .select('*')
         .eq('owner_user_id', playlistData.user_id)
-      const mainChannel = channelsData?.[0]
+      const mainChannel: any = channelForPlaylist<any>(
+        channelsData || [],
+        parsePlaylistDescription(playlistData.description).channelId,
+        playlistData.user_id
+      )
       const artistName = mainChannel?.name || profileData?.display_name || 'Unknown Artist'
       const artistSlug = mainChannel?.slug || profileData?.username || 'user'
       const artistAvatar = mainChannel?.avatar_url || profileData?.avatar_url || withBase('/default-album.png')

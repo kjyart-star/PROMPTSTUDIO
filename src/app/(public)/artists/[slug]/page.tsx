@@ -6,6 +6,7 @@ import { notFound, redirect, permanentRedirect } from 'next/navigation'
 import { legacySlugToHandle } from '@/lib/artistSlug'
 import { withBase } from '@/lib/basePath'
 import { parsePlaylistDescription } from '@/lib/utils'
+import { channelForPlaylist } from '@/lib/channels/channelForPlaylist'
 
 interface PageProps {
   params: Promise<{
@@ -174,7 +175,7 @@ export default async function PublicArtistDetailPage({ params }: PageProps) {
   const ownerId = isUserProfile ? artist.id : artist.owner_user_id
 
   // 3.5. UGC tracks / 아티스트 플레이리스트 / 좋아요 목록을 병렬로 로드
-  const [ugcTracksRes, artistPlaylistsRes, likesRes] = await Promise.all([
+  const [ugcTracksRes, artistPlaylistsRes, likesRes, ownerChannelsRes] = await Promise.all([
     supabase
       .from('song_history')
       .select('*')
@@ -192,7 +193,10 @@ export default async function PublicArtistDetailPage({ params }: PageProps) {
       : Promise.resolve({ data: null as any[] | null }),
     user
       ? supabase.from('likes').select('track_id').eq('user_id', user.id)
-      : Promise.resolve({ data: null as { track_id: string }[] | null })
+      : Promise.resolve({ data: null as { track_id: string }[] | null }),
+    ownerId && !isUserProfile
+      ? supabase.from('artists').select('id, owner_user_id, created_at').eq('owner_user_id', ownerId)
+      : Promise.resolve({ data: null as { id: string; owner_user_id: string; created_at: string }[] | null })
   ])
 
   const ugcTracksData = ugcTracksRes.data
@@ -255,10 +259,10 @@ export default async function PublicArtistDetailPage({ params }: PageProps) {
   }
 
   // 4. 아티스트의 앨범·플레이리스트 (위에서 병렬 조회한 결과 사용)
-  // 채널이 지정된 것은 그 채널에만, 지정이 없는 것은 주인의 채널에 보인다(홈·검색과 같은 규칙). 폴더는 뺀다.
+  // 채널 화면에는 이 채널에 속한 것만(홈·검색과 같은 규칙: channelForPlaylist). 폴더는 뺀다.
   const ownedLists = (artistPlaylistsRes.data || [])
     .map((p: any) => ({ p, desc: parsePlaylistDescription(p.description) }))
-    .filter(({ desc }) => isUserProfile || !desc.channelId || desc.channelId === artist.id)
+    .filter(({ desc }) => isUserProfile || channelForPlaylist(ownerChannelsRes.data || [], desc.channelId, ownerId)?.id === artist.id)
   const playlists: any[] = ownedLists.filter(({ desc }) => desc.type === 'playlist').map(({ p }) => p)
   albums = [
     ...albums,

@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { HomeClient } from '@/components/home/HomeClient'
 import { Track, Album, Artist } from '@/types/music'
 import { parsePlaylistDescription } from '@/lib/utils'
+import { channelForPlaylist } from '@/lib/channels/channelForPlaylist'
 import { withBase } from '@/lib/basePath'
 import { realFirst } from '@/lib/dummyTracks'
 import { getWindowCounts } from '@/lib/charts/cachedCounts'
@@ -304,7 +305,7 @@ export default async function PublicHomePage() {
   // Map user_playlists to Album structures
   const mappedAlbums: Album[] = dbAlbums.map((playlist: any) => {
     const parsedDesc = parsePlaylistDescription(playlist.description)
-    const songChannel = channelsData.find((c: any) => c.id === parsedDesc.channelId || c.owner_user_id === playlist.user_id)
+    const songChannel: any = channelForPlaylist<any>(channelsData, parsedDesc.channelId, playlist.user_id)
     const songProfile = profilesData.find((p: any) => p.id === playlist.user_id)
 
     const finalArtistId = songChannel ? songChannel.id : (songProfile ? songProfile.id : `artist-user-${playlist.user_id}`)
