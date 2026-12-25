@@ -604,12 +604,12 @@ export function ArtistClient({
           <>
         {/* Featured Showcase (Up to 2 tracks) */}
         {tracks.length > 0 && (
-          <div className="mb-10">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="mb-10 @container">
+            <div className="grid grid-cols-1 @5xl:grid-cols-2 gap-6">
               {rankedTracks.slice(0, 2).map((song, index) => {
                 const isPlayingThis = currentTrack?.id === song.id && isPlaying;
                 return (
-                  <div key={song.id} data-testid="featured-card" className="relative rounded-3xl overflow-hidden border border-white/[0.12] shadow-2xl p-6 bg-gradient-to-r from-[#1e222d] via-[#171a23] to-[#12141b] hover:border-white/25 transition-all flex flex-col sm:flex-row items-center gap-6 min-h-[180px] group">
+                  <div key={song.id} data-testid="featured-card" className="relative rounded-3xl overflow-hidden border border-white/[0.12] shadow-2xl p-6 bg-gradient-to-r from-[#1e222d] via-[#171a23] to-[#12141b] hover:border-white/25 transition-all flex flex-col @md:flex-row items-center gap-6 min-h-[180px] group">
                     <div className="absolute top-0 right-0 w-48 h-48 bg-[#14b48b]/15 rounded-full blur-[50px] pointer-events-none"></div>
                     
                     <div className="relative w-28 h-28 rounded-2xl overflow-hidden shrink-0 shadow-lg">
@@ -645,8 +645,8 @@ export function ArtistClient({
                       </button>
                     </div>
 
-                    <div className="flex-1 text-center sm:text-left space-y-2 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
+                    <div className="flex-1 text-center @md:text-left space-y-2 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap justify-center @md:justify-start">
                         <span className="text-[10px] font-extrabold text-[#2ee6a8] bg-[#0c9965]/25 border border-[#0c9965]/50 px-2.5 py-1 rounded-[6px] uppercase tracking-wider shadow-sm">
                           FEATURED {index === 0 ? 'SINGLE' : 'TRACK'}
                         </span>
@@ -657,7 +657,7 @@ export function ArtistClient({
                       <p className="text-xs text-zinc-300 font-semibold truncate">
                         {song.album?.title || 'Single'}
                       </p>
-                      <div className="flex items-center gap-4 text-xs text-zinc-300 font-medium pt-1 justify-center sm:justify-start">
+                      <div className="flex items-center gap-3 whitespace-nowrap text-xs text-zinc-300 font-medium pt-1 justify-center @md:justify-start">
                         <span className="flex items-center gap-1">
                           <Play className="w-3.5 h-3.5 fill-current text-zinc-400" /> {song.play_count || 0} Plays
                         </span>
@@ -695,13 +695,13 @@ export function ArtistClient({
         />
 
         {/* Albums Grid */}
-        <div className="mb-10">
+        <div className="mb-10 @container">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-bold text-on-surface flex items-center gap-1 tracking-tight cursor-pointer group hover:text-primary transition-colors">
               {uiLanguage === 'KO' ? '앨범' : uiLanguage === 'JA' ? 'アルバム' : 'Albums'} <ChevronRight className="w-5 h-5 text-zinc-500 group-hover:text-primary transition-colors" />
             </h2>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 @lg:grid-cols-3 @4xl:grid-cols-5 gap-4">
             {(albums || []).map((album) => (
               <AlbumCard key={album.id} album={album} variant="grid" />
             ))}
@@ -714,13 +714,13 @@ export function ArtistClient({
         </div>
 
         {/* Playlists Grid */}
-        <div className="mb-10">
+        <div className="mb-10 @container">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-bold text-on-surface flex items-center gap-1 tracking-tight cursor-pointer group hover:text-primary transition-colors">
               {uiLanguage === 'KO' ? '플레이리스트' : uiLanguage === 'JA' ? 'プレイリスト' : 'Playlists'} <ChevronRight className="w-5 h-5 text-zinc-500 group-hover:text-primary transition-colors" />
             </h2>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 @lg:grid-cols-3 @4xl:grid-cols-5 gap-4">
             {(playlists || []).slice(0, 5).map((playlist) => {
               const tracksCount = playlist.tracks?.length || 0;
               return (

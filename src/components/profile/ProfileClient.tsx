@@ -3905,11 +3905,11 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                 >
                   <ArrowLeft className="w-4 h-4" />{uiLanguage === 'KO' ? '채널로 돌아가기' : uiLanguage === 'JA' ? 'チャンネルに戻る' : 'Back to Channel'}</button>
 
-                <div className="mb-10">
+                <div className="mb-10 @container">
                   <h2 className="text-xl font-bold text-on-surface mb-6 flex items-center gap-2 tracking-tight font-sans">
                     {uiLanguage === 'KO' ? '전체 앨범' : uiLanguage === 'JA' ? 'すべてのアルバム' : 'All Albums'} <span className="text-xs text-on-surface-variant font-normal font-mono">({sortedPublicAlbums.length})</span>
                   </h2>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+                  <div className="grid grid-cols-2 @lg:grid-cols-3 @4xl:grid-cols-5 gap-4">
                     {sortedPublicAlbums.map(renderAlbumShowcaseCard)}
                   </div>
                 </div>
@@ -3923,11 +3923,11 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                 >
                   <ArrowLeft className="w-4 h-4" />{uiLanguage === 'KO' ? '채널로 돌아가기' : uiLanguage === 'JA' ? 'チャンネルに戻る' : 'Back to Channel'}</button>
 
-                <div className="mb-10">
+                <div className="mb-10 @container">
                   <h2 className="text-xl font-bold text-on-surface mb-6 flex items-center gap-2 tracking-tight font-sans">
                     {uiLanguage === 'KO' ? '전체 플레이리스트' : uiLanguage === 'JA' ? 'すべてのプレイリスト' : 'All Playlists'} <span className="text-xs text-on-surface-variant font-normal font-mono">({visiblePlaylists.length})</span>
                   </h2>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
+                  <div className="grid grid-cols-2 @lg:grid-cols-3 @4xl:grid-cols-5 gap-6">
                     {visiblePlaylists.map(renderPlaylistCard)}
                   </div>
                 </div>
@@ -4067,13 +4067,13 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
 
                 {/* Featured Hero Showcase */}
                 {visibleLooseTracks.length > 0 && (
-                  <div className="mb-10">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="mb-10 @container">
+                    <div className="grid grid-cols-1 @5xl:grid-cols-2 gap-6">
                       {featuredSongs.map((song: any, index: number) => {
                         const isPlayingThis = currentTrack?.id === song.id && isPlaying;
                         const isLiked = isSongLiked(song.id);
                         return (
-                          <div key={song.id || index} className="relative rounded-3xl overflow-hidden border border-white/[0.12] shadow-2xl p-6 bg-gradient-to-r from-[#1e222d] via-[#171a23] to-[#12141b] hover:border-white/25 transition-all flex flex-col sm:flex-row items-center gap-6 min-h-[180px]">
+                          <div key={song.id || index} className="relative rounded-3xl overflow-hidden border border-white/[0.12] shadow-2xl p-6 bg-gradient-to-r from-[#1e222d] via-[#171a23] to-[#12141b] hover:border-white/25 transition-all flex flex-col @md:flex-row items-center gap-6 min-h-[180px]">
                             <div className="absolute top-0 right-0 w-48 h-48 bg-[#14b48b]/15 rounded-full blur-[50px] pointer-events-none"></div>
                             
                             <div className="relative w-28 h-28 rounded-2xl overflow-hidden shrink-0 shadow-lg group">
@@ -4109,8 +4109,8 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                               </button>
                             </div>
 
-                            <div className="flex-1 text-center sm:text-left space-y-2 min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
+                            <div className="flex-1 text-center @md:text-left space-y-2 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap justify-center @md:justify-start">
                                 <span className="text-[10px] font-extrabold text-[#2ee6a8] bg-[#0c9965]/25 border border-[#0c9965]/50 px-2.5 py-1 rounded-[6px] uppercase tracking-wider shadow-sm">
                                   FEATURED {index === 0 ? 'SINGLE' : 'TRACK'}
                                 </span>
@@ -4121,7 +4121,7 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                               <p className="text-xs text-zinc-300 font-semibold truncate">
                                 {song.genre || 'K-Pop'}
                               </p>
-                              <div className="flex items-center gap-4 text-xs text-zinc-300 font-medium pt-1 justify-center sm:justify-start">
+                              <div className="flex items-center gap-3 whitespace-nowrap text-xs text-zinc-300 font-medium pt-1 justify-center @md:justify-start">
                                 <span className="flex items-center gap-1">
                                   <Play className="w-3.5 h-3.5 fill-current text-zinc-400" /> {songPlays(song)} Plays
                                 </span>
@@ -4148,9 +4148,9 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                 )}
 
                 {/* Songs Grid (Show up to 9 songs) */}
-                <div className="mb-10">
+                <div className="mb-10 @container">
                   <div className="flex items-center justify-between mb-4">
-                    <button 
+                    <button
                       onClick={() => handleSetPublicSubView('all_songs')}
                       className="text-lg font-bold text-on-surface flex items-center gap-1 tracking-tight hover:text-primary transition-colors cursor-pointer group"
                     >
@@ -4164,14 +4164,14 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                     )}
                   </div>
                   
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-3 gap-4">
                     {popularSongs.map((song: any) => {
                       const isCurrent = currentTrack?.id === song.id;
                       const isPlayingThis = isCurrent && isPlaying;
                       return (
-                        <div key={song.id} className={`bg-surface-container/40 hover:bg-surface-container-high/60 border border-outline-variant/10 p-3 rounded-2xl flex items-center justify-between gap-4 transition-all hover:scale-[1.01] group shadow-sm ${isCurrent ? 'ring-1 ring-primary/50 bg-primary/5' : ''}`}>
+                        <div key={song.id} className={`bg-surface-container/40 hover:bg-surface-container-high/60 border border-outline-variant/10 p-3 rounded-2xl flex items-center justify-between gap-2 min-w-0 transition-all hover:scale-[1.01] group shadow-sm ${isCurrent ? 'ring-1 ring-primary/50 bg-primary/5' : ''}`}>
                           <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <div className="relative w-20 h-20 rounded-2xl overflow-hidden shrink-0 shadow-md">
+                            <div className="relative w-14 h-14 @6xl:w-20 @6xl:h-20 rounded-xl @6xl:rounded-2xl overflow-hidden shrink-0 shadow-md">
                               <img 
                                 src={song.image_url || withBase("/default-album.png")} 
                                 alt="Cover" 
@@ -4206,16 +4206,16 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                                 )}
                               </div>
                               <div className="flex items-center gap-1.5 text-[10px] text-zinc-400 font-medium mt-0.5">
-                                <span className="flex items-center gap-0.5">
+                                <span className="flex items-center gap-0.5 shrink-0 whitespace-nowrap">
                                   <span className="text-zinc-500 font-mono">▶</span> {songPlays(song)}
                                 </span>
                                 <span>•</span>
-                                <span>{song.genre || 'K-Pop'}</span>
+                                <span className="truncate">{song.genre || 'K-Pop'}</span>
                               </div>
                             </div>
                           </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button 
+                          <div className="flex items-center shrink-0">
+                            <button
                               onClick={(e) => { e.stopPropagation(); toggleLikeSong(song); }}
                               className={`p-2 rounded-full hover:bg-white/5 transition-all cursor-pointer ${
                                 isSongLiked(song.id) ? 'text-primary' : 'text-zinc-500 hover:text-primary'
@@ -4243,9 +4243,9 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                 </div>
 
                 {/* Albums Grid (Show up to 10 albums) */}
-                <div className="mb-10">
+                <div className="mb-10 @container">
                   <div className="flex items-center justify-between mb-4">
-                    <button 
+                    <button
                       onClick={() => handleSetPublicSubView('all_albums')}
                       className="text-lg font-bold text-on-surface flex items-center gap-1 tracking-tight hover:text-primary transition-colors cursor-pointer group"
                     >
@@ -4259,7 +4259,7 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                     )}
                   </div>
                   
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+                  <div className="grid grid-cols-2 @lg:grid-cols-3 @4xl:grid-cols-5 gap-4">
                     {sortedPublicAlbums.slice(0, 10).map(renderAlbumShowcaseCard)}
                     {sortedPublicAlbums.length === 0 && (
                       <div className="col-span-full py-10 text-center text-sm text-zinc-400 bg-surface-container/20 rounded-2xl border border-dashed border-outline-variant/10">
@@ -4270,9 +4270,9 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                 </div>
 
                 {/* Playlists Grid (Show up to 10 playlists) */}
-                <div className="mb-10">
+                <div className="mb-10 @container">
                   <div className="flex items-center justify-between mb-4">
-                    <button 
+                    <button
                       onClick={() => handleSetPublicSubView('all_playlists')}
                       className="text-lg font-bold text-on-surface flex items-center gap-1 tracking-tight hover:text-primary transition-colors cursor-pointer group"
                     >
@@ -4286,7 +4286,7 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                     )}
                   </div>
                   
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+                  <div className="grid grid-cols-2 @lg:grid-cols-3 @4xl:grid-cols-5 gap-4">
                     {visiblePlaylists.slice(0, 5).map(renderPlaylistCard)}
                     {visiblePlaylists.length === 0 && (
                       <div className="col-span-full py-10 text-center text-sm text-zinc-400 bg-surface-container/20 rounded-2xl border border-dashed border-outline-variant/10">

@@ -18,7 +18,7 @@ export function PopularTracks({
   currentTrackId, isPlaying, userLikes, myPlaylists, uiLanguage, onPlay, onLikeToggle, onSaveToPlaylist,
 }: PopularTracksProps) {
   return (
-    <div className="mb-10" data-testid="popular-tracks">
+    <div className="mb-10 @container" data-testid="popular-tracks">
       <div className="flex items-center justify-between gap-3 mb-4">
         <h2 className="text-lg font-bold text-on-surface tracking-tight">
           {uiLanguage === 'KO' ? '인기 음원' : uiLanguage === 'JA' ? '人気の曲' : 'Popular'}
@@ -33,14 +33,14 @@ export function PopularTracks({
           </button>
         )}
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-3 gap-4">
         {tracks.map((song) => {
           const isCurrent = currentTrackId === song.id;
           const isPlayingThis = isCurrent && isPlaying;
           return (
-            <div key={song.id} data-testid="popular-card" className={`bg-surface-container/40 hover:bg-surface-container-high/60 border border-outline-variant/10 p-3 rounded-2xl flex items-center justify-between gap-4 transition-all hover:scale-[1.01] group shadow-sm ${isCurrent ? 'ring-1 ring-primary/50 bg-primary/5' : ''}`}>
+            <div key={song.id} data-testid="popular-card" className={`bg-surface-container/40 hover:bg-surface-container-high/60 border border-outline-variant/10 p-3 rounded-2xl flex items-center justify-between gap-2 min-w-0 transition-all hover:scale-[1.01] group shadow-sm ${isCurrent ? 'ring-1 ring-primary/50 bg-primary/5' : ''}`}>
               <div className="flex items-center gap-3 min-w-0 flex-1">
-                <div className="relative w-20 h-20 rounded-2xl overflow-hidden shrink-0 shadow-md">
+                <div className="relative w-14 h-14 @6xl:w-20 @6xl:h-20 rounded-xl @6xl:rounded-2xl overflow-hidden shrink-0 shadow-md">
                   <img
                     src={song.album?.cover_url || withBase("/default-album.png")}
                     alt="Cover"
@@ -68,7 +68,7 @@ export function PopularTracks({
                 <div className="flex flex-col min-w-0 flex-1">
                   <span className={`text-sm font-bold truncate ${isCurrent ? 'text-primary' : 'text-on-surface'}`}>{song.title}</span>
                   <div className="flex items-center gap-1.5 text-[10px] text-zinc-400 font-medium mt-0.5">
-                    <span className="flex items-center gap-0.5">
+                    <span className="flex items-center gap-0.5 shrink-0 whitespace-nowrap">
                       <span className="text-zinc-500 font-mono">▶</span> {song.play_count || 0}
                     </span>
                     <span>•</span>
@@ -76,7 +76,7 @@ export function PopularTracks({
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center shrink-0">
                 <button
                   onClick={(e) => { e.stopPropagation(); onLikeToggle(song.id); }}
                   className={`p-2 rounded-full hover:bg-white/5 transition-all shrink-0 cursor-pointer ${

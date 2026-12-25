@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Play, Pause, Heart, ChevronLeft } from 'lucide-react'
 import { TrackDropdown } from '@/components/common/TrackDropdown'
 import { Track } from '@/types/music'
@@ -21,11 +21,24 @@ export function AllTracksList({
 }: AllTracksListProps) {
   const [sort, setSort] = useState<'newest' | 'popular'>('newest')
   const [visible, setVisible] = useState(PAGE_SIZE)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  // 열 때는 목록 머리가 상단 막대 아래에 보이게, 닫을 때는 맨 위로. 스크롤하는 것은 window 가 아닐 수 있다
+  useEffect(() => {
+    const root = rootRef.current
+    let scroller = root?.parentElement
+    while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+    root?.scrollIntoView?.({ block: 'start' })
+    return () => {
+      const box = scroller || document.scrollingElement
+      if (box) box.scrollTop = 0
+    }
+  }, [])
   const sorted = sort === 'newest' ? sortByNewest(tracks) : sortByPopular(tracks)
   const t = (ko: string, ja: string, en: string) => (uiLanguage === 'KO' ? ko : uiLanguage === 'JA' ? ja : en)
 
   return (
-    <div className="mb-10">
+    <div ref={rootRef} className="mb-10 scroll-mt-28 md:scroll-mt-20">
       <button
         onClick={onBack}
         className="flex items-center gap-1 text-xs font-bold text-zinc-400 hover:text-white transition-colors mb-4 cursor-pointer"
