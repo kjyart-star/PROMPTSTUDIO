@@ -38,7 +38,7 @@ export function PopularTracks({
           const isCurrent = currentTrackId === song.id;
           const isPlayingThis = isCurrent && isPlaying;
           return (
-            <div key={song.id} data-testid="popular-card" className={`bg-surface-container/40 hover:bg-surface-container-high/60 border border-outline-variant/10 p-3 rounded-2xl flex items-center justify-between gap-2 min-w-0 transition-all hover:scale-[1.01] group shadow-sm ${isCurrent ? 'ring-1 ring-primary/50 bg-primary/5' : ''}`}>
+            <div key={song.id} data-testid="popular-card" className={`@xl:@max-4xl:nth-9:hidden bg-surface-container/40 hover:bg-surface-container-high/60 border border-outline-variant/10 p-3 rounded-2xl flex items-center justify-between gap-2 min-w-0 transition-all hover:scale-[1.01] group shadow-sm ${isCurrent ? 'ring-1 ring-primary/50 bg-primary/5' : ''}`}>
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 <div className="relative w-14 h-14 @6xl:w-20 @6xl:h-20 rounded-xl @6xl:rounded-2xl overflow-hidden shrink-0 shadow-md">
                   <img
