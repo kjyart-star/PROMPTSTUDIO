@@ -742,7 +742,7 @@ export function ArtistClient({
             </h2>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-            {(albums || []).slice(0, 10).map((album) => (
+            {(albums || []).map((album) => (
               <AlbumCard key={album.id} album={album} variant="grid" />
             ))}
             {(!albums || albums.length === 0) && (
@@ -764,8 +764,9 @@ export function ArtistClient({
             {(playlists || []).slice(0, 5).map((playlist) => {
               const tracksCount = playlist.tracks?.length || 0;
               return (
-                <div 
-                  key={playlist.id} 
+                <Link
+                  key={playlist.id}
+                  href={`/albums/${playlist.id}`}
                   className="bg-surface-container p-3 rounded-xl border border-outline-variant/10 shadow-sm flex flex-col gap-3 transition-all hover:bg-surface-container-high group hover:scale-[1.02] cursor-pointer relative"
                 >
                   <div className="relative aspect-square w-full rounded-t-2xl rounded-b-lg overflow-hidden bg-surface-container-highest flex items-center justify-center border-t-8 border-primary/20 group-hover:opacity-80 transition-opacity">
@@ -785,7 +786,7 @@ export function ArtistClient({
                       <span>▶ {playlist.plays || tracksCount}</span>
                     </div>
                   </div>
-                </div>
+                </Link>
               );
             })}
             {(!playlists || playlists.length === 0) && (

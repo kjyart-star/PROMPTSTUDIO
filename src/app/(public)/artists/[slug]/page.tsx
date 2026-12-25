@@ -5,6 +5,7 @@ import { Artist, Album, Track } from '@/types/music'
 import { notFound, redirect, permanentRedirect } from 'next/navigation'
 import { legacySlugToHandle } from '@/lib/artistSlug'
 import { withBase } from '@/lib/basePath'
+import { parsePlaylistDescription } from '@/lib/utils'
 
 interface PageProps {
   params: Promise<{
@@ -169,6 +170,9 @@ export default async function PublicArtistDetailPage({ params }: PageProps) {
     }
   }
 
+  // 사용자가 만든 앨범·플레이리스트는 계정(user_id)에 붙어 있다 — 채널 화면에서는 채널 주인의 것을 찾는다
+  const ownerId = isUserProfile ? artist.id : artist.owner_user_id
+
   // 3.5. UGC tracks / 아티스트 플레이리스트 / 좋아요 목록을 병렬로 로드
   const [ugcTracksRes, artistPlaylistsRes, likesRes] = await Promise.all([
     supabase
@@ -177,13 +181,15 @@ export default async function PublicArtistDetailPage({ params }: PageProps) {
       .eq('channel_id', artist.id)
       .eq('is_published', true)
       .order('created_at', { ascending: false }),
-    supabase
-      .from('user_playlists')
-      .select('*')
-      .eq('user_id', artist.id)
-      .eq('is_published', true)
-      .order('created_at', { ascending: false })
-      .limit(10),
+    ownerId
+      ? supabase
+          .from('user_playlists')
+          .select('*')
+          .eq('user_id', ownerId)
+          .eq('is_published', true)
+          .order('created_at', { ascending: false })
+          .limit(200)
+      : Promise.resolve({ data: null as any[] | null }),
     user
       ? supabase.from('likes').select('track_id').eq('user_id', user.id)
       : Promise.resolve({ data: null as { track_id: string }[] | null })
@@ -248,8 +254,34 @@ export default async function PublicArtistDetailPage({ params }: PageProps) {
     initialTracks = [...initialTracks, ...ugcTracks]
   }
 
-  // 4. 아티스트의 플레이리스트 (위에서 병렬 조회한 결과 사용)
-  const playlists: any[] = artistPlaylistsRes.data || []
+  // 4. 아티스트의 앨범·플레이리스트 (위에서 병렬 조회한 결과 사용)
+  // 채널이 지정된 것은 그 채널에만, 지정이 없는 것은 주인의 채널에 보인다(홈·검색과 같은 규칙). 폴더는 뺀다.
+  const ownedLists = (artistPlaylistsRes.data || [])
+    .map((p: any) => ({ p, desc: parsePlaylistDescription(p.description) }))
+    .filter(({ desc }) => isUserProfile || !desc.channelId || desc.channelId === artist.id)
+  const playlists: any[] = ownedLists.filter(({ desc }) => desc.type === 'playlist').map(({ p }) => p)
+  albums = [
+    ...albums,
+    ...ownedLists.filter(({ desc }) => desc.type === 'album').map(({ p, desc }) => ({
+      id: p.id,
+      slug: p.id,
+      artist_id: artist.id,
+      title: p.title,
+      release_type: 'lp' as const,
+      cover_url: p.cover_url || withBase('/default-album.png'),
+      release_date: p.created_at,
+      genres: p.genre ? [p.genre] : [],
+      moods: [],
+      description: desc.text || null,
+      status: 'published' as const,
+      generation_tool: null,
+      total_plays: p.plays || 0,
+      total_likes: 0,
+      created_at: p.created_at,
+      updated_at: p.created_at,
+      artist,
+    })),
+  ]
 
   // 5. 로그인 사용자의 좋아요 목록 (위에서 병렬 조회한 결과 사용)
   const initialUserLikes: string[] = likesRes.data?.map((l) => l.track_id) || []
