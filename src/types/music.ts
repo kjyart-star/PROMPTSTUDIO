@@ -9,6 +9,7 @@ export interface Artist {
   avatar_url: string | null;
   banner_url: string | null;
   links: Record<string, any> | null;
+  tags?: string[] | null;
   is_ai_generated: boolean;
   owner_user_id: string | null;
   created_at: string;

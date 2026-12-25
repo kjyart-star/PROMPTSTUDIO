@@ -3,7 +3,10 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { PopularTracks } from './PopularTracks'
+import { AllTracksList } from './AllTracksList'
+import { sortByPopular, pickPopularTracks, formatDuration } from '@/lib/channels/topTracks'
 import { Artist, Album, Track } from '@/types/music'
 import { Play, Pause, Heart, Users, Library, Music, Check, MoreHorizontal, User, Lock, Globe, Pencil, X, Info, Upload, Download, ChevronRight } from 'lucide-react'
 import { TrackDropdown } from '@/components/common/TrackDropdown'
@@ -41,6 +44,19 @@ export function ArtistClient({
 }: ArtistClientProps) {
   const isNeonEcho = artist.slug === 'neonecho'
   const router = useRouter()
+
+  // 「전체 음원」 보기는 주소(?view=tracks)로 구분한다 — 브라우저 뒤로가기로 채널 첫 화면에 돌아온다
+  const showAllTracks = useSearchParams().get('view') === 'tracks'
+  const openedAllTracks = useRef(false)
+  const openAllTracks = () => {
+    openedAllTracks.current = true
+    window.history.pushState(null, '', `${window.location.pathname}?view=tracks`)
+  }
+  const closeAllTracks = () => {
+    // 주소로 바로 들어온 경우에는 뒤로가기가 사이트 밖일 수 있어 주소만 바꾼다
+    if (openedAllTracks.current) window.history.back()
+    else window.history.replaceState(null, '', window.location.pathname)
+  }
 
   const defaultTracks = initialTracks
   const defaultAlbums = albums
@@ -117,7 +133,7 @@ export function ArtistClient({
   const [monthlyListeners, setMonthlyListeners] = useState(0)
   const [followBusy, setFollowBusy] = useState(false)
   const [profileHandle, setProfileHandle] = useState(artist.slug || artist.name.toLowerCase().replace(/\s+/g, ''))
-  const [profileTags, setProfileTags] = useState<string[]>(['Dream', 'Dubstep', 'Doom Metal', 'K-pop', 'Ambient-POP'])
+  const [profileTags, setProfileTags] = useState<string[]>(artist.tags ?? [])
   const [profileFollowing, setProfileFollowing] = useState(0)
   const [profilePlays, setProfilePlays] = useState('0')
   const [profileLikes, setProfileLikes] = useState('0')
@@ -127,7 +143,7 @@ export function ArtistClient({
   const [editName, setEditName] = useState(artist.name || '')
   const [editHandle, setEditHandle] = useState(artist.slug || '')
   const [editBio, setEditBio] = useState(artist.bio || '')
-  const [editTags, setEditTags] = useState<string[]>(['Dream', 'Dubstep', 'Doom Metal', 'K-pop', 'Ambient-POP'])
+  const [editTags, setEditTags] = useState<string[]>(artist.tags ?? [])
   const [editAvatar, setEditAvatar] = useState(artist.avatar_url || '')
   const [editBanner, setEditBanner] = useState(artist.banner_url || '')
   const [newGenreInput, setNewGenreInput] = useState('')
@@ -442,6 +458,17 @@ export function ArtistClient({
   const totalLikes = tracks.reduce((sum, track) => sum + (track.like_count || 0), 0) + Number(profileLikes)
 
   if (artist.is_user || !isNeonEcho) {
+    const rankedTracks = sortByPopular(tracks)
+    const trackListProps = {
+      currentTrackId: currentTrack?.id,
+      isPlaying,
+      userLikes,
+      myPlaylists,
+      uiLanguage,
+      onPlay: handlePlayTrack,
+      onLikeToggle: handleLikeToggle,
+      onSaveToPlaylist: handleSaveToPlaylist,
+    }
     return (
       <div className="max-w-7xl mx-auto px-[32px] pt-0 md:pt-0 font-sans text-on-surface w-full">
         
@@ -571,14 +598,18 @@ export function ArtistClient({
           </div>
         </div>
 
+        {showAllTracks ? (
+          <AllTracksList {...trackListProps} tracks={tracks} onBack={closeAllTracks} />
+        ) : (
+          <>
         {/* Featured Showcase (Up to 2 tracks) */}
         {tracks.length > 0 && (
           <div className="mb-10">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {tracks.slice(0, 2).map((song, index) => {
+              {rankedTracks.slice(0, 2).map((song, index) => {
                 const isPlayingThis = currentTrack?.id === song.id && isPlaying;
                 return (
-                  <div key={song.id} className="relative rounded-3xl overflow-hidden border border-white/[0.12] shadow-2xl p-6 bg-gradient-to-r from-[#1e222d] via-[#171a23] to-[#12141b] hover:border-white/25 transition-all flex flex-col sm:flex-row items-center gap-6 min-h-[180px] group">
+                  <div key={song.id} data-testid="featured-card" className="relative rounded-3xl overflow-hidden border border-white/[0.12] shadow-2xl p-6 bg-gradient-to-r from-[#1e222d] via-[#171a23] to-[#12141b] hover:border-white/25 transition-all flex flex-col sm:flex-row items-center gap-6 min-h-[180px] group">
                     <div className="absolute top-0 right-0 w-48 h-48 bg-[#14b48b]/15 rounded-full blur-[50px] pointer-events-none"></div>
                     
                     <div className="relative w-28 h-28 rounded-2xl overflow-hidden shrink-0 shadow-lg">
@@ -591,9 +622,11 @@ export function ArtistClient({
                           e.currentTarget.src = withBase("/default-album.png");
                         }}
                       />
-                      <span className="absolute bottom-2 right-2 bg-black/60 backdrop-blur-md px-1.5 py-0.5 rounded text-[10px] font-bold font-mono text-white">
-                        3:00
-                      </span>
+                      {formatDuration(song.duration_sec) && (
+                        <span className="absolute bottom-2 right-2 bg-black/60 backdrop-blur-md px-1.5 py-0.5 rounded text-[10px] font-bold font-mono text-white">
+                          {formatDuration(song.duration_sec)}
+                        </span>
+                      )}
                       <button 
                         onClick={() => handlePlayTrack(song)}
                         className={`absolute inset-0 bg-black/40 flex items-center justify-center transition-all cursor-pointer ${isPlayingThis ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
@@ -653,86 +686,13 @@ export function ArtistClient({
           </div>
         )}
 
-        {/* Songs Grid */}
-        <div className="mb-10">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-bold text-on-surface flex items-center gap-1 tracking-tight cursor-pointer group hover:text-primary transition-colors">
-              {uiLanguage === 'KO' ? '음원 목록' : uiLanguage === 'JA' ? 'トラック一覧' : 'Songs'} <ChevronRight className="w-5 h-5 text-zinc-500 group-hover:text-primary transition-colors" />
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-            {tracks.map((song) => {
-              const isCurrent = currentTrack?.id === song.id;
-              const isPlayingThis = isCurrent && isPlaying;
-              return (
-                <div key={song.id} className={`bg-surface-container/40 hover:bg-surface-container-high/60 border border-outline-variant/10 p-3 rounded-2xl flex items-center justify-between gap-4 transition-all hover:scale-[1.01] group shadow-sm ${isCurrent ? 'ring-1 ring-primary/50 bg-primary/5' : ''}`}>
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <div className="relative w-20 h-20 rounded-2xl overflow-hidden shrink-0 shadow-md">
-                      <img 
-                        src={song.album?.cover_url || withBase("/default-album.png")} 
-                        alt="Cover" 
-                        className="w-full h-full object-cover" 
-                        onError={(e) => {
-                          e.currentTarget.onerror = null;
-                          e.currentTarget.src = withBase("/default-album.png");
-                        }}
-                      />
-                      <button 
-                        onClick={() => handlePlayTrack(song)}
-                        className={`absolute inset-0 bg-black/40 flex items-center justify-center transition-all cursor-pointer ${isPlayingThis ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
-                      >
-                        {isPlayingThis ? (
-                          <div className="flex items-end justify-center gap-[3px] h-4 w-4">
-                            <div className="w-[3px] h-full bg-[#a0e813] rounded-sm animate-eq-1 shadow-[0_0_8px_rgba(160,232,19,0.6)]"></div>
-                            <div className="w-[3px] h-full bg-[#a0e813] rounded-sm animate-eq-2 shadow-[0_0_8px_rgba(160,232,19,0.6)]"></div>
-                            <div className="w-[3px] h-full bg-[#a0e813] rounded-sm animate-eq-3 shadow-[0_0_8px_rgba(160,232,19,0.6)]"></div>
-                          </div>
-                        ) : (
-                          <Play className="w-4 h-4 text-primary fill-current ml-0.5" />
-                        )}
-                      </button>
-                    </div>
-                    <div className="flex flex-col min-w-0 flex-1">
-                      <span className={`text-sm font-bold truncate ${isCurrent ? 'text-primary' : 'text-on-surface'}`}>{song.title}</span>
-                      <div className="flex items-center gap-1.5 text-[10px] text-zinc-400 font-medium mt-0.5">
-                        <span className="flex items-center gap-0.5">
-                          <span className="text-zinc-500 font-mono">▶</span> {song.play_count || 0}
-                        </span>
-                        <span>•</span>
-                        <span>{song.album?.title || 'Single'}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button 
-                      onClick={(e) => { e.stopPropagation(); handleLikeToggle(song.id); }}
-                      className={`p-2 rounded-full hover:bg-white/5 transition-all shrink-0 cursor-pointer ${
-                        userLikes.includes(song.id) ? 'text-primary' : 'text-zinc-500 hover:text-primary'
-                      }`}
-                    >
-                      <Heart className={`w-4 h-4 ${userLikes.includes(song.id) ? 'fill-current' : ''}`} />
-                    </button>
-                    <div className="flex items-center justify-center gap-1">
-                      <TrackDropdown
-                        track={song}
-                        myPlaylists={myPlaylists}
-                        userLikes={userLikes}
-                        uiLanguage={uiLanguage}
-                        onLikeToggle={handleLikeToggle}
-                        onSaveToPlaylist={handleSaveToPlaylist}
-                      />
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-            {tracks.length === 0 && (
-              <div className="col-span-full py-10 text-center text-sm text-zinc-450 bg-white/[0.01] rounded-2xl border border-dashed border-outline-variant/10">
-                {uiLanguage === 'KO' ? '등록된 음원이 없습니다.' : uiLanguage === 'JA' ? '登録されたトラックがありません。' : 'No registered tracks.'}
-              </div>
-            )}
-          </div>
-        </div>
+        {/* 인기 음원 (추천 2곡과 겹치지 않게 최대 9곡) */}
+        <PopularTracks
+          {...trackListProps}
+          tracks={pickPopularTracks(rankedTracks.slice(2), 9)}
+          totalCount={tracks.length}
+          onShowAll={tracks.length > 11 ? openAllTracks : undefined}
+        />
 
         {/* Albums Grid */}
         <div className="mb-10">
@@ -796,6 +756,8 @@ export function ArtistClient({
             )}
           </div>
         </div>
+          </>
+        )}
 
         {typeof window !== 'undefined' && document.body && isEditingChannel && createPortal(
           <div className="fixed inset-0 bg-black/70 backdrop-blur-md grid place-items-center overflow-y-auto z-50 p-4 py-12 md:py-20">

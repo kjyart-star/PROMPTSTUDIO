@@ -220,7 +220,7 @@ export default async function PublicArtistDetailPage({ params }: PageProps) {
       file_url: song.audio_url || '',
       duration_sec: song.form?.duration_sec || null,
       like_count: song.like_count || 0,
-      play_count: song.play_count || 0,
+      play_count: Number(song.form?.play_count || 0),
       album_id: song.playlist_id || 'loose',
       created_at: song.created_at,
       status: 'published',
