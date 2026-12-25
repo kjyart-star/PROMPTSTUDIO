@@ -7,6 +7,7 @@ import { legacySlugToHandle } from '@/lib/artistSlug'
 import { withBase } from '@/lib/basePath'
 import { parsePlaylistDescription } from '@/lib/utils'
 import { channelForPlaylist } from '@/lib/channels/channelForPlaylist'
+import { isProfileSong, isProfileList, songPlays, songLikes } from '@/lib/channels/profileContent'
 
 interface PageProps {
   params: Promise<{
@@ -90,7 +91,8 @@ export default async function PublicArtistDetailPage({ params }: PageProps) {
       .eq('is_published', true)
       .order('created_at', { ascending: false })
 
-    const playlistIds = Array.from(new Set(userSongs?.map((song: any) => song.playlist_id).filter(Boolean) || []))
+    const profileSongs = (userSongs || []).filter(isProfileSong)
+    const playlistIds = Array.from(new Set(profileSongs.map((song: any) => song.playlist_id).filter(Boolean)))
     let playlistsData: any[] = []
     if (playlistIds.length > 0) {
       const { data } = await supabase
@@ -100,7 +102,7 @@ export default async function PublicArtistDetailPage({ params }: PageProps) {
       playlistsData = data || []
     }
 
-    initialTracks = (userSongs || []).map((song: any, idx: number) => {
+    initialTracks = profileSongs.map((song: any) => {
       const playlist = playlistsData.find((p: any) => p.id === song.playlist_id && !p.description?.startsWith('[folder]'))
 
       return {
@@ -108,8 +110,8 @@ export default async function PublicArtistDetailPage({ params }: PageProps) {
         title: song.title,
         file_url: song.audio_url || '',
         duration_sec: null,
-        like_count: song.liked ? 1200 - idx * 50 : 35,
-        play_count: song.play_count || (10000 - idx * 250),
+        like_count: songLikes(song),
+        play_count: songPlays(song),
         album_id: song.playlist_id || 'loose',
         created_at: song.created_at,
         status: 'published',
@@ -220,7 +222,7 @@ export default async function PublicArtistDetailPage({ params }: PageProps) {
       file_url: song.audio_url || '',
       duration_sec: song.form?.duration_sec || null,
       like_count: song.like_count || 0,
-      play_count: Number(song.form?.play_count || 0),
+      play_count: songPlays(song),
       album_id: song.playlist_id || 'loose',
       created_at: song.created_at,
       status: 'published',
@@ -262,7 +264,7 @@ export default async function PublicArtistDetailPage({ params }: PageProps) {
   // 채널 화면에는 이 채널에 속한 것만(홈·검색과 같은 규칙: channelForPlaylist). 폴더는 뺀다.
   const ownedLists = (artistPlaylistsRes.data || [])
     .map((p: any) => ({ p, desc: parsePlaylistDescription(p.description) }))
-    .filter(({ desc }) => isUserProfile || channelForPlaylist(ownerChannelsRes.data || [], desc.channelId, ownerId)?.id === artist.id)
+    .filter(({ p, desc }) => isUserProfile ? isProfileList(p) : channelForPlaylist(ownerChannelsRes.data || [], desc.channelId, ownerId)?.id === artist.id)
   const playlists: any[] = ownedLists.filter(({ desc }) => desc.type === 'playlist').map(({ p }) => p)
   albums = [
     ...albums,

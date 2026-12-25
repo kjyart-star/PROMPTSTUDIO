@@ -13,6 +13,7 @@ import LrcPrecompute from '@/components/studio/LrcPrecompute'
 import { usePublishLyricSync } from '@/components/studio/usePublishLyricSync'
 import { LRC_AUTO_VERSION } from '@/lib/studio/lyricsOf'
 import { ShareTrackButton } from '@/components/common/ShareTrackButton'
+import { isProfileSong, isProfileList, songPlays, songLikes } from '@/lib/channels/profileContent'
 
 
 interface ProfileClientProps {
@@ -1934,8 +1935,8 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
           lyricist: song.form?.lyricist || '',
           composer: song.form?.composer || '',
           arranger: song.form?.arranger || '',
-          play_count: Number(song.form?.play_count || (song.title?.length * 450 + 1000) || 0),
-          like_count: Number(song.form?.like_count || (song.title?.length * 25 + 15) || 0) + 1,
+          play_count: songPlays(song),
+          like_count: songLikes(song) + 1,
           status: 'published',
           created_at: song.created_at || new Date().toISOString(),
           updated_at: new Date().toISOString(),
@@ -1958,21 +1959,6 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
       localStorage.setItem('profile-liked-song-ids', JSON.stringify(savedIds))
       localStorage.setItem('profile-liked-songs', JSON.stringify(savedSongs))
       setLikedSongIds(savedIds)
-      
-      // Update the local history list likes count dynamically if it's there
-      setHistory(prev => prev.map(h => {
-        if (h.id === song.id) {
-          const currentLikes = Number(h.form?.like_count || (h.title?.length * 25 + 15) || 0)
-          return {
-            ...h,
-            form: {
-              ...(h.form || {}),
-              like_count: isLiked ? Math.max(0, currentLikes - 1) : currentLikes + 1
-            }
-          }
-        }
-        return h
-      }))
     } catch (e) {
       console.error(e)
     }
@@ -1986,23 +1972,15 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
   const isPrivateView = activeTab === 'private'
   const isAlbumsView = activeTab === 'albums'
   
-  const dbPublicLooseTracks = history.filter(h => {
-    return !!(h.is_published && (h.audio_url || h.file_url) && !h.channel_id)
-  })
+  const dbPublicLooseTracks = history.filter(isProfileSong)
 
   const totalProfilePlays = useMemo(() => {
-    const trackPlays = dbPublicLooseTracks.reduce((sum, song) => {
-      const plays = song.form?.play_count || (song.title?.length ? song.title.length * 450 + 1000 : 0) || 0
-      return sum + Number(plays)
-    }, 0)
+    const trackPlays = dbPublicLooseTracks.reduce((sum, song) => sum + songPlays(song), 0)
     return trackPlays + Number(profilePlays || 0)
   }, [dbPublicLooseTracks, profilePlays])
 
   const totalProfileLikes = useMemo(() => {
-    const trackLikes = dbPublicLooseTracks.reduce((sum, song) => {
-      const likes = song.form?.like_count || (song.title?.length ? song.title.length * 25 + 15 : 0) || 0
-      return sum + Number(likes)
-    }, 0)
+    const trackLikes = dbPublicLooseTracks.reduce((sum, song) => sum + songLikes(song), 0)
     return trackLikes + Number(profileLikes || 0)
   }, [dbPublicLooseTracks, profileLikes])
   const visibleLooseTracksRaw = isPublicView
@@ -2056,8 +2034,9 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
   const userAlbums = playlists.filter(p => parsePlaylistDescription(p.description).type === 'album')
   const userPlaylists = playlists.filter(p => parsePlaylistDescription(p.description).type === 'playlist')
 
-  const dbPublicAlbums = userAlbums.filter(p => p.is_published)
-  const dbPublicPlaylists = userPlaylists.filter(p => p.is_published)
+  // 공개 탭에는 채널을 지정하지 않은 것만(채널에 넣은 것은 그 채널 화면에만). 관리 탭은 전부 보인다
+  const dbPublicAlbums = userAlbums.filter(p => p.is_published && isProfileList(p))
+  const dbPublicPlaylists = userPlaylists.filter(p => p.is_published && isProfileList(p))
 
   const visibleAlbums = isPublicView
     ? dbPublicAlbums
@@ -2067,21 +2046,7 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
     ? dbPublicPlaylists
     : userPlaylists
 
-  const allPublicAlbums = [
-    ...dbPublicAlbums,
-    ...defaultHooks.map(h => ({
-      id: h.id,
-      title: h.title,
-      cover_url: h.image,
-      plays: h.plays,
-      likes: h.likes,
-      description: `AI Artist • ${mockAlbumTracks[h.id]?.length || 0}곡`,
-      is_published: true,
-      is_mock: true,
-      tracks: mockAlbumTracks[h.id] || []
-    }))
-  ]
-  const sortedPublicAlbums = [...allPublicAlbums].sort((a: any, b: any) => {
+  const sortedPublicAlbums = [...dbPublicAlbums].sort((a: any, b: any) => {
     const aVal = a.exposure_order;
     const bVal = b.exposure_order;
     
@@ -2100,45 +2065,34 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
   });
 
   const renderAlbumShowcaseCard = (playlist: any) => {
-    const isMock = playlist.is_mock
-    const tracksCount = isMock 
-      ? playlist.tracks?.length || 0 
-      : history.filter(h => h.playlist_id === playlist.id).length
-    
+    const tracksCount = history.filter(h => h.playlist_id === playlist.id).length
     const isLiked = likedAlbums.includes(playlist.id)
-    const baseLikes = playlist.likes || 0
-    const finalLikes = isLiked ? Number(baseLikes) + 1 : Number(baseLikes)
-
-    const playsLikes = isMock 
-      ? `▶ ${playlist.plays} • ❤ ${finalLikes}`
-      : `▶ ${tracksCount} 곡 • ❤ ${isLiked ? 1 : 0}`
 
     return (
-      <div 
-        key={playlist.id} 
-        className="relative aspect-[2/3] rounded-2xl overflow-hidden border border-outline-variant/10 shadow-lg group cursor-pointer"
+      <div
+        key={playlist.id}
+        data-testid="profile-album-card"
+        className="relative bg-surface-container-low border border-outline-variant/10 hover:border-primary/30 p-3 rounded-2xl shadow-lg group cursor-pointer min-w-0"
         onClick={() => handleSelectPlaylist(playlist)}
       >
-        <img 
-          src={playlist.cover_url || withBase("/default-album.png")} 
-          alt={playlist.title} 
-          className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" 
-          onError={(e) => {
-            e.currentTarget.onerror = null;
-            e.currentTarget.src = withBase("/default-album.png");
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent flex flex-col justify-end p-4">
-          <div className="space-y-1">
-            <span className="text-xs font-extrabold text-white tracking-tight line-clamp-1">{playlist.title}</span>
-            <span className="text-[10px] text-zinc-400 font-medium flex items-center gap-1">
-              {playsLikes}
-            </span>
-          </div>
+        <div className="relative aspect-square w-full rounded-xl overflow-hidden">
+          <img
+            src={playlist.cover_url || withBase("/default-album.png")}
+            alt={playlist.title}
+            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = withBase("/default-album.png");
+            }}
+          />
+        </div>
+        <div className="pt-2.5 min-w-0">
+          <p className="text-xs font-bold truncate text-on-surface group-hover:text-primary transition-colors">{playlist.title}</p>
+          <p className="text-[10px] text-zinc-400 font-medium mt-0.5">{`▶ ${tracksCount} 곡 • ❤ ${isLiked ? 1 : 0}`}</p>
         </div>
 
         {/* Floating Circular Heart Button on Hover */}
-        <div className={`absolute top-2.5 right-2.5 z-20 transition-all duration-300 ${isLiked ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
+        <div className={`absolute top-5 right-5 z-20 transition-all duration-300 ${isLiked ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
           <button
             onClick={(e) => {
               e.preventDefault()
@@ -2741,8 +2695,8 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
               <div className="flex flex-col gap-1 mt-3">
                 {selectedPlaylistTracks.map((track: any, idx: number) => {
                   const isPlayingThis = currentTrack?.id === track.id && isPlaying;
-                  const displayPlays = track.form?.play_count || (track.title?.length * 450 + 1000) || 0;
-                  const displayLikes = track.form?.like_count || (track.title?.length * 25 + 15) || 0;
+                  const displayPlays = songPlays(track);
+                  const displayLikes = songLikes(track);
                   const displayGenre = track.genre || selectedPlaylist.title || 'Pop';
                   const displayDuration = track.duration_sec 
                     ? `${Math.floor(track.duration_sec / 60)}:${String(track.duration_sec % 60).padStart(2, '0')}` 
@@ -3342,7 +3296,7 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                                         )}
                                       </div>
                                       <span className="text-[10px] text-on-surface-variant/60 mt-0.5 block font-medium">
-                                        {song.genre || 'K-Pop'} • ▶ {song.form?.play_count || (song.title?.length * 450 + 1000) || 0} plays
+                                        {song.genre || 'K-Pop'} • ▶ {songPlays(song)} plays
                                       </span>
                                     </div>
                                   </div>
@@ -3976,7 +3930,7 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                               </div>
                               <div className="flex items-center gap-1.5 text-[10px] text-zinc-400 font-medium mt-0.5">
                                 <span className="flex items-center gap-0.5">
-                                  <span className="text-zinc-500 font-mono">▶</span> {song.form?.play_count || (song.title?.length * 450 + 1000) || 0}
+                                  <span className="text-zinc-500 font-mono">▶</span> {songPlays(song)}
                                 </span>
                                 <span>•</span>
                                 <span>{song.genre || 'K-Pop'}</span>
@@ -4224,13 +4178,13 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                               </p>
                               <div className="flex items-center gap-4 text-xs text-zinc-300 font-medium pt-1 justify-center sm:justify-start">
                                 <span className="flex items-center gap-1">
-                                  <Play className="w-3.5 h-3.5 fill-current text-zinc-400" /> {song.form?.play_count || (song.title?.length * 450 + 1000) || '0'} Plays
+                                  <Play className="w-3.5 h-3.5 fill-current text-zinc-400" /> {songPlays(song)} Plays
                                 </span>
                                 <button 
                                   onClick={(e) => { e.stopPropagation(); toggleLikeSong(song); }}
                                   className={`flex items-center gap-1 hover:text-[#2ee6a8] transition-colors ${isLiked ? 'text-[#2ee6a8] font-bold' : 'text-zinc-400'}`}
                                 >
-                                  <Heart className={`w-3.5 h-3.5 ${isLiked ? 'fill-current text-[#2ee6a8]' : 'text-zinc-400'}`} /> {isSongLiked(song.id) ? Number(song.form?.like_count || (song.title?.length * 25 + 15) || 0) + 1 : Number(song.form?.like_count || (song.title?.length * 25 + 15) || 0)} Likes
+                                  <Heart className={`w-3.5 h-3.5 ${isLiked ? 'fill-current text-[#2ee6a8]' : 'text-zinc-400'}`} /> {songLikes(song) + (isSongLiked(song.id) ? 1 : 0)} Likes
                                 </button>
                                 <button
                                   onClick={(e) => { e.stopPropagation(); handleDownloadTrack(song.audio_url || song.file_url, song.title, song.image_url || song.album?.cover_url); }}
@@ -4308,7 +4262,7 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                               </div>
                               <div className="flex items-center gap-1.5 text-[10px] text-zinc-400 font-medium mt-0.5">
                                 <span className="flex items-center gap-0.5">
-                                  <span className="text-zinc-500 font-mono">▶</span> {song.form?.play_count || (song.title?.length * 450 + 1000) || 0}
+                                  <span className="text-zinc-500 font-mono">▶</span> {songPlays(song)}
                                 </span>
                                 <span>•</span>
                                 <span>{song.genre || 'K-Pop'}</span>
