@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createHash } from 'crypto'
-import { adminDb, isResponse, requireUser } from '@/lib/monetization/server'
+import { adminDb, isAdminAccount, isResponse, requireUser } from '@/lib/monetization/server'
 import { reviewUpload, type Reason } from '@/lib/monetization/review'
 import { checkFingerprint } from '@/lib/monetization/fingerprintCheck'
 import { DURATION_TOLERANCE_SEC, parseAudio } from '@/lib/monetization/audioMeta'
@@ -45,7 +45,9 @@ async function quarantine(path: string): Promise<string> {
 export async function POST(request: Request) {
   const a = await requireUser()
   if (isResponse(a)) return a
-  if (!hit(`creator-commit:${a.user.id}`, 20, 3600_000)) return NextResponse.json({ error: '잠시 뒤 다시 시도해 주세요.' }, { status: 429 })
+  // 관리자 계정은 시간당 호출 한도·하루 올리기 한도 없음(나머지 심사 규칙은 그대로)
+  const isAdmin = await isAdminAccount(a.supabase, a.user.id)
+  if (!isAdmin && !hit(`creator-commit:${a.user.id}`, 20, 3600_000)) return NextResponse.json({ error: '잠시 뒤 다시 시도해 주세요.' }, { status: 429 })
   const db = adminDb()
   if (!db) return NextResponse.json({ error: '지금은 올릴 수 없어요.' }, { status: 503 })
 
@@ -89,7 +91,7 @@ export async function POST(request: Request) {
     title: body.title, lyrics: body.lyrics, notes: body.notes, tags: body.tags, genre: body.genre,
     categories: body.categories, aiTools: body.aiTools, aiCredit: body.aiCredit,
     consentRights: body.consentRights, consentOriginal: body.consentOriginal, coverKind: coverKind === 'other' ? 'other' : coverKind,
-    recentTitles, recentCount: recentTitles.length,
+    recentTitles, recentCount: isAdmin ? 0 : recentTitles.length,
   })
   const reasons: Reason[] = [...result.reasons]
   if (!meta.ok) { result.verdict = 'reject'; reasons.unshift({ code: 'format', message: meta.error }) }

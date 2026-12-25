@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { adminDb, isResponse, requireUser } from '@/lib/monetization/server'
+import { adminDb, isAdminAccount, isResponse, requireUser } from '@/lib/monetization/server'
 import { checkUploadFile, SHA256_RE, UPLOAD_TYPES } from '@/lib/monetization/uploadRules'
 import { hit } from '@/lib/rateLimit'
 import { R2_WORKER_ORIGIN, signTicket } from '@/lib/r2Ticket'
@@ -12,7 +12,8 @@ import { uploadBlockMessage, userSanctionLevel } from '@/lib/monetization/sancti
 export async function POST(request: Request) {
   const a = await requireUser()
   if (isResponse(a)) return a
-  if (!hit(`creator-prepare:${a.user.id}`, 20, 3600_000)) return NextResponse.json({ error: '잠시 뒤 다시 시도해 주세요.' }, { status: 429 })
+  // 관리자 계정은 호출 한도 없음
+  if (!hit(`creator-prepare:${a.user.id}`, 20, 3600_000) && !(await isAdminAccount(a.supabase, a.user.id))) return NextResponse.json({ error: '잠시 뒤 다시 시도해 주세요.' }, { status: 429 })
 
   const body = await request.json().catch(() => ({}))
   const f = checkUploadFile(body.ext, body.size)

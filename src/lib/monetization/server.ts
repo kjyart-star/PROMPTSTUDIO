@@ -32,4 +32,14 @@ export async function requireAdminUser(): Promise<Authed | NextResponse> {
   return { user, supabase }
 }
 
+/** 관리자 계정인가(올리기 한도 면제용) — 조회가 실패하면 일반 사용자로 본다 */
+export async function isAdminAccount(supabase: Authed['supabase'], userId: string): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.from('profiles').select('is_admin').eq('id', userId).maybeSingle()
+    return !error && data?.is_admin === true
+  } catch {
+    return false
+  }
+}
+
 export const isResponse = (v: unknown): v is NextResponse => v instanceof NextResponse
