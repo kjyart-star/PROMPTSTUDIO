@@ -22,6 +22,7 @@ describe('pendingLrcSongs', () => {
       song('noaudio', { audio_url: '' }),
       song('stamped', { lyrics: '[00:01.00]가\n[00:05.00]나' }),
       song('oneline', { lyrics: '한 줄' }),
+      song('held', { form: { kind: 'upload', review: 'held' } }),
     ]
     expect(pendingLrcSongs(h).map((x) => x.id)).toEqual(['a', 'old-v1'])
   })

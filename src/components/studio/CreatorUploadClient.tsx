@@ -34,7 +34,13 @@ const REVIEW_LABEL: Record<string, { text: string; tone: string }> = {
   hidden: { text: '신고가 쌓여 숨겨졌어요', tone: 'text-rose-400' },
 }
 
-export function CreatorUploadClient({ user }: { user: { id: string } | null }) {
+export function CreatorUploadClient({ user, onChanged, refreshKey = 0 }: {
+  user: { id: string } | null
+  /** 올리기 통과·공개 요청 성공 뒤 — 보관함을 다시 읽어 가사 시간 자동 맞춤이 바로 시작되게 한다 */
+  onChanged?: () => void
+  /** 값이 바뀌면 「내가 올린 곡」을 다시 읽는다(가사 시간을 맞춘 뒤 자동 공개 반영) */
+  refreshKey?: number
+}) {
   const [file, setFile] = useState<File | null>(null)
   const [meta, setMeta] = useState<{ sha256: string; durationSec: number; peak: number; rms: number; fp?: { h: number[]; t: number[] } } | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
@@ -64,7 +70,7 @@ export function CreatorUploadClient({ user }: { user: { id: string } | null }) {
     } catch { /* 목록은 없어도 올리기는 된다 */ }
   }, [user])
 
-  useEffect(() => { loadMine() }, [loadMine])
+  useEffect(() => { loadMine() }, [loadMine, refreshKey])
   useEffect(() => {
     if (!user) return
     fetch(withBase('/api/song-history'), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).then((rows: any[]) => {
@@ -127,6 +133,7 @@ export function CreatorUploadClient({ user }: { user: { id: string } | null }) {
       if (!res.ok) throw new Error(out.error || '심사를 마치지 못했어요.')
       setOutcome(out)
       loadMine()
+      if (out.verdict === 'pass') onChanged?.()
     } catch (e: any) {
       setError(e?.message || '올리지 못했어요. 잠시 뒤 다시 시도해 주세요.')
     } finally { setBusy(null) }
@@ -140,6 +147,7 @@ export function CreatorUploadClient({ user }: { user: { id: string } | null }) {
       if (!r.ok) throw new Error(d.error || '공개하지 못했어요.')
       setNotice(d.is_published ? '공개했어요. 이제 차트와 검색에 보여요.' : '가사 시간을 맞추는 중이에요. 끝나면 자동으로 공개돼요.')
       loadMine()
+      onChanged?.()
     } catch (e: any) { setNotice(e?.message || '공개하지 못했어요.') } finally { setBusy(null) }
   }
 

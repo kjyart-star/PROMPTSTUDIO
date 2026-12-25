@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import { CreatorUploadClient } from './CreatorUploadClient'
 import { CreatorEarningsClient } from './CreatorEarningsClient'
+import * as clientAudio from '@/lib/monetization/clientAudio'
 
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ storage: { from: () => ({ uploadToSignedUrl: async () => ({ error: null }) }) } }) }))
 vi.mock('next/link', () => ({ default: ({ href, children, ...r }: any) => <a href={href} {...r}>{children}</a> }))
@@ -36,6 +37,30 @@ describe('내 곡 올리기 화면', () => {
     expect(screen.getByRole('button', { name: '이별' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('button', { name: '드라이브' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('button', { name: '운동' }).getAttribute('aria-pressed')).toBe('false')
+  })
+  it('공개 요청이 성공하면 onChanged 를 부른다', async () => {
+    route({ '/creator/uploads': { songs: [{ id: 's1', title: '내 곡', is_published: false, image_url: null, review: 'approved', reasons: [], created_at: '2026-12-05' }], reviews: [] }, '/song-history/s1': { is_published: false }, '/song-history': [] })
+    const onChanged = vi.fn()
+    render(<CreatorUploadClient user={{ id: 'u' }} onChanged={onChanged} />)
+    fireEvent.click(await screen.findByRole('button', { name: '공개하기' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
+  })
+  it('올리기가 통과하면 onChanged 를 부른다', async () => {
+    vi.spyOn(clientAudio, 'sha256Hex').mockResolvedValue('h')
+    vi.spyOn(clientAudio, 'measureAudio').mockResolvedValue({ durationSec: 120, peak: 0.5, rms: 0.1, fp: { h: [], t: [] } })
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} }))
+    route({ '/upload/prepare': { uploadUrl: 'https://put.test/x', contentType: 'audio/mpeg', path: 'uploads/u/x.mp3' }, '/upload/commit': { verdict: 'pass', reasons: [], songId: 's1' }, '/creator/uploads': { songs: [], reviews: [] }, '/song-history': [] })
+    const onChanged = vi.fn()
+    const { container } = render(<CreatorUploadClient user={{ id: 'u' }} onChanged={onChanged} />)
+    const file = new File(['x'], '내 곡.mp3', { type: 'audio/mpeg' })
+    file.arrayBuffer = async () => new ArrayBuffer(1)
+    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } })
+    for (const g of screen.getAllByRole('button', { name: 'AI' })) fireEvent.click(g)
+    for (const c of screen.getAllByRole('checkbox')) fireEvent.click(c)
+    const btn = await screen.findByRole('button', { name: /올리고 자동 심사 받기/ }) as HTMLButtonElement
+    await waitFor(() => expect(btn.disabled).toBe(false))
+    fireEvent.click(btn)
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
   })
   it('반려된 기록에는 사유와 이의 제기(1회) 버튼이 보인다', async () => {
     route({ '/creator/uploads': { songs: [], reviews: [{ id: 3, song_id: null, title: '내 곡', verdict: 'reject', reasons: [{ code: 'profanity', message: '가사에 욕설이 들어 있어요.' }], appealed: false, created_at: '2026-12-05' }] }, '/song-history': [] })

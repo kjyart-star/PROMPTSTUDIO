@@ -102,7 +102,7 @@ export default async function PublicAlbumDetailPage({ params, searchParams }: Pa
           id: playlistData.user_id,
           slug: artistSlug,
           name: artistName,
-          bio: '',
+          bio: mainChannel?.bio || '',
           avatar_url: artistAvatar,
           banner_url: mainChannel?.banner_url || null,
           links: null,

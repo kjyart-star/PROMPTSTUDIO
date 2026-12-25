@@ -15,6 +15,7 @@ export function pendingLrcSongs(history: any[], skip?: (id: string) => boolean):
     if (!it?.id || it.trashed_at || it.status === 'processing') return false;
     if (!(it.audio_url || it.stream_url || it.url)) return false;
     const f = it.form;
+    if (f?.review === 'held') return false; // 심사 보류 곡은 통과한 뒤에 맞춘다
     if (f?.lrc_by === 'user' && Array.isArray(f?.lrc) && f.lrc.length >= 2) return false; // 사용자 시간표가 우선
     if (lrcAutoReadable(f?.lrc_auto_v) && Array.isArray(f?.lrc_auto) && f.lrc_auto.length >= 2) return false;
     if (skip?.(it.id)) return false;

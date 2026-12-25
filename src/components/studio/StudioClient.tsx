@@ -960,6 +960,7 @@ export function StudioClient({ user, canUseAi = false }: StudioClientProps) {
   const [timingItem, setTimingItem] = useState<any | null>(null)
   const [queueCount, setQueueCount] = useState(0)
   const [historyVersion, setHistoryVersion] = useState(0)
+  const [uploadRefreshKey, setUploadRefreshKey] = useState(0)
   const [trashView, setTrashView] = useState(false)
   const [trashCount, setTrashCount] = useState(0)
   const [artItem, setArtItem] = useState<any | null>(null)
@@ -1897,7 +1898,7 @@ export function StudioClient({ user, canUseAi = false }: StudioClientProps) {
 
             {currentTab === 'upload' && (
               <WideFit>
-                <CreatorUploadClient user={user} />
+                <CreatorUploadClient user={user} onChanged={fetchSongHistory} refreshKey={uploadRefreshKey} />
               </WideFit>
             )}
 
@@ -3165,7 +3166,10 @@ export function StudioClient({ user, canUseAi = false }: StudioClientProps) {
         history={history}
         onReview={(item) => setTimingItem(item)}
         lang={uiLanguage === 'KO' ? 'KO' : uiLanguage === 'JA' ? 'JA' : 'EN'}
-        onSaved={(id, lrc) => setHistory((h) => h.map((x: any) => (x.id === id ? { ...x, form: { ...(x.form || {}), lrc_auto: lrc, lrc_auto_v: LRC_AUTO_VERSION } } : x)))}
+        onSaved={(id, lrc) => {
+          setHistory((h) => h.map((x: any) => (x.id === id ? { ...x, form: { ...(x.form || {}), lrc_auto: lrc, lrc_auto_v: LRC_AUTO_VERSION } } : x)))
+          setUploadRefreshKey((k) => k + 1) // 공개 대기 곡이었으면 서버가 공개했다 — 올리기 화면 목록 갱신
+        }}
       />
 
       {timingItem && (
