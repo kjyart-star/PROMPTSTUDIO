@@ -6,7 +6,7 @@ const TEXT = {
   KO: {
     kind: { album: '앨범', single: '싱글', ep: 'EP', playlist: '플레이리스트' },
     playAll: '전체 재생', pause: '일시정지', shuffle: '섞어 재생', like: '좋아요', unlike: '좋아요 취소', share: '공유',
-    title: '제목', album: '앨범', added: '추가한 날', published: '공개한 날', plays: '재생', likes: '좋아요', duration: '길이',
+    title: '제목', album: '앨범', added: '올린 날',plays: '재생', likes: '좋아요', duration: '길이',
     more: '더 보기', less: '접기', lyrics: '가사 보기',
     year: (y: number) => `${y}년`,
     songs: (n: number) => `${n}곡`,
@@ -17,7 +17,7 @@ const TEXT = {
   EN: {
     kind: { album: 'Album', single: 'Single', ep: 'EP', playlist: 'Playlist' },
     playAll: 'Play all', pause: 'Pause', shuffle: 'Shuffle', like: 'Like', unlike: 'Unlike', share: 'Share',
-    title: 'Title', album: 'Album', added: 'Date added', published: 'Release date', plays: 'Plays', likes: 'Likes', duration: 'Length',
+    title: 'Title', album: 'Album', added: 'Uploaded',plays: 'Plays', likes: 'Likes', duration: 'Length',
     more: 'More', less: 'Less', lyrics: 'Lyrics',
     year: (y: number) => String(y),
     songs: (n: number) => (n === 1 ? '1 song' : `${n} songs`),
@@ -28,7 +28,7 @@ const TEXT = {
   JA: {
     kind: { album: 'アルバム', single: 'シングル', ep: 'EP', playlist: 'プレイリスト' },
     playAll: 'すべて再生', pause: '一時停止', shuffle: 'シャッフル再生', like: 'いいね', unlike: 'いいねを解除', share: '共有',
-    title: 'タイトル', album: 'アルバム', added: '追加日', published: '公開日', plays: '再生', likes: 'いいね', duration: '長さ',
+    title: 'タイトル', album: 'アルバム', added: 'アップロード日',plays: '再生', likes: 'いいね', duration: '長さ',
     more: 'もっと見る', less: '閉じる', lyrics: '歌詞を見る',
     year: (y: number) => `${y}年`,
     songs: (n: number) => `${n}曲`,

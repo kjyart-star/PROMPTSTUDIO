@@ -16,8 +16,6 @@ export interface AlbumTrackListProps {
   albumCoverUrl?: string | null
   /** 「앨범」 칸에 적을 이름. 없으면 track.album.title */
   albumTitle?: string
-  /** 날짜 칸 이름. 기본은 「추가한 날」 */
-  addedLabel?: string
   currentTrackId?: string | null
   isPlaying: boolean
   onPlay: (track: Track, index: number) => void
@@ -47,7 +45,7 @@ const COL = {
 
 export function AlbumTrackList({
   tracks, albumCoverUrl, currentTrackId, isPlaying, onPlay, isLiked, onToggleLike,
-  renderActions, actionsClassName = 'w-8', showAlbum, showAdded, showLyrics, lang = 'KO', albumTitle, addedLabel,
+  renderActions, actionsClassName = 'w-8', showAlbum, showAdded, showLyrics, lang = 'KO', albumTitle,
 }: AlbumTrackListProps) {
   const t = albumText(lang)
   const [openLyricsId, setOpenLyricsId] = useState<string | null>(null)
@@ -61,7 +59,7 @@ export function AlbumTrackList({
         <span className={COL.index}>#</span>
         <span className={COL.title}>{t.title}</span>
         {showAlbum && <span className={COL.album}>{t.album}</span>}
-        {showAdded && <span className={COL.added}>{addedLabel ?? t.added}</span>}
+        {showAdded && <span className={COL.added}>{t.added}</span>}
         <span className={COL.plays}>{t.plays}</span>
         <span className={`${COL.likes} text-right`}>{t.likes}</span>
         <span className={COL.duration}>{t.duration}</span>

@@ -13,7 +13,7 @@ import { hasCredits, type TrackCredits } from '@/lib/tracks/credit'
 import { shufflePlay } from '@/lib/player/shufflePlay'
 import { AlbumHero } from './AlbumHero'
 import { AlbumTrackList } from './AlbumTrackList'
-import { albumText, type AlbumKind } from './albumText'
+import type { AlbumKind } from './albumText'
 import { ShareTrackButton } from '@/components/common/ShareTrackButton'
 
 interface AlbumClientProps {
@@ -291,7 +291,6 @@ export function AlbumClient({
             showLyrics
             showAlbum
             showAdded
-            addedLabel={albumText('KO').published}
             actionsClassName="w-16"
             renderActions={(track) => (
               <>

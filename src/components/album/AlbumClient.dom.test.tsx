@@ -85,9 +85,9 @@ describe('공개 앨범 화면', () => {
     expect(srcs()).toEqual(Array(2).fill(COVER))
   })
 
-  it('앨범·공개한 날 칸이 있고 줄마다 곡 공유와 더 보기가 있다', () => {
+  it('앨범·올린 날 칸이 있고 줄마다 곡 공유와 더 보기가 있다', () => {
     const { container } = show()
-    expect(screen.getByText('공개한 날')).toBeTruthy()
+    expect(screen.getByText('올린 날')).toBeTruthy()
     const row = screen.getAllByTestId('album-track-row')[0]
     expect(within(row).getByText(album.title)).toBeTruthy()
     expect(row.textContent).toContain('2026. 12. 25.')

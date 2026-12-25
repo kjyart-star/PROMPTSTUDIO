@@ -47,7 +47,7 @@ describe('보관함 목록 상세', () => {
     expect(rows[0].textContent).toContain('2026. 12. 20.')
     expect(within(rows[0]).getByText('밤 목록')).toBeTruthy()
     expect(rows[0].querySelector('img')?.getAttribute('src')).toBe('https://cdn.test/c.jpg')
-    for (const name of ['앨범', '추가한 날']) expect(screen.getByText(name)).toBeTruthy()
+    for (const name of ['앨범', '올린 날']) expect(screen.getByText(name)).toBeTruthy()
     expect(container.textContent).not.toMatch(/최근 추가됨|보관함 폴더|PLAY ALL|channel_id/)
   })
 
