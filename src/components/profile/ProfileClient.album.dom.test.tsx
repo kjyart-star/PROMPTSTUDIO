@@ -56,6 +56,9 @@ describe('내 음원 관리의 앨범 상세', () => {
     expect(rows[0].textContent).toContain('첫째')
     expect(within(rows[0]).getByTestId('album-track-duration').textContent).toBe('3:21')
     expect(rows[0].textContent).toContain('2026. 12. 20.')
+    expect(within(rows[0]).getByText('듀스X Vol.11')).toBeTruthy()
+    expect(rows[0].querySelector('img')?.getAttribute('src')).toBe('https://cdn.test/c.jpg')
+    expect(screen.getByText('추가한 날')).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/최근 추가됨|보관함 폴더|PLAY ALL|0:30/)
   })
 

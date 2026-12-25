@@ -13,7 +13,8 @@ import { hasCredits, type TrackCredits } from '@/lib/tracks/credit'
 import { shufflePlay } from '@/lib/player/shufflePlay'
 import { AlbumHero } from './AlbumHero'
 import { AlbumTrackList } from './AlbumTrackList'
-import type { AlbumKind } from './albumText'
+import { albumText, type AlbumKind } from './albumText'
+import { ShareTrackButton } from '@/components/common/ShareTrackButton'
 
 interface AlbumClientProps {
   album: Album
@@ -288,15 +289,22 @@ export function AlbumClient({
             isLiked={(t) => userLikes.includes(t.id)}
             onToggleLike={(t) => handleLikeToggle(t.id)}
             showLyrics
+            showAlbum
+            showAdded
+            addedLabel={albumText('KO').published}
+            actionsClassName="w-16"
             renderActions={(track) => (
-              <TrackDropdown
-                track={track}
-                myPlaylists={myPlaylists}
-                userLikes={userLikes}
-                uiLanguage="KO"
-                onLikeToggle={handleLikeToggle}
-                onSaveToPlaylist={handleSaveToPlaylist}
-              />
+              <>
+                <ShareTrackButton track={{ id: track.id, title: track.title, artist: album.artist?.name }} className="inline-flex h-9 w-8 cursor-pointer items-center justify-center rounded text-outline hover:text-white focus-visible:text-white" />
+                <TrackDropdown
+                  track={track}
+                  myPlaylists={myPlaylists}
+                  userLikes={userLikes}
+                  uiLanguage="KO"
+                  onLikeToggle={handleLikeToggle}
+                  onSaveToPlaylist={handleSaveToPlaylist}
+                />
+              </>
             )}
           />
         ) : (

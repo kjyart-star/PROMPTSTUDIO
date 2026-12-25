@@ -12,8 +12,12 @@ import { albumText, LOCALE, type AlbumLang } from './albumText'
 export interface AlbumTrackListProps {
   /** 보여 줄 순서 그대로. 가수는 track.album.artist, 길이는 duration_sec(모르면 null) */
   tracks: Track[]
-  /** 곡 표지가 모두 이 그림과 같으면 줄마다 되풀이하지 않는다 */
+  /** 곡 표지가 없거나 못 불러올 때 대신 보이는 그림 */
   albumCoverUrl?: string | null
+  /** 「앨범」 칸에 적을 이름. 없으면 track.album.title */
+  albumTitle?: string
+  /** 날짜 칸 이름. 기본은 「추가한 날」 */
+  addedLabel?: string
   currentTrackId?: string | null
   isPlaying: boolean
   onPlay: (track: Track, index: number) => void
@@ -30,23 +34,24 @@ export interface AlbumTrackListProps {
   lang?: AlbumLang
 }
 
+// 제목·앨범·날짜는 남는 폭을 4:3:2 로 나눠 가져 칸이 폭 전체에 퍼진다
 const COL = {
-  index: 'w-7 shrink-0 text-center',
-  album: 'hidden w-[22%] shrink-0 truncate @3xl:block',
-  added: 'hidden w-24 shrink-0 @3xl:block',
-  plays: 'hidden w-16 shrink-0 text-right @xl:block',
-  likes: 'w-8 shrink-0 @xl:w-16',
+  index: 'w-5 shrink-0 text-center @xl:w-7',
+  title: 'min-w-0 flex-[4_1_0%]',
+  album: 'hidden min-w-0 flex-[3_1_0%] truncate @3xl:block',
+  added: 'hidden min-w-24 flex-[2_1_0%] @3xl:block',
+  plays: 'hidden w-12 shrink-0 text-right @xl:block @5xl:w-16',
+  likes: 'w-7 shrink-0 @xl:w-12 @5xl:w-16',
   duration: 'w-10 shrink-0 text-right',
 }
 
 export function AlbumTrackList({
   tracks, albumCoverUrl, currentTrackId, isPlaying, onPlay, isLiked, onToggleLike,
-  renderActions, actionsClassName = 'w-8', showAlbum, showAdded, showLyrics, lang = 'KO',
+  renderActions, actionsClassName = 'w-8', showAlbum, showAdded, showLyrics, lang = 'KO', albumTitle, addedLabel,
 }: AlbumTrackListProps) {
   const t = albumText(lang)
   const [openLyricsId, setOpenLyricsId] = useState<string | null>(null)
   const coverOf = (tr: Track) => tr.image_url || tr.album?.cover_url || null
-  const showCovers = tracks.some((tr) => !!coverOf(tr) && coverOf(tr) !== albumCoverUrl)
   const addedOn = (tr: Track) => (tr.created_at ? new Date(tr.created_at).toLocaleDateString(LOCALE[lang]) : '')
   const num = (n: number | null | undefined) => (n || 0).toLocaleString(LOCALE[lang])
 
@@ -54,9 +59,9 @@ export function AlbumTrackList({
     <div className="@container w-full">
       <div aria-hidden className="hidden items-center gap-3 border-b border-outline-variant px-3 pb-2 text-[12px] font-medium text-outline @xl:flex">
         <span className={COL.index}>#</span>
-        <span className="min-w-0 flex-1">{t.title}</span>
+        <span className={COL.title}>{t.title}</span>
         {showAlbum && <span className={COL.album}>{t.album}</span>}
-        {showAdded && <span className={COL.added}>{t.added}</span>}
+        {showAdded && <span className={COL.added}>{addedLabel ?? t.added}</span>}
         <span className={COL.plays}>{t.plays}</span>
         <span className={`${COL.likes} text-right`}>{t.likes}</span>
         <span className={COL.duration}>{t.duration}</span>
@@ -74,7 +79,7 @@ export function AlbumTrackList({
               <li
                 data-testid="album-track-row"
                 aria-current={isCurrent || undefined}
-                className={`group/row flex min-h-[52px] items-center gap-3 rounded-[8px] px-1 py-1.5 transition-colors @xl:px-3 ${isCurrent ? 'bg-white/[.07]' : 'hover:bg-white/5'}`}
+                className={`group/row flex min-h-[60px] items-center gap-2 rounded-[8px] px-1 py-2 transition-colors @xl:gap-3 @xl:px-3 ${isCurrent ? 'bg-white/[.07]' : 'hover:bg-white/5'}`}
               >
                 <button
                   type="button"
@@ -98,15 +103,20 @@ export function AlbumTrackList({
                   </span>
                 </button>
 
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  {showCovers && (
-                    <CoverImg
-                      src={coverOf(track)}
-                      fallbackSrc={albumCoverUrl}
-                      onClick={() => onPlay(track, i)}
-                      className="h-10 w-10 shrink-0 cursor-pointer rounded-[6px] bg-surface-container object-cover"
-                    />
-                  )}
+                <div className={`flex items-center gap-3 ${COL.title}`}>
+                  {/* 키보드·읽기 도구는 번호 자리 버튼을 쓴다 */}
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    aria-hidden
+                    onClick={() => onPlay(track, i)}
+                    className="group/cover relative h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-[6px] bg-surface-container @xl:h-11 @xl:w-11"
+                  >
+                    <CoverImg src={coverOf(track)} fallbackSrc={albumCoverUrl} loading="lazy" className="h-full w-full object-cover" />
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-white opacity-0 transition-opacity group-hover/cover:opacity-100">
+                      {playing ? <Pause className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 fill-current" />}
+                    </span>
+                  </button>
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-center gap-1">
                       <button
@@ -114,7 +124,7 @@ export function AlbumTrackList({
                         tabIndex={-1}
                         onClick={() => onPlay(track, i)}
                         title={track.title}
-                        className={`min-w-0 cursor-pointer truncate text-left text-[14px] font-semibold leading-5 ${isCurrent ? 'text-primary' : 'text-on-surface'}`}
+                        className={`min-w-0 cursor-pointer truncate text-left text-[15px] font-semibold leading-5 ${isCurrent ? 'text-primary' : 'text-on-surface'}`}
                       >
                         {track.title}
                       </button>
@@ -132,7 +142,7 @@ export function AlbumTrackList({
                         </button>
                       )}
                     </div>
-                    <div className="flex min-w-0 items-center gap-3 text-[12px] leading-4 text-outline">
+                    <div className="flex min-w-0 items-center gap-3 text-[13px] leading-[18px] text-outline">
                       {artist?.name && (artist.slug ? (
                         <Link href={`/artists/${encodeURIComponent(artist.slug)}`} className="truncate hover:text-on-surface hover:underline focus-visible:text-on-surface">
                           {artist.name}
@@ -147,7 +157,7 @@ export function AlbumTrackList({
                   </div>
                 </div>
 
-                {showAlbum && <span className={`text-[13px] text-outline ${COL.album}`}>{track.album?.title}</span>}
+                {showAlbum && <span className={`text-[13px] text-outline ${COL.album}`}>{albumTitle ?? track.album?.title}</span>}
                 {showAdded && (
                   <span className={`text-[13px] tabular-nums text-outline ${COL.added}`}>
                     {addedOn(track)}
@@ -174,7 +184,7 @@ export function AlbumTrackList({
                 )}
               </li>
               {showLyrics && track.lyrics && openLyricsId === track.id && (
-                <li className="ml-10 max-w-[62ch] whitespace-pre-line py-3 text-[13px] leading-relaxed text-on-surface-variant @xl:ml-[52px]">
+                <li className="ml-8 max-w-[62ch] whitespace-pre-line py-3 text-[13px] leading-relaxed text-on-surface-variant @xl:ml-[52px]">
                   {track.style_prompt && <p className="mb-3 text-[12px] text-outline">{track.style_prompt}</p>}
                   {track.lyrics}
                 </li>

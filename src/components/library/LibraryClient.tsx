@@ -1076,7 +1076,8 @@ export function LibraryClient({
                 onPlay={(track) => handlePlay(track, activePlaylist.tracks)}
                 isLiked={(track) => likedTracks.some((t) => t.id === track.id)}
                 onToggleLike={handleTrackLikeToggle}
-                showAlbum={activePlaylist.isSystem}
+                showAlbum
+                albumTitle={activePlaylist.isSystem ? undefined : activePlaylist.title}
                 showAdded={!activePlaylist.isSystem}
                 lang={albumLang}
                 actionsClassName="w-16"

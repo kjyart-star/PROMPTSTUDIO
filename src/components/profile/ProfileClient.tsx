@@ -2671,6 +2671,7 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                 onPlay={playSelectedTrack}
                 isLiked={(track) => isSongLiked(track.id)}
                 onToggleLike={(track) => toggleLikeSong(selectedPlaylistTracks.find((s: any) => s.id === track.id))}
+                showAlbum
                 showAdded={!selectedPlaylist.is_mock}
                 lang={asAlbumLang(uiLanguage)}
                 actionsClassName={isPublicView ? 'w-16' : 'w-16 @xl:w-24'}

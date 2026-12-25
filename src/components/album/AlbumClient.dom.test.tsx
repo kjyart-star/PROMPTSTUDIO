@@ -48,7 +48,7 @@ describe('공개 앨범 화면', () => {
     expect(row.className).not.toMatch(/grid|flex-wrap|flex-col/)
     const more = within(row).getByTitle('더 보기')
     expect(Array.from(row.children).some((c) => c.contains(more))).toBe(true)
-    expect(row.children).toHaveLength(6)
+    expect(row.children).toHaveLength(8)
   })
 
   it('머리에는 실제 종류·합계만 적고 지어낸 숫자는 없다', () => {
@@ -73,13 +73,27 @@ describe('공개 앨범 화면', () => {
     expect(screen.getByText('플레이리스트')).toBeTruthy()
   })
 
-  it('곡 표지가 앨범 표지와 같으면 줄마다 되풀이하지 않고, 다르면 보여 준다', () => {
+  it('표지는 모두 같아도 줄마다 보이고, 곡 표지가 없으면 앨범 표지', () => {
     show()
-    const row = () => screen.getAllByTestId('album-track-row')[0]
-    expect(row().querySelector('img')).toBeNull()
+    const srcs = () => screen.getAllByTestId('album-track-row').map((r) => r.querySelector('img')?.getAttribute('src'))
+    expect(srcs()).toEqual(Array(22).fill(COVER))
     cleanup()
     show({ initialTracks: tracks(2, { image_url: 'https://cdn.test/other.jpg' }) })
-    expect(row().querySelector('img')).toBeTruthy()
+    expect(srcs()).toEqual(Array(2).fill('https://cdn.test/other.jpg'))
+    cleanup()
+    show({ initialTracks: tracks(2, { image_url: '' }) })
+    expect(srcs()).toEqual(Array(2).fill(COVER))
+  })
+
+  it('앨범·공개한 날 칸이 있고 줄마다 곡 공유와 더 보기가 있다', () => {
+    const { container } = show()
+    expect(screen.getByText('공개한 날')).toBeTruthy()
+    const row = screen.getAllByTestId('album-track-row')[0]
+    expect(within(row).getByText(album.title)).toBeTruthy()
+    expect(row.textContent).toContain('2026. 12. 25.')
+    expect(within(row).getByLabelText('공유')).toBeTruthy()
+    expect(within(row).getByTitle('더 보기')).toBeTruthy()
+    expect(container.querySelectorAll('[data-testid="album-track-row"] img')).toHaveLength(22)
   })
 
   it('다른 앨범·크레딧은 있을 때만 나온다', () => {
@@ -118,13 +132,15 @@ describe('공개 앨범 화면', () => {
   })
 
   it('공유는 공개된 앨범에만 있고 로그인 없이 듣는 주소를 복사한다', async () => {
-    show()
-    expect(screen.queryByTitle('공유')).toBeNull()
+    const first = show()
+    // 머리(첫 section)의 앨범 공유 — 줄의 곡 공유 버튼과는 따로
+    const hero = (c: HTMLElement) => within(c.querySelector('section')!)
+    expect(hero(first.container).queryByTitle('공유')).toBeNull()
     cleanup()
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { clipboard: { writeText } })
-    show({ sharePath: '/m/a/al1' })
-    fireEvent.click(screen.getByTitle('공유'))
+    const second = show({ sharePath: '/m/a/al1' })
+    fireEvent.click(hero(second.container).getByTitle('공유'))
     expect(await screen.findByText('링크를 복사했어요')).toBeTruthy()
     expect(writeText.mock.calls[0][0]).toMatch(/\/music\/m\/a\/al1$/)
     vi.unstubAllGlobals()
