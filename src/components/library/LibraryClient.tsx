@@ -17,7 +17,9 @@ import { ShareTrackButton } from '@/components/common/ShareTrackButton'
 import { AlbumHero } from '@/components/album/AlbumHero'
 import { AlbumTrackList } from '@/components/album/AlbumTrackList'
 import { asAlbumLang } from '@/components/album/albumText'
-import { orderSongs, songDuration, totalDuration } from '@/lib/albums/albumPage'
+import { orderSongs, soleArtist, songArtist, totalDuration } from '@/lib/albums/albumPage'
+import { songDuration, songLikes, songPlays } from '@/lib/channels/profileContent'
+import { lrcOfItem, lyricsOfItem } from '@/lib/studio/lyricsOf'
 import { shufflePlay } from '@/lib/player/shufflePlay'
 
 
@@ -692,32 +694,21 @@ export function LibraryClient({
       // 공개 앨범 화면과 같은 순서 — 곡 번호가 두 화면에서 어긋나지 않게
       const pTracks = orderSongs(userTracks.filter(t => t.playlist_id === cp.id))
         .map(song => {
-          const formGenre = song.form?.genre || song.genre || cp.genre || 'Pop'
-          const dbLikeCount = Number(song.form?.like_count || (song.liked ? 1 : 0))
-          const dbPlayCount = Number(song.form?.play_count || 0)
-
-          // 가수 = 곡의 채널 → 목록에 지정한 채널 → 프로필
-          const originalProfile = trackProfiles[song.user_id]
-          const channelId = song.channel_id || parsePlaylistDescription(cp.description).channelId
-          const channel = channelId ? userChannels.find((c) => c.id === channelId) : undefined
-          const artistName = channel?.name || originalProfile?.display_name || originalProfile?.handle || ''
-          const artistSlug = channel?.slug || originalProfile?.handle || ''
-          const artistAvatar = channel?.avatar_url || originalProfile?.avatar_url || null
-
           return {
             id: song.id,
             title: song.title,
             file_url: song.audio_url || '',
-            duration_sec: songDuration(song.form),
-            like_count: dbLikeCount,
-            play_count: dbPlayCount,
+            duration_sec: songDuration(song),
+            like_count: songLikes(song),
+            play_count: songPlays(song),
             album_id: cp.id,
             created_at: song.created_at,
             status: song.status || 'completed',
             lyricist: song.form?.lyricist || '',
             composer: song.form?.composer || '',
             arranger: song.form?.arranger || '',
-            lyrics: song.lyrics || '',
+            lyrics: lyricsOfItem(song, userTracks),
+            lrc: lrcOfItem(song, userTracks),
             style_prompt: song.prompt || song.form?.prompt || '',
             image_url: song.image_url || cp.cover_url || withBase('/default-album.png'),
             album: {
@@ -730,9 +721,7 @@ export function LibraryClient({
               artist_id: song.user_id,
               artist: {
                 id: song.user_id,
-                name: artistName,
-                slug: artistSlug,
-                avatar_url: artistAvatar,
+                ...songArtist(song, parsePlaylistDescription(cp.description).channelId, userChannels, trackProfiles[song.user_id]),
                 bio: '',
                 created_at: song.created_at
               }
@@ -762,12 +751,6 @@ export function LibraryClient({
 
   const albumLang = asAlbumLang(uiLanguage)
   const inActivePlaylist = !!activePlaylist?.tracks.some((t) => t.id === currentTrack?.id)
-  // 한 가수의 곡만 담긴 목록일 때만 머리에 가수를 적는다
-  const activeArtists = activePlaylist?.isSystem ? [] : (activePlaylist?.tracks ?? []).map((t) => t.album?.artist)
-  const firstArtist = activeArtists[0]
-  const activeArtist = firstArtist?.name && activeArtists.every((a) => a?.name === firstArtist.name)
-    ? { name: firstArtist.name, slug: firstArtist.slug, avatarUrl: firstArtist.avatar_url }
-    : null
 
   // Rank shift details for Top 100 mockup
   const renderRankShift = (id: string, index: number) => {
@@ -1034,7 +1017,7 @@ export function LibraryClient({
                   <Heart className="h-20 w-20 fill-primary text-primary" />
                 </div>
               ) : undefined}
-              artist={activeArtist}
+              artist={activePlaylist.isSystem ? null : soleArtist(activePlaylist.tracks)}
               trackCount={activePlaylist.tracks.length}
               durationSec={totalDuration(activePlaylist.tracks)}
               genre={activePlaylist.genre}

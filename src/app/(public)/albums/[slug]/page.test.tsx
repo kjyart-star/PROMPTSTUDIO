@@ -74,6 +74,8 @@ describe('공개 앨범 페이지 데이터', () => {
   it('번호·길이·재생수·좋아요·종류·가수는 저장된 실제 값', async () => {
     const props = await open()
     expect(props.initialTracks[1]).toMatchObject({ track_number: 2, duration_sec: 201, play_count: 3, like_count: 2 })
+    tables.song_history = [song('a', { lyrics: '가사', form: { lrc_by: 'user', lrc: [{ t: 0, text: '가' }, { t: 1, text: '사' }] } })]
+    expect((await open()).initialTracks[0]).toMatchObject({ lyrics: '가사', lrc: [{ t: 0 }, { t: 1 }] })
     expect(props.album).toMatchObject({ release_type: 'lp', artist: { name: '듀스X', slug: 'deux-x' } })
     tables.user_playlists = [list(ALBUM, { description: '[playlist]모음' })]
     expect((await open()).album.release_type).toBe('playlist')

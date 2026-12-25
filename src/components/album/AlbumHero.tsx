@@ -79,8 +79,8 @@ export function AlbumHero({
         <div className="absolute inset-0 bg-gradient-to-t from-black/65 to-black/25" />
       </div>
 
-      <div className="flex flex-col gap-6 p-5 @xl:flex-row @xl:items-center @xl:p-6 @2xl:gap-8 @2xl:p-8 @4xl:items-end">
-        <div className="relative mx-auto aspect-square w-full max-w-[212px] shrink-0 overflow-hidden rounded-[8px] bg-surface-container shadow-[0_18px_40px_rgba(0,0,0,.45)] @xl:mx-0 @xl:w-48 @2xl:w-56 @2xl:max-w-none @4xl:w-[272px]">
+      <div className="flex flex-col gap-6 p-5 @lg:flex-row @lg:items-center @lg:p-6 @2xl:gap-8 @2xl:p-8 @4xl:items-end">
+        <div className="relative mx-auto aspect-square w-full max-w-[212px] shrink-0 overflow-hidden rounded-[8px] bg-surface-container shadow-[0_18px_40px_rgba(0,0,0,.45)] @lg:mx-0 @lg:w-40 @xl:w-48 @2xl:w-56 @2xl:max-w-none @4xl:w-[272px]">
           {cover ?? <CoverImg src={coverUrl} alt={title} className="h-full w-full object-cover" />}
         </div>
 
@@ -138,11 +138,11 @@ export function AlbumHero({
                 type="button"
                 onClick={onShuffle}
                 title={t.shuffle}
-                className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-white/25 text-[14px] font-bold text-white transition-colors hover:bg-white/10 focus-visible:border-white @sm:w-auto @sm:px-5"
+                className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-white/25 text-[14px] font-bold text-white transition-colors hover:bg-white/10 focus-visible:border-white @min-[624px]:w-auto @min-[624px]:px-5"
               >
                 <Shuffle className="h-4 w-4" />
-                {/* 폰 폭에서는 아이콘만 — 버튼이 한 줄에 들어가게 */}
-                <span className="sr-only @sm:not-sr-only">{t.shuffle}</span>
+                {/* 좁은 폭에서는 아이콘만 — 버튼이 한 줄에 들어가게 */}
+                <span className="sr-only @min-[624px]:not-sr-only">{t.shuffle}</span>
               </button>
             )}
             {onToggleLike && (

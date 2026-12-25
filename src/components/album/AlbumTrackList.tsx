@@ -6,7 +6,7 @@ import { FileText, Heart, Pause, Play } from 'lucide-react'
 import type { Track } from '@/types/music'
 import { CoverImg } from '@/components/common/CoverImg'
 import { AudioDuration } from '@/components/player/AudioDuration'
-import { fmtTime } from '@/lib/lite/format'
+import { formatDuration } from '@/lib/channels/topTracks'
 import { albumText, LOCALE, type AlbumLang } from './albumText'
 
 export interface AlbumTrackListProps {
@@ -47,6 +47,7 @@ export function AlbumTrackList({
   const [openLyricsId, setOpenLyricsId] = useState<string | null>(null)
   const coverOf = (tr: Track) => tr.image_url || tr.album?.cover_url || null
   const showCovers = tracks.some((tr) => !!coverOf(tr) && coverOf(tr) !== albumCoverUrl)
+  const addedOn = (tr: Track) => (tr.created_at ? new Date(tr.created_at).toLocaleDateString(LOCALE[lang]) : '')
   const num = (n: number | null | undefined) => (n || 0).toLocaleString(LOCALE[lang])
 
   return (
@@ -124,7 +125,8 @@ export function AlbumTrackList({
                           aria-expanded={openLyricsId === track.id}
                           aria-label={t.lyrics}
                           title={t.lyrics}
-                          className="shrink-0 cursor-pointer rounded p-1 text-outline hover:text-white focus-visible:text-white"
+                          // 줄마다 늘어서지 않게 그 줄에 올렸을 때만 보인다(터치 화면은 항상)
+                          className="-my-1 shrink-0 cursor-pointer rounded p-1 text-outline hover:text-white focus-visible:text-white pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:focus-visible:opacity-100 pointer-fine:aria-expanded:opacity-100"
                         >
                           <FileText className="h-3.5 w-3.5" />
                         </button>
@@ -139,6 +141,8 @@ export function AlbumTrackList({
                         <span className="truncate">{artist.name}</span>
                       ))}
                       <span className="shrink-0 tabular-nums @xl:hidden">{t.plays} {num(track.play_count)}</span>
+                      {/* 날짜 칸이 들어갈 폭이 안 되면 가수 옆에 적는다 */}
+                      {showAdded && <span className="hidden shrink-0 tabular-nums @xl:inline @3xl:hidden">{addedOn(track)}</span>}
                     </div>
                   </div>
                 </div>
@@ -146,7 +150,7 @@ export function AlbumTrackList({
                 {showAlbum && <span className={`text-[13px] text-outline ${COL.album}`}>{track.album?.title}</span>}
                 {showAdded && (
                   <span className={`text-[13px] tabular-nums text-outline ${COL.added}`}>
-                    {track.created_at ? new Date(track.created_at).toLocaleDateString(LOCALE[lang]) : ''}
+                    {addedOn(track)}
                   </span>
                 )}
                 <span data-testid="album-track-plays" className={`text-[13px] tabular-nums text-outline ${COL.plays}`}>{num(track.play_count)}</span>
@@ -162,9 +166,8 @@ export function AlbumTrackList({
                   <span className="hidden @xl:inline">{num(track.like_count)}</span>
                 </button>
                 <span data-testid="album-track-duration" className={`text-[13px] tabular-nums text-outline ${COL.duration}`}>
-                  {track.duration_sec
-                    ? fmtTime(track.duration_sec)
-                    : track.file_url?.startsWith('http') ? <AudioDuration url={track.file_url} fallback="–" /> : '–'}
+                  {formatDuration(track.duration_sec)
+                    ?? (track.file_url?.startsWith('http') ? <AudioDuration url={track.file_url} fallback="–" /> : '–')}
                 </span>
                 {renderActions && (
                   <div className={`relative flex shrink-0 items-center justify-end ${actionsClassName}`}>{renderActions(track, i)}</div>

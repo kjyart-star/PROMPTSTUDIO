@@ -7,7 +7,9 @@ import { withBase } from '@/lib/basePath'
 import { parsePlaylistDescription } from '@/lib/utils'
 import { channelForPlaylist } from '@/lib/channels/channelForPlaylist'
 import { loadLikedIds } from '@/lib/lite/data'
-import { albumCredits, orderSongs, otherAlbums, songDuration, visibleSongs, yearOf } from '@/lib/albums/albumPage'
+import { albumCredits, orderSongs, otherAlbums, visibleSongs, yearOf } from '@/lib/albums/albumPage'
+import { songDuration, songLikes, songPlays } from '@/lib/channels/profileContent'
+import { lrcOfItem, lyricsOfItem } from '@/lib/studio/lyricsOf'
 
 interface PageProps {
   params: Promise<{
@@ -120,11 +122,12 @@ export default async function PublicAlbumDetailPage({ params, searchParams }: Pa
         album_id: playlistData.id,
         track_number: idx + 1,
         title: song.title,
-        duration_sec: songDuration(song.form),
+        duration_sec: songDuration(song),
         file_url: song.audio_url || '',
         file_size: null,
         waveform_data: null,
-        lyrics: null,
+        lyrics: lyricsOfItem(song),
+        lrc: lrcOfItem(song),
         style_prompt: song.style_desc || null,
         bpm: null,
         song_key: null,
@@ -132,8 +135,8 @@ export default async function PublicAlbumDetailPage({ params, searchParams }: Pa
         lyricist: song.form?.lyricist || '',
         composer: song.form?.composer || '',
         arranger: song.form?.arranger || '',
-        play_count: Number(song.form?.play_count || 0),
-        like_count: Number(song.form?.like_count || (song.liked ? 1 : 0)),
+        play_count: songPlays(song),
+        like_count: songLikes(song),
         status: 'published',
         created_at: song.created_at,
         updated_at: song.created_at,

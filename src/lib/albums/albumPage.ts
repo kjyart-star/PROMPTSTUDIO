@@ -4,10 +4,29 @@ import { parsePlaylistDescription } from '@/lib/utils'
 
 /** 앨범 화면이 쓰는 계산 — 전부 저장된 값에서만 만들고, 없으면 null·빈 값을 돌려준다(지어낸 숫자 금지). */
 
-/** 곡 길이(초). form 안에 숫자 또는 문자열로 들어 있다. */
-export function songDuration(form: any): number | null {
-  const sec = Number(form?.duration_sec ?? form?.duration)
-  return Number.isFinite(sec) && sec > 0 ? sec : null
+interface ArtistLike { name?: string | null; slug?: string | null; avatar_url?: string | null }
+
+/** 보관함에서 곡의 가수: 곡의 채널 → 목록에 지정한 채널 → 프로필 */
+export function songArtist(
+  song: { channel_id?: string | null },
+  listChannelId: string | null | undefined,
+  channels: readonly (ArtistLike & { id: string })[],
+  profile: { display_name?: string | null; handle?: string | null; avatar_url?: string | null } | null | undefined
+): { name: string; slug: string; avatar_url: string | null } {
+  const channelId = song.channel_id || listChannelId
+  const channel = channelId ? channels.find((c) => c.id === channelId) : undefined
+  return {
+    name: channel?.name || profile?.display_name || profile?.handle || '',
+    slug: channel?.slug || profile?.handle || '',
+    avatar_url: channel?.avatar_url || profile?.avatar_url || null,
+  }
+}
+
+/** 머리에 적을 가수 — 한 가수의 곡만 담긴 목록일 때만 */
+export function soleArtist(tracks: readonly { album?: { artist?: ArtistLike } }[]) {
+  const first = tracks[0]?.album?.artist
+  if (!first?.name || !tracks.every((t) => t.album?.artist?.name === first.name)) return null
+  return { name: first.name, slug: first.slug, avatarUrl: first.avatar_url }
 }
 
 /** 주인이 아니면 공개된 완성곡만. 휴지통에 있는 곡은 주인에게도 보이지 않는다. */
