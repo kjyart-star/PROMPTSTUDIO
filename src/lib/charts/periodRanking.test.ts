@@ -44,4 +44,47 @@ describe('rankRealtime', () => {
   it('기록이 없으면 빈 차트', () => {
     expect(rankRealtime(songs, { h24: {}, h1: {} }, { h24: {}, h1: {} })).toEqual([])
   })
+  it('1시간 청취자 1명은 가중하지 않고, 30일 바탕점수를 현재·직전에 더한다', () => {
+    const r = rankRealtime(
+      songs,
+      { h24: { a: 1 }, h1: { a: 1 } },
+      { h24: {}, h1: {} },
+      { now: { a: 1, b: 5, c: 3 }, before: { b: 5, c: 3 } },
+    )
+    expect(r.map((x) => [x.id, x.score, x.listeners, x.change])).toEqual([['b', 5, 0, 0], ['c', 3, 0, 0], ['a', 3, 1, null]]) // 동점 3점은 누적 재생수 순
+  })
+})
+
+describe('이용자가 적을 때의 바탕점수', () => {
+  // 운영 재현: 새 곡 x 를 한 사람이 한 번 들었다
+  const songs = [
+    { id: 'x', total: 1 }, { id: 'a', total: 47 }, { id: 'b', total: 40 },
+    { id: 'c', total: 29 }, { id: 'd', total: 30 }, { id: 'e', total: 100 },
+  ]
+  const month = { x: 1, a: 5, b: 5, c: 4, d: 2 }
+
+  it('일간: 한 번 재생된 새 곡이 1위에 서지 않고, 화면의 청취자 수는 실제 값', () => {
+    const r = rankPeriod(songs, { x: 1 }, {}, 'daily', { cur: month })
+    expect(r.map((x) => x.id)).toEqual(['a', 'b', 'c', 'd', 'x', 'e'])
+    expect(r.find((x) => x.id === 'x')?.listeners).toBe(1)
+    expect(r.find((x) => x.id === 'a')?.listeners).toBe(0)
+  })
+  it('이용자가 많으면 상한 때문에 그 기간 청취자 수가 순위를 정한다', () => {
+    const r = rankPeriod(songs.slice(0, 2), { x: 300, a: 50 }, {}, 'daily', { cur: { x: 300, a: 2000 } })
+    expect(r.map((x) => x.id)).toEqual(['x', 'a'])
+  })
+  it('주간도 바탕점수를 더하고, 월간은 30일 청취자 수 그대로', () => {
+    expect(rankPeriod(songs, { x: 3 }, {}, 'weekly', { cur: month })[0].id).toBe('a')
+    expect(rankPeriod(songs, month, {}, 'monthly').map((x) => x.id)).toEqual(['a', 'b', 'c', 'd', 'x', 'e'])
+  })
+  it('급상승은 이번 기간 청취자가 2명 이상인 곡만', () => {
+    expect(rankPeriod(songs, { x: 1, a: 2 }, {}, 'rising').map((x) => x.id)).toEqual(['a'])
+  })
+  it('등락은 직전 시점도 같은 공식으로 비교하고, 직전 점수가 0 인 곡은 null', () => {
+    const r = rankPeriod(songs, { x: 1 }, {}, 'daily', { cur: month, prev: { a: 5, b: 5, c: 4, d: 2 } })
+    expect(r.find((x) => x.id === 'a')?.change).toBe(0)
+    expect(r.find((x) => x.id === 'd')?.change).toBe(0)
+    expect(r.find((x) => x.id === 'x')?.change).toBeNull()
+    expect(r.find((x) => x.id === 'e')?.change).toBeNull()
+  })
 })

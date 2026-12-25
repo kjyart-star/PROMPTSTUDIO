@@ -1,7 +1,7 @@
 import { lyricsOfItem, lrcOfItem } from '@/lib/studio/lyricsOf'
 import { realFirst } from '@/lib/dummyTracks'
 import { withBase } from '@/lib/basePath'
-import { rankPeriod, rankRealtime, WINDOW_DAYS, REALTIME_RECENT_WEIGHT, type PeriodType } from '@/lib/charts/periodRanking'
+import { rankPeriod, rankRealtime, periodScores, realtimeScores, WINDOW_DAYS, type PeriodType } from '@/lib/charts/periodRanking'
 import { loadChartCandidates } from '@/lib/charts/candidates'
 import { getWindowCounts, getHourlyCounts, HOUR_MS } from '@/lib/charts/cachedCounts'
 import { sanitizeCategories } from '@/lib/charts/categories'
@@ -79,20 +79,27 @@ export async function loadPcChartItems(
     let cur: Record<string, number> = {}
     let prev: Record<string, number> = {}
     let hourly: Record<string, number>[] = []
+    // 바탕점수용 30일 청취자 수(현재·직전 시점). 월간·급상승은 쓰지 않는다
+    let recent: Record<string, number> = {}
+    let recentBefore: Record<string, number> = {}
     if (periodType === 'realtime') {
-      hourly = await Promise.all([
-        getHourlyCounts(dayMs), getHourlyCounts(HOUR_MS), getHourlyCounts(dayMs, HOUR_MS), getHourlyCounts(HOUR_MS, HOUR_MS),
+      ;[hourly, [recent, recentBefore]] = await Promise.all([
+        Promise.all([
+          getHourlyCounts(dayMs), getHourlyCounts(HOUR_MS), getHourlyCounts(dayMs, HOUR_MS), getHourlyCounts(HOUR_MS, HOUR_MS),
+        ]),
+        Promise.all([getHourlyCounts(30 * dayMs), getHourlyCounts(30 * dayMs, HOUR_MS)]),
       ])
-      // 후보 선정도 실시간 점수(24시간 + 1시간×가중)를 따른다
-      const score = (h24: Record<string, number>, h1: Record<string, number>) => Object.fromEntries(
-        Object.keys({ ...h24, ...h1 }).map((id) => [id, (h24[id] ?? 0) + REALTIME_RECENT_WEIGHT * (h1[id] ?? 0)]))
-      cur = score(hourly[0], hourly[1])
-      prev = score(hourly[2], hourly[3])
     } else {
       const days = WINDOW_DAYS[periodType]
       ;[cur, prev] = await Promise.all([getWindowCounts(days * dayMs), getWindowCounts(days * dayMs, days * dayMs)])
+      if (periodType === 'daily' || periodType === 'weekly') {
+        ;[recent, recentBefore] = await Promise.all([getWindowCounts(30 * dayMs), getWindowCounts(30 * dayMs, days * dayMs)])
+      }
     }
-    const realSongs = await loadChartCandidates(supabase, cur, prev)
+    // 후보 선정도 순위와 같은 점수를 따른다(30일 기록이 있는 곡이 후보에서 빠지지 않게)
+    const realSongs = periodType === 'realtime'
+      ? await loadChartCandidates(supabase, realtimeScores(hourly[0], hourly[1], recent), realtimeScores(hourly[2], hourly[3], recentBefore))
+      : await loadChartCandidates(supabase, periodScores(cur, recent), periodScores(prev, recentBefore))
 
     // 4.1. Fetch corresponding profiles / channels / playlists in parallel
     const userIds = Array.from(new Set(realSongs?.map((song: any) => song.user_id).filter(Boolean) || []))
@@ -190,18 +197,18 @@ export async function loadPcChartItems(
       }
     })
 
-    // 기간별 순위 — 최근 N일(일간 1·주간 7·월간 30)에 30초 이상 들은 서로 다른 사람 수 순.
-    // 직전 같은 길이 기간과 비교해 등락을 내고, 급상승은 늘어난 곡만 보여 준다. 기록이 없는 곡은 누적 재생수 순으로 뒤에 붙는다.
+    // 기간별 순위 — 최근 N일(일간 1·주간 7·월간 30)에 30초 이상 들은 서로 다른 사람 수에, 일간·주간·실시간은 30일 바탕점수를 더한다(periodRanking).
+    // 직전 시점과 비교해 등락을 내고, 급상승은 2명 이상이 들은 늘어난 곡만 보여 준다. 기록이 없는 곡은 누적 재생수 순으로 뒤에 붙는다.
     const songsForRank = mappedRealSongs.map((m: any) => ({ id: m.track_id, total: m.play_count, createdAt: m.track.created_at }))
     const byId = new Map(mappedRealSongs.map((m: any) => [m.track_id, m]))
     if (periodType === 'realtime') {
       const [h24, h1, p24, p1] = hourly
-      chartItems = rankRealtime(songsForRank, { h24, h1 }, { h24: p24, h1: p1 }).map((r) => ({
+      chartItems = rankRealtime(songsForRank, { h24, h1 }, { h24: p24, h1: p1 }, { now: recent, before: recentBefore }).map((r) => ({
         ...byId.get(r.id), rank: r.rank, rank_change: r.change, period_listeners: r.listeners,
       }))
       realtimeLabel = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', hour12: false }).format(new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS)) + '시 기준'
     } else {
-      const ranked = rankPeriod(songsForRank, cur, prev, periodType)
+      const ranked = rankPeriod(songsForRank, cur, prev, periodType, { cur: recent, prev: recentBefore })
       chartItems = ranked.map((r) => ({
         ...byId.get(r.id),
         rank: r.rank,
