@@ -88,11 +88,11 @@ export function PopularTracks({
                 <div className="flex items-center justify-center gap-1">
                   <TrackDropdown
                     track={song}
-                    myPlaylists={myPlaylists}
+                    myPlaylists={myPlaylists || []}
                     userLikes={userLikes}
                     uiLanguage={uiLanguage}
                     onLikeToggle={onLikeToggle}
-                    onSaveToPlaylist={onSaveToPlaylist}
+                    onSaveToPlaylist={onSaveToPlaylist!}
                   />
                 </div>
               </div>

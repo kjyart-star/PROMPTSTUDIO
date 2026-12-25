@@ -95,16 +95,18 @@ export function AllTracksList({
               >
                 <Heart className={`w-4 h-4 ${liked ? 'fill-current' : ''}`} />
               </button>
-              <div className="shrink-0">
-                <TrackDropdown
-                  track={song}
-                  myPlaylists={myPlaylists}
-                  userLikes={userLikes}
-                  uiLanguage={uiLanguage}
-                  onLikeToggle={onLikeToggle}
-                  onSaveToPlaylist={onSaveToPlaylist}
-                />
-              </div>
+              {onSaveToPlaylist && (
+                <div className="shrink-0">
+                  <TrackDropdown
+                    track={song}
+                    myPlaylists={myPlaylists || []}
+                    userLikes={userLikes}
+                    uiLanguage={uiLanguage}
+                    onLikeToggle={onLikeToggle}
+                    onSaveToPlaylist={onSaveToPlaylist}
+                  />
+                </div>
+              )}
             </li>
           )
         })}

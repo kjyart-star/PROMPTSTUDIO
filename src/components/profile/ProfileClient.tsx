@@ -13,7 +13,9 @@ import LrcPrecompute from '@/components/studio/LrcPrecompute'
 import { usePublishLyricSync } from '@/components/studio/usePublishLyricSync'
 import { LRC_AUTO_VERSION } from '@/lib/studio/lyricsOf'
 import { ShareTrackButton } from '@/components/common/ShareTrackButton'
-import { isProfileSong, isProfileList, songPlays, songLikes } from '@/lib/channels/profileContent'
+import { isProfileSong, isProfileList, songPlays, songLikes, songDuration, toProfileTrack } from '@/lib/channels/profileContent'
+import { sortByPopular, pickPopularTracks, formatDuration } from '@/lib/channels/topTracks'
+import { AllTracksList } from '@/components/artist/AllTracksList'
 
 
 interface ProfileClientProps {
@@ -2021,6 +2023,14 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
 
 
 
+  // 공개 탭: 채널 화면과 같은 규칙으로 추천 2곡 + 겹치지 않는 인기 9곡
+  const publicTracks = visibleLooseTracks.map(song =>
+    toProfileTrack(song, playlists.find(p => p.id === song.playlist_id)?.title, withBase('/default-album.png')))
+  const songById = new Map(visibleLooseTracks.map(song => [song.id, song]))
+  const rankedPublicTracks = sortByPopular(publicTracks)
+  const featuredSongs = rankedPublicTracks.slice(0, 2).map(t => songById.get(t.id))
+  const popularSongs = pickPopularTracks(rankedPublicTracks.slice(2), 9).map(t => songById.get(t.id))
+
   const folderTrackCounts = useMemo(() => {
     const counts: Record<string, number> = {}
     history.forEach(h => {
@@ -3876,83 +3886,16 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
           /* Premium Public Artist Channel View */
           <>
             {publicSubView === 'all_songs' ? (
-              <div className="flex flex-col gap-6">
-                {/* Back Button */}
-                <button 
-                  onClick={handleBackFromSubview} 
-                  className="flex items-center gap-2 text-xs font-bold text-zinc-400 hover:text-white transition-colors mb-2 self-start"
-                >
-                  <ArrowLeft className="w-4 h-4" />{uiLanguage === 'KO' ? '채널로 돌아가기' : uiLanguage === 'JA' ? 'チャンネルに戻る' : 'Back to Channel'}</button>
-
-                <div className="mb-10">
-                  <h2 className="text-xl font-bold text-on-surface mb-6 flex items-center gap-2 tracking-tight font-sans">
-                    {uiLanguage === 'KO' ? '전체 음원' : uiLanguage === 'JA' ? 'すべての曲' : 'All Songs'} <span className="text-xs text-on-surface-variant font-normal font-mono">({visibleLooseTracks.length})</span>
-                  </h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                    {visibleLooseTracks.map((song: any, idx: number) => {
-                      const isPlayingThis = currentTrack?.id === song.id && isPlaying;
-                      return (
-                        <div key={song.id} className="bg-surface-container/40 hover:bg-surface-container-high/60 border border-outline-variant/10 p-3 rounded-2xl flex items-center justify-between gap-4 transition-all hover:scale-[1.01] group shadow-sm">
-                          <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <div className="relative w-20 h-20 rounded-2xl overflow-hidden shrink-0 shadow-md">
-                              <img 
-                                src={song.image_url || withBase("/default-album.png")} 
-                                alt="Cover" 
-                                className="w-full h-full object-cover" 
-                                onError={(e) => {
-                                  e.currentTarget.onerror = null;
-                                  e.currentTarget.src = withBase("/default-album.png");
-                                }}
-                              />
-                              <button 
-                                onClick={() => handlePlayMusic(song)}
-                                className={`absolute inset-0 bg-black/40 flex items-center justify-center transition-all cursor-pointer ${isPlayingThis ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
-                              >
-                                {isPlayingThis ? (
-                                  <div className="flex items-end justify-center gap-[3px] h-4 w-4">
-                                    <div className="w-[3px] h-full bg-[#a0e813] rounded-sm animate-eq-1 shadow-[0_0_8px_rgba(160,232,19,0.6)]"></div>
-                                    <div className="w-[3px] h-full bg-[#a0e813] rounded-sm animate-eq-2 shadow-[0_0_8px_rgba(160,232,19,0.6)]"></div>
-                                    <div className="w-[3px] h-full bg-[#a0e813] rounded-sm animate-eq-3 shadow-[0_0_8px_rgba(160,232,19,0.6)]"></div>
-                                  </div>
-                                ) : (
-                                  <Play className="w-4 h-4 text-primary fill-current ml-0.5" />
-                                )}
-                              </button>
-                            </div>
-                            <div className="flex flex-col min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5 min-w-0">
-                                <span className="text-sm font-bold text-on-surface truncate">{song.title}</span>
-                                {!isPublicView && song.exposure_order && (
-                                  <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-primary text-black shrink-0">
-                                    {song.exposure_order}순위
-                                  </span>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-1.5 text-[10px] text-zinc-400 font-medium mt-0.5">
-                                <span className="flex items-center gap-0.5">
-                                  <span className="text-zinc-500 font-mono">▶</span> {songPlays(song)}
-                                </span>
-                                <span>•</span>
-                                <span>{song.genre || 'K-Pop'}</span>
-                              </div>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button 
-                              onClick={(e) => { e.stopPropagation(); toggleLikeSong(song); }}
-                              className={`p-2 rounded-full hover:bg-white/5 transition-all cursor-pointer ${
-                                isSongLiked(song.id) ? 'text-primary' : 'text-zinc-500 hover:text-primary'
-                              }`}
-                            >
-                              <Heart className={`w-4 h-4 ${isSongLiked(song.id) ? 'fill-current' : ''}`} />
-                            </button>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              </div>
+              <AllTracksList
+                tracks={publicTracks}
+                onBack={handleBackFromSubview}
+                currentTrackId={currentTrack?.id}
+                isPlaying={isPlaying}
+                userLikes={likedSongIds}
+                uiLanguage={uiLanguage}
+                onPlay={(track) => handlePlayMusic(songById.get(track.id))}
+                onLikeToggle={(id) => toggleLikeSong(songById.get(id))}
+              />
             ) : publicSubView === 'all_albums' ? (
               <div className="flex flex-col gap-6">
                 {/* Back Button */}
@@ -4126,7 +4069,7 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                 {visibleLooseTracks.length > 0 && (
                   <div className="mb-10">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      {visibleLooseTracks.slice(0, 2).map((song: any, index: number) => {
+                      {featuredSongs.map((song: any, index: number) => {
                         const isPlayingThis = currentTrack?.id === song.id && isPlaying;
                         const isLiked = isSongLiked(song.id);
                         return (
@@ -4143,9 +4086,11 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                                   e.currentTarget.src = withBase("/default-album.png");
                                 }}
                               />
-                              <span className="absolute bottom-2 right-2 bg-black/60 backdrop-blur-md px-1.5 py-0.5 rounded text-[10px] font-bold font-mono text-white">
-                                3:00
-                              </span>
+                              {formatDuration(songDuration(song)) && (
+                                <span className="absolute bottom-2 right-2 bg-black/60 backdrop-blur-md px-1.5 py-0.5 rounded text-[10px] font-bold font-mono text-white">
+                                  {formatDuration(songDuration(song))}
+                                </span>
+                              )}
                               <button 
                                 onClick={() => handlePlayMusic(song)}
                                 className={`absolute inset-0 bg-black/40 flex items-center justify-center transition-all cursor-pointer ${isPlayingThis ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
@@ -4209,9 +4154,9 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                       onClick={() => handleSetPublicSubView('all_songs')}
                       className="text-lg font-bold text-on-surface flex items-center gap-1 tracking-tight hover:text-primary transition-colors cursor-pointer group"
                     >
-                      {uiLanguage === 'KO' ? '음원 목록' : uiLanguage === 'JA' ? '曲' : 'Songs'} <ChevronRight className="w-5 h-5 text-zinc-500 group-hover:text-primary transition-colors" />
+                      {uiLanguage === 'KO' ? '인기 음원' : uiLanguage === 'JA' ? '人気の曲' : 'Popular'} <ChevronRight className="w-5 h-5 text-zinc-500 group-hover:text-primary transition-colors" />
                     </button>
-                    {visibleLooseTracks.length > 9 && (
+                    {visibleLooseTracks.length > 11 && (
                       <button 
                         onClick={() => handleSetPublicSubView('all_songs')}
                         className="px-3.5 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-zinc-350 hover:text-white transition-colors"
@@ -4220,7 +4165,7 @@ export function ProfileClient({ user, isAdmin = false, initialProfile }: Profile
                   </div>
                   
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                    {visibleLooseTracks.slice(0, 9).map((song: any, idx: number) => {
+                    {popularSongs.map((song: any) => {
                       const isCurrent = currentTrack?.id === song.id;
                       const isPlayingThis = isCurrent && isPlaying;
                       return (

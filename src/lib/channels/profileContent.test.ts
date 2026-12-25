@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isProfileSong, isProfileList, songPlays, songLikes } from './profileContent'
+import { isProfileSong, isProfileList, songPlays, songLikes, songDuration, toProfileTrack } from './profileContent'
 
 const song = { is_published: true, channel_id: null, status: 'completed', audio_url: 'a.mp3' }
 
@@ -23,7 +23,19 @@ describe('개인 채널에 보이는 것', () => {
   it('숫자는 기록된 값만, 없으면 0', () => {
     expect(songPlays({ form: { play_count: 7 } })).toBe(7)
     expect(songPlays({ form: null })).toBe(0)
-    expect(songLikes({ like_count: 3 })).toBe(3)
+    expect(songLikes({ form: { like_count: '3' } })).toBe(3)
+    expect(songLikes({ liked: true })).toBe(1)
     expect(songLikes({})).toBe(0)
+  })
+
+  it('길이는 form 의 문자열도 숫자로, 모르면 null', () => {
+    expect(songDuration({ form: { duration_sec: '90' } })).toBe(90)
+    expect(songDuration({})).toBeNull()
+  })
+
+  it('곡 기록을 목록 모양으로 — 앨범이 없으면 싱글', () => {
+    const base = { id: '1', title: 't', created_at: '2026-01-01', playlist_id: 'p1' }
+    expect(toProfileTrack(base, '앨범', '/d.png').album).toMatchObject({ slug: 'p1', title: '앨범', cover_url: '/d.png' })
+    expect(toProfileTrack(base, undefined, '/d.png').album).toMatchObject({ slug: 'loose', title: 'Single' })
   })
 })

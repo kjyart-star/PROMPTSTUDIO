@@ -7,7 +7,7 @@ import { legacySlugToHandle } from '@/lib/artistSlug'
 import { withBase } from '@/lib/basePath'
 import { parsePlaylistDescription } from '@/lib/utils'
 import { channelForPlaylist } from '@/lib/channels/channelForPlaylist'
-import { isProfileSong, isProfileList, songPlays, songLikes } from '@/lib/channels/profileContent'
+import { isProfileSong, isProfileList, songPlays, songLikes, songDuration } from '@/lib/channels/profileContent'
 
 interface PageProps {
   params: Promise<{
@@ -109,7 +109,7 @@ export default async function PublicArtistDetailPage({ params }: PageProps) {
         id: song.id,
         title: song.title,
         file_url: song.audio_url || '',
-        duration_sec: null,
+        duration_sec: songDuration(song),
         like_count: songLikes(song),
         play_count: songPlays(song),
         album_id: song.playlist_id || 'loose',
@@ -220,8 +220,8 @@ export default async function PublicArtistDetailPage({ params }: PageProps) {
       id: song.id,
       title: song.title,
       file_url: song.audio_url || '',
-      duration_sec: song.form?.duration_sec || null,
-      like_count: song.like_count || 0,
+      duration_sec: songDuration(song),
+      like_count: songLikes(song),
       play_count: songPlays(song),
       album_id: song.playlist_id || 'loose',
       created_at: song.created_at,
