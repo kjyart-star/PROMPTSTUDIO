@@ -1,7 +1,8 @@
 import { lyricsOfItem, lrcOfItem } from '@/lib/studio/lyricsOf'
 import { realFirst } from '@/lib/dummyTracks'
 import { withBase } from '@/lib/basePath'
-import { rankPeriod, rankRealtime, WINDOW_DAYS, type PeriodType } from '@/lib/charts/periodRanking'
+import { rankPeriod, rankRealtime, WINDOW_DAYS, REALTIME_RECENT_WEIGHT, type PeriodType } from '@/lib/charts/periodRanking'
+import { loadChartCandidates } from '@/lib/charts/candidates'
 import { getWindowCounts, getHourlyCounts, HOUR_MS } from '@/lib/charts/cachedCounts'
 import { sanitizeCategories } from '@/lib/charts/categories'
 import { refreshChartsIfStale } from '@/lib/charts/refreshIfStale'
@@ -72,14 +73,26 @@ export async function loadPcChartItems(
 
   // 4. If no DB chart data exists, fill with 20 premium mock items
   if (chartItems.length === 0) {
-    // 4.0. Fetch real completed songs from song_history (up to 100)
-    const { data: realSongs } = await supabase
-      .from('song_history')
-      .select('*')
-      .eq('status', 'completed')
-      .eq('is_published', true)
-      .order('created_at', { ascending: false })
-      .limit(100)
+    // 4.0. 기간 청취자 수를 먼저 읽고, 그걸로 후보 곡(최대 100)을 고른다.
+    // 집계는 서버 캐시(요청마다 DB 를 훑지 않는다): 일간·주간·월간·급상승 5분, 실시간 1시간(정각 기준)
+    const dayMs = 86_400_000
+    let cur: Record<string, number> = {}
+    let prev: Record<string, number> = {}
+    let hourly: Record<string, number>[] = []
+    if (periodType === 'realtime') {
+      hourly = await Promise.all([
+        getHourlyCounts(dayMs), getHourlyCounts(HOUR_MS), getHourlyCounts(dayMs, HOUR_MS), getHourlyCounts(HOUR_MS, HOUR_MS),
+      ])
+      // 후보 선정도 실시간 점수(24시간 + 1시간×가중)를 따른다
+      const score = (h24: Record<string, number>, h1: Record<string, number>) => Object.fromEntries(
+        Object.keys({ ...h24, ...h1 }).map((id) => [id, (h24[id] ?? 0) + REALTIME_RECENT_WEIGHT * (h1[id] ?? 0)]))
+      cur = score(hourly[0], hourly[1])
+      prev = score(hourly[2], hourly[3])
+    } else {
+      const days = WINDOW_DAYS[periodType]
+      ;[cur, prev] = await Promise.all([getWindowCounts(days * dayMs), getWindowCounts(days * dayMs, days * dayMs)])
+    }
+    const realSongs = await loadChartCandidates(supabase, cur, prev)
 
     // 4.1. Fetch corresponding profiles / channels / playlists in parallel
     const userIds = Array.from(new Set(realSongs?.map((song: any) => song.user_id).filter(Boolean) || []))
@@ -179,21 +192,15 @@ export async function loadPcChartItems(
 
     // 기간별 순위 — 최근 N일(일간 1·주간 7·월간 30)에 30초 이상 들은 서로 다른 사람 수 순.
     // 직전 같은 길이 기간과 비교해 등락을 내고, 급상승은 늘어난 곡만 보여 준다. 기록이 없는 곡은 누적 재생수 순으로 뒤에 붙는다.
-    const dayMs = 86_400_000
     const songsForRank = mappedRealSongs.map((m: any) => ({ id: m.track_id, total: m.play_count, createdAt: m.track.created_at }))
     const byId = new Map(mappedRealSongs.map((m: any) => [m.track_id, m]))
-    // 집계는 서버 캐시(요청마다 DB 를 훑지 않는다): 일간·주간·월간·급상승 5분, 실시간 1시간(정각 기준)
     if (periodType === 'realtime') {
-      const [h24, h1, p24, p1] = await Promise.all([
-        getHourlyCounts(dayMs), getHourlyCounts(HOUR_MS), getHourlyCounts(dayMs, HOUR_MS), getHourlyCounts(HOUR_MS, HOUR_MS),
-      ])
+      const [h24, h1, p24, p1] = hourly
       chartItems = rankRealtime(songsForRank, { h24, h1 }, { h24: p24, h1: p1 }).map((r) => ({
         ...byId.get(r.id), rank: r.rank, rank_change: r.change, period_listeners: r.listeners,
       }))
       realtimeLabel = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', hour12: false }).format(new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS)) + '시 기준'
     } else {
-      const days = WINDOW_DAYS[periodType]
-      const [cur, prev] = await Promise.all([getWindowCounts(days * dayMs), getWindowCounts(days * dayMs, days * dayMs)])
       const ranked = rankPeriod(songsForRank, cur, prev, periodType)
       chartItems = ranked.map((r) => ({
         ...byId.get(r.id),

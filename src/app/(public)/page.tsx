@@ -7,6 +7,7 @@ import { withBase } from '@/lib/basePath'
 import { realFirst } from '@/lib/dummyTracks'
 import { getWindowCounts } from '@/lib/charts/cachedCounts'
 import { buildHomeStrips } from '@/lib/charts/homeStrips'
+import { loadChartCandidates } from '@/lib/charts/candidates'
 import { refreshChartsIfStale } from '@/lib/charts/refreshIfStale'
 
 export const revalidate = 0
@@ -63,7 +64,15 @@ export default async function PublicHomePage() {
   ])
 
   const user = userRes.data.user
-  const realSongs = realFirst(realSongsRes.data || [])
+  // 순위(급상승·인기)는 최신 100곡만으로 매기지 않는다 — 재생 기록 기준 차트 후보를 합친다(최신 목록은 그대로)
+  const [dayCur, dayPrev] = await Promise.all([
+    getWindowCounts(86_400_000).catch(() => ({})),
+    getWindowCounts(86_400_000, 86_400_000).catch(() => ({})),
+  ])
+  const latestSongs = realSongsRes.data || []
+  const latestIds = new Set(latestSongs.map((s: any) => s.id))
+  const candidates = await loadChartCandidates(supabase, dayCur, dayPrev)
+  const realSongs = realFirst([...latestSongs, ...candidates.filter((s: any) => !latestIds.has(s.id))])
   const latestSnapshot = latestSnapshotRes.data
   // 차트가 1시간 넘게 묵었으면 응답 뒤 백그라운드로 갱신(공용 함수, 예약 서버 없음)
   await refreshChartsIfStale(supabase)
@@ -203,10 +212,6 @@ export default async function PublicHomePage() {
   }) as unknown as Track[]
 
   // 첫 화면 띠(급상승·상황별) — 집계는 5분 캐시, 데이터가 없으면 빈 배열이라 띠가 그려지지 않는다
-  const [dayCur, dayPrev] = await Promise.all([
-    getWindowCounts(86_400_000).catch(() => ({})),
-    getWindowCounts(86_400_000, 86_400_000).catch(() => ({})),
-  ])
   const mappedById = new Map((mappedRealSongs as any[]).map((t) => [t.id, t]))
   const { rising: risingItems, categories: categoryItems } = buildHomeStrips(
     realSongs.map((s: any) => ({
