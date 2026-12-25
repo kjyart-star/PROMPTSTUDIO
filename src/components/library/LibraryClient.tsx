@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Track } from '@/types/music'
-import { Play, Pause, Heart, Music, Disc, ListMusic, ArrowLeft, MoreHorizontal, Clock, Check, X, Globe, Lock, Upload, Plus, Edit2, Trash2, Download, Loader2 } from 'lucide-react'
+import { Play, Pause, Heart, Music, Disc, ListMusic, ArrowLeft, MoreHorizontal, Check, X, Globe, Lock, Upload, Plus, Edit2, Trash2, Download, Loader2 } from 'lucide-react'
 import { usePlayerStore } from '@/stores/playerStore'
 import { createClient } from '@/lib/supabase/client'
 import { parsePlaylistDescription, serializePlaylistDescription } from '@/lib/utils'
@@ -14,6 +14,11 @@ import { GENRES } from '@/lib/constants'
 import { AlbumCard } from '@/components/common/AlbumCard'
 import { withBase } from '@/lib/basePath'
 import { ShareTrackButton } from '@/components/common/ShareTrackButton'
+import { AlbumHero } from '@/components/album/AlbumHero'
+import { AlbumTrackList } from '@/components/album/AlbumTrackList'
+import { asAlbumLang } from '@/components/album/albumText'
+import { orderSongs, songDuration, totalDuration } from '@/lib/albums/albumPage'
+import { shufflePlay } from '@/lib/player/shufflePlay'
 
 
 interface LibraryClientProps {
@@ -63,6 +68,7 @@ export function LibraryClient({
   // User tracks (from song_history) and track menu
   const [userTracks, setUserTracks] = useState<any[]>([])
   const [trackProfiles, setTrackProfiles] = useState<Record<string, any>>({})
+  const [userChannels, setUserChannels] = useState<{ id: string; name: string; slug: string; avatar_url: string | null }[]>([])
   const [openPlaylistTrackMenuId, setOpenPlaylistTrackMenuId] = useState<string | null>(null)
 
   // Toast notifications state
@@ -217,6 +223,12 @@ export function LibraryClient({
             })
             setTrackProfiles(profileMap)
           }
+
+          const { data: channels } = await supabase
+            .from('artists')
+            .select('id, name, slug, avatar_url')
+            .in('owner_user_id', userIds)
+          setUserChannels(channels || [])
         }
       }
     } catch (e) {
@@ -590,13 +602,37 @@ export function LibraryClient({
     }
 
     try {
-      await fetch('/api/likes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ track_id: trackId })
-      })
+      await postTrackLike(trackId)
     } catch (err) {
       console.error(err)
+    }
+  }
+
+  /** 서버의 좋아요를 뒤집고, 돌려받은 실제 수를 목록에 반영한다 */
+  const postTrackLike = async (trackId: string): Promise<boolean> => {
+    const res = await fetch('/api/likes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ track_id: trackId })
+    })
+    const data = await res.json()
+    if (!res.ok) throw new Error(data.error)
+    setUserTracks((prev) => prev.map((s) => (s.id === trackId ? { ...s, form: { ...s.form, like_count: data.like_count } } : s)))
+    return !!data.liked
+  }
+
+  const handleTrackLikeToggle = async (track: Track) => {
+    if (likedTracks.some((t) => t.id === track.id)) {
+      handleUnlike(track.id)
+      return
+    }
+    try {
+      if (await postTrackLike(track.id)) {
+        setLikedTracks((prev) => [track, ...prev.filter((t) => t.id !== track.id)])
+      }
+    } catch (err) {
+      console.error(err)
+      showToast(uiLanguage === 'KO' ? '좋아요를 저장하지 못했어요.' : uiLanguage === 'JA' ? 'いいねを保存できませんでした。' : 'Could not save your like.', 'error')
     }
   }
 
@@ -653,40 +689,26 @@ export function LibraryClient({
       const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
       return bTime - aTime;
     }).map(cp => {
-      const pTracks = userTracks
-        .filter(t => t.playlist_id === cp.id)
-        .sort((a: any, b: any) => {
-          const aVal = a.exposure_order;
-          const bVal = b.exposure_order;
-          
-          const aHasOrder = aVal !== null && aVal !== undefined && aVal !== '';
-          const bHasOrder = bVal !== null && bVal !== undefined && bVal !== '';
-          
-          if (aHasOrder && bHasOrder) {
-            return Number(aVal) - Number(bVal);
-          }
-          if (aHasOrder) return -1;
-          if (bHasOrder) return 1;
-          
-          const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
-          const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
-          return bTime - aTime;
-        })
+      // 공개 앨범 화면과 같은 순서 — 곡 번호가 두 화면에서 어긋나지 않게
+      const pTracks = orderSongs(userTracks.filter(t => t.playlist_id === cp.id))
         .map(song => {
           const formGenre = song.form?.genre || song.genre || cp.genre || 'Pop'
           const dbLikeCount = Number(song.form?.like_count || (song.liked ? 1 : 0))
           const dbPlayCount = Number(song.form?.play_count || 0)
 
+          // 가수 = 곡의 채널 → 목록에 지정한 채널 → 프로필
           const originalProfile = trackProfiles[song.user_id]
-          const artistName = originalProfile ? (originalProfile.display_name || originalProfile.handle) : 'Me'
-          const artistSlug = originalProfile ? (originalProfile.handle || 'me') : 'me'
-          const artistAvatar = originalProfile?.avatar_url || withBase('/default-album.png')
+          const channelId = song.channel_id || parsePlaylistDescription(cp.description).channelId
+          const channel = channelId ? userChannels.find((c) => c.id === channelId) : undefined
+          const artistName = channel?.name || originalProfile?.display_name || originalProfile?.handle || ''
+          const artistSlug = channel?.slug || originalProfile?.handle || ''
+          const artistAvatar = channel?.avatar_url || originalProfile?.avatar_url || null
 
           return {
             id: song.id,
             title: song.title,
             file_url: song.audio_url || '',
-            duration_sec: song.form?.duration_sec || 180,
+            duration_sec: songDuration(song.form),
             like_count: dbLikeCount,
             play_count: dbPlayCount,
             album_id: cp.id,
@@ -738,10 +760,14 @@ export function LibraryClient({
 
   const activePlaylist = playlists.find(p => p.id === selectedPlaylist)
 
-  // Relative Date added formatter
-  const formatDateAdded = (dateStr: string, id: string) => {
-    return uiLanguage === 'KO' ? '최근 추가됨' : uiLanguage === 'JA' ? '最近追加された項目' : 'Recently added'
-  }
+  const albumLang = asAlbumLang(uiLanguage)
+  const inActivePlaylist = !!activePlaylist?.tracks.some((t) => t.id === currentTrack?.id)
+  // 한 가수의 곡만 담긴 목록일 때만 머리에 가수를 적는다
+  const activeArtists = activePlaylist?.isSystem ? [] : (activePlaylist?.tracks ?? []).map((t) => t.album?.artist)
+  const firstArtist = activeArtists[0]
+  const activeArtist = firstArtist?.name && activeArtists.every((a) => a?.name === firstArtist.name)
+    ? { name: firstArtist.name, slug: firstArtist.slug, avatarUrl: firstArtist.avatar_url }
+    : null
 
   // Rank shift details for Top 100 mockup
   const renderRankShift = (id: string, index: number) => {
@@ -749,7 +775,8 @@ export function LibraryClient({
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-[32px] py-8 text-on-surface font-sans">
+    // 목록 상세는 바깥(main) 여백만 쓴다 — 이중 여백이면 폰에서 곡 이름 자리가 모자란다
+    <div className={`max-w-7xl mx-auto text-on-surface font-sans ${selectedPlaylist && selectedPlaylist !== 'liked-albums' ? 'max-md:-mx-4' : 'px-[32px] py-8'}`}>
       
       {!selectedPlaylist ? (
         // 1. Folders List View (Initial state)
@@ -998,99 +1025,57 @@ export function LibraryClient({
               {uiLanguage === 'KO' ? '목록으로' : uiLanguage === 'JA' ? '戻る' : 'Back'}
             </button>
 
-            {/* Hero Header Banner */}
-            <div className="relative w-full bg-gradient-to-r from-zinc-900 via-zinc-900/90 to-zinc-950/40 rounded-3xl p-6 md:p-8 border border-zinc-800/60 flex flex-col md:flex-row items-center md:items-end gap-6 md:gap-8 shadow-2xl relative overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-tr from-primary/5 via-transparent to-transparent pointer-events-none"></div>
-              
-              {/* Cover Art */}
-              <div className="w-40 h-40 md:w-48 md:h-48 rounded-2xl overflow-hidden shadow-2xl shrink-0 border border-white/5 bg-zinc-900 relative">
-                <Music className="w-12 h-12 text-on-surface-variant/25 absolute inset-0 m-auto" />
-                {activePlaylist.id === 'liked' ? (
-                  <div className="absolute inset-0 w-full h-full z-10 flex items-center justify-center overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-800 to-black">
-                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-primary/20 via-transparent to-transparent opacity-60 scale-150"></div>
-                    <Heart className="w-16 h-16 md:w-20 md:h-20 text-primary fill-primary filter drop-shadow-[0_0_35px_rgba(255,45,143,0.6)] z-20" />
-                  </div>
-                ) : (
-                  <CoverImg 
-                    src={activePlaylist.cover_url || withBase('/default-album.png')} 
-                    alt="Album Cover" 
-                    className="absolute inset-0 w-full h-full object-cover z-10" 
-                    onError={(e) => {
-                      e.currentTarget.onerror = null;
-                      e.currentTarget.src = withBase("/default-album.png");
-                    }}
-                  />
-                )}
-              </div>
-
-              {/* Album Details Info */}
-              <div className="flex-1 flex flex-col gap-2 w-full md:w-auto text-left z-10">
-                <span className="text-[10px] font-extrabold text-primary border border-primary/30 bg-primary/5 px-2.5 py-0.5 rounded-full tracking-wider uppercase inline-block self-start">
-                  PLAYLIST
-                </span>
-                <h1 className="text-3xl md:text-5xl font-extrabold text-white tracking-tight mt-1">{activePlaylist.title}</h1>
-                <p className="text-xs text-zinc-400 font-semibold tracking-wide mt-1">
-                  {uiLanguage === 'KO' ? '보관함 폴더' : uiLanguage === 'JA' ? 'ライブラリフォルダ' : 'Library Folder'} • {activePlaylist.tracks.length} songs {activePlaylist.genre && `• ${activePlaylist.genre}`}
-                </p>
-
-                {/* Actions Button Row */}
-                <div className="flex items-center flex-wrap gap-3 mt-4">
-                  <button 
-                    onClick={() => handlePlay(activePlaylist.tracks[0], activePlaylist.tracks)}
-                    disabled={activePlaylist.tracks.length === 0}
-                    className="px-6 py-2.5 rounded-full bg-primary hover:bg-primary text-[#0b0c0b] text-xs font-extrabold flex items-center gap-1.5 transition-all hover:scale-105 disabled:opacity-50 disabled:hover:scale-100 disabled:hover:bg-primary shrink-0 cursor-pointer"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-current" /> PLAY ALL
-                  </button>
-
-                  <button 
-                    onClick={() => handleAlbumLikeToggle(activePlaylist.id)}
-                    className={`w-9 h-9 rounded-full border flex items-center justify-center transition-all cursor-pointer ${
-                      likedAlbums.includes(activePlaylist.id)
-                        ? 'border-primary bg-primary/10 text-primary hover:bg-primary/25'
-                        : 'border-zinc-800 hover:border-zinc-700 text-zinc-400 hover:text-white'
-                    }`}
-                    title={uiLanguage === 'KO' ? '좋아요' : uiLanguage === 'JA' ? 'いいね' : 'Like'}
-                  >
-                    <Heart className={`w-4 h-4 ${likedAlbums.includes(activePlaylist.id) ? 'fill-current' : ''}`} />
-                  </button>
-
-                  <button className="w-9 h-9 rounded-full border border-zinc-800 hover:border-zinc-700 text-zinc-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer">
-                    <MoreHorizontal className="w-4 h-4" />
-                  </button>
-
-                  {!activePlaylist.isSystem && (
-                    <div className="flex gap-2 ml-auto">
-                      <button 
-                        onClick={() => togglePublishPlaylist(activePlaylist.id, activePlaylist.isPublished)} 
-                        className={`px-4 py-1.5 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
-                          activePlaylist.isPublished 
-                            ? 'border-primary/30 bg-primary/10 text-primary hover:bg-primary hover:text-black' 
-                            : 'border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-white'
-                        }`}
-                      >
-                        {activePlaylist.isPublished ? (uiLanguage === 'KO' ? '공개 해제' : uiLanguage === 'JA' ? '非公開にする' : 'Make Private') : (uiLanguage === 'KO' ? '공개 퍼블리싱' : uiLanguage === 'JA' ? '公開する' : 'Publish')}
-                      </button>
-                      <button 
-                        onClick={() => {
-                          const pl = customPlaylists.find(p => p.id === activePlaylist.id)
-                          if (pl) handleOpenEdit(pl)
-                        }} 
-                        className="px-4 py-1.5 rounded-full border border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-white text-xs font-bold transition-colors cursor-pointer"
-                      >
-                        {uiLanguage === 'KO' ? '편집' : uiLanguage === 'JA' ? '編集' : 'Edit'}
-                      </button>
-                      <button 
-                        onClick={() => handleDeletePlaylist(activePlaylist.id)} 
-                        className="px-4 py-1.5 rounded-full border border-red-950/40 hover:border-red-900/60 text-red-400 hover:text-red-300 text-xs font-bold transition-colors cursor-pointer"
-                      >
-                        {uiLanguage === 'KO' ? '삭제' : uiLanguage === 'JA' ? '削除する' : 'Delete'}
-                      </button>
-                    </div>
-                  )}
+            <AlbumHero
+              kind="playlist"
+              title={activePlaylist.title}
+              coverUrl={activePlaylist.cover_url}
+              cover={activePlaylist.id === 'liked' ? (
+                <div className="flex h-full w-full items-center justify-center bg-surface-container-high">
+                  <Heart className="h-20 w-20 fill-primary text-primary" />
                 </div>
-              </div>
-            </div>
+              ) : undefined}
+              artist={activeArtist}
+              trackCount={activePlaylist.tracks.length}
+              durationSec={totalDuration(activePlaylist.tracks)}
+              genre={activePlaylist.genre}
+              plays={activePlaylist.isSystem ? null : activePlaylist.tracks.reduce((sum, t) => sum + (t.play_count || 0), 0)}
+              description={parsePlaylistDescription(activePlaylist.description).text}
+              lang={albumLang}
+              isPlaying={inActivePlaylist && isPlaying}
+              onPlayAll={() => {
+                if (inActivePlaylist) togglePlay()
+                else handlePlay(activePlaylist.tracks[0], activePlaylist.tracks)
+              }}
+              onShuffle={() => shufflePlay(activePlaylist.tracks, (t) => handlePlay(t, activePlaylist.tracks))}
+              liked={likedAlbums.includes(activePlaylist.id)}
+              onToggleLike={() => handleAlbumLikeToggle(activePlaylist.id)}
+              sharePath={activePlaylist.isPublished ? `/m/a/${activePlaylist.id}` : null}
+              actions={!activePlaylist.isSystem && (
+                <>
+                  <button
+                    onClick={() => togglePublishPlaylist(activePlaylist.id, activePlaylist.isPublished)}
+                    className="h-9 cursor-pointer rounded-full border border-white/25 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-white/10 focus-visible:border-white"
+                  >
+                    {activePlaylist.isPublished ? (uiLanguage === 'KO' ? '공개 해제' : uiLanguage === 'JA' ? '非公開にする' : 'Make Private') : (uiLanguage === 'KO' ? '공개하기' : uiLanguage === 'JA' ? '公開する' : 'Publish')}
+                  </button>
+                  <button
+                    onClick={() => {
+                      const pl = customPlaylists.find(p => p.id === activePlaylist.id)
+                      if (pl) handleOpenEdit(pl)
+                    }}
+                    className="h-9 cursor-pointer rounded-full border border-white/25 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-white/10 focus-visible:border-white"
+                  >
+                    {uiLanguage === 'KO' ? '편집' : uiLanguage === 'JA' ? '編集' : 'Edit'}
+                  </button>
+                  <button
+                    onClick={() => handleDeletePlaylist(activePlaylist.id)}
+                    className="h-9 cursor-pointer rounded-full border border-red-300/40 px-4 text-[13px] font-semibold text-red-300 transition-colors hover:bg-red-500/15 focus-visible:border-red-300"
+                  >
+                    {uiLanguage === 'KO' ? '삭제' : uiLanguage === 'JA' ? '削除する' : 'Delete'}
+                  </button>
+                </>
+              )}
+            />
 
             {/* Tracks List (Sitting directly on the background, no border-box container) */}
             {activePlaylist.tracks.length === 0 ? (
@@ -1100,114 +1085,29 @@ export function LibraryClient({
                   : uiLanguage === 'JA' ? 'このプレイリストは空です。' : 'This playlist is empty.'}
               </div>
             ) : (
-              <div className="w-full mt-6 flex flex-col">
-                {/* Table Header */}
-                <div className="grid grid-cols-[50px_2fr_1.5fr_1.5fr_100px] gap-4 px-4 py-2 border-b border-zinc-800/40 text-xs font-bold text-zinc-500 uppercase tracking-wider text-left">
-                  <div>#</div>
-                  <div>{uiLanguage === 'KO' ? '제목' : uiLanguage === 'JA' ? 'タイトル' : 'Title'}</div>
-                  <div>{uiLanguage === 'KO' ? '앨범' : uiLanguage === 'JA' ? 'アルバム' : 'Album'}</div>
-                  <div>{uiLanguage === 'KO' ? '추가된 날짜' : uiLanguage === 'JA' ? '追加された日付' : 'Date Added'}</div>
-                  <div className="text-right flex justify-end items-center"><Clock className="w-4 h-4 text-zinc-500" /></div>
-                </div>
-
-                {/* Table Rows */}
-                <div className="flex flex-col gap-1 mt-3">
-                  {activePlaylist.tracks.map((track, index) => {
-                    const isCurrent = currentTrack?.id === track.id
-                    const isPlayingThis = isCurrent && isPlaying
-                    const displayDuration = track.duration_sec 
-                      ? `${Math.floor(track.duration_sec / 60)}:${String(track.duration_sec % 60).padStart(2, '0')}` 
-                      : '3:00'
-                    
-                    return (
-                      <div 
-                        key={track.id} 
-                        className={`grid grid-cols-[50px_2fr_1.5fr_1.5fr_100px] gap-4 px-4 py-3 items-center rounded-xl hover:bg-white/5 transition-all group ${
-                          isCurrent ? 'bg-primary/10' : ''
-                        }`}
-                      >
-                        {/* Index */}
-                        <div className="text-sm font-semibold font-mono text-zinc-500 text-left">
-                          <span className={isPlayingThis ? 'text-primary font-bold' : ''}>{index + 1}</span>
-                        </div>
-
-                        {/* Title & Cover info */}
-                        <div className="flex items-center gap-3 min-w-0 text-left">
-                          <div 
-                            className="relative w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-white/5 bg-zinc-900 cursor-pointer"
-                            onClick={(e) => { e.stopPropagation(); handlePlay(track, activePlaylist.tracks); }}
-                          >
-                            <CoverImg 
-                              src={track.image_url || track.album?.cover_url || withBase('/default-album.png')} 
-                              alt="Track Cover" 
-                              className="w-full h-full object-cover" 
-                              onError={(e) => {
-                                e.currentTarget.onerror = null;
-                                e.currentTarget.src = withBase("/default-album.png");
-                              }}
-                            />
-                            {/* Hover Play/Pause Overlay */}
-                            <div className={`absolute inset-0 bg-black/50 flex items-center justify-center transition-all ${
-                              isPlayingThis ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                            }`}>
-                              {isPlayingThis ? (
-                                <div className="flex items-end justify-center gap-[3px] h-4 w-4">
-                                  <div className="w-[3px] h-full bg-white rounded-sm animate-eq-1 shadow-[0_0_8px_rgba(255,255,255,0.5)]"></div>
-                                  <div className="w-[3px] h-full bg-white rounded-sm animate-eq-2 shadow-[0_0_8px_rgba(255,255,255,0.5)]"></div>
-                                  <div className="w-[3px] h-full bg-white rounded-sm animate-eq-3 shadow-[0_0_8px_rgba(255,255,255,0.5)]"></div>
-                                </div>
-                              ) : (
-                                <Play className="w-4 h-4 text-white fill-current ml-0.5" />
-                              )}
-                            </div>
-                          </div>
-                          <div className="flex flex-col min-w-0">
-                            <span className={`text-sm font-bold truncate ${isCurrent ? 'text-primary' : 'text-white'}`}>{track.title}</span>
-                            <span className="text-xs text-zinc-400 font-semibold truncate">{track.album?.artist?.name || 'AI Artist'}</span>
-                          </div>
-                        </div>
-
-                        {/* Album Title */}
-                        <div className="text-sm text-zinc-400 font-medium truncate text-left">
-                          {track.album?.title || '-'}
-                        </div>
-
-                        {/* Date Added */}
-                        <div className="text-sm text-zinc-400 font-medium truncate text-left">
-                          {formatDateAdded(track.created_at || '', track.id)}
-                        </div>
-
-                        {/* Duration & Heart & More */}
-                        <div className="text-right flex items-center justify-end gap-3 text-sm text-zinc-500 font-mono relative">
-                          <span>{displayDuration}</span>
-                          <button 
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (track.id.startsWith('dummy-')) {
-                                setLikedTracks((prev) => prev.filter((t) => t.id !== track.id))
-                              } else {
-                                handleUnlike(track.id)
-                              }
-                            }}
-                            className="text-primary hover:text-red-400 hover:scale-105 transition-all p-1 rounded-lg hover:bg-white/[0.04] cursor-pointer"
-                            title={uiLanguage === 'KO' ? '보관함에서 제거' : uiLanguage === 'JA' ? 'ライブラリから削除' : 'Remove from Library'}
-                          >
-                            <Heart className="w-4 h-4 fill-current" />
-                          </button>
-
-                          {!track.id.startsWith('dummy-') && (
-                            <ShareTrackButton track={{ id: track.id, title: track.title, artist: track.album?.artist?.name }} className="inline-flex h-11 w-11 -mx-2 cursor-pointer items-center justify-center rounded text-zinc-500 hover:text-primary" />
-                          )}
-
-                          {!track.id.startsWith('dummy-') && (
+              <AlbumTrackList
+                tracks={activePlaylist.tracks}
+                albumCoverUrl={activePlaylist.cover_url || withBase('/default-album.png')}
+                currentTrackId={currentTrack?.id}
+                isPlaying={isPlaying}
+                onPlay={(track) => handlePlay(track, activePlaylist.tracks)}
+                isLiked={(track) => likedTracks.some((t) => t.id === track.id)}
+                onToggleLike={handleTrackLikeToggle}
+                showAlbum={activePlaylist.isSystem}
+                showAdded={!activePlaylist.isSystem}
+                lang={albumLang}
+                actionsClassName="w-16"
+                renderActions={(track) => !track.id.startsWith('dummy-') && (
                             <>
+                              <ShareTrackButton track={{ id: track.id, title: track.title, artist: track.album?.artist?.name }} className="inline-flex h-9 w-8 cursor-pointer items-center justify-center rounded text-outline hover:text-white focus-visible:text-white" />
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setOpenPlaylistTrackMenuId(openPlaylistTrackMenuId === track.id ? null : track.id);
                                 }}
-                                className={`p-1 rounded hover:bg-white/10 transition-colors cursor-pointer ${
-                                  openPlaylistTrackMenuId === track.id ? 'opacity-100 text-white' : 'opacity-0 group-hover:opacity-100'
+                                aria-label={uiLanguage === 'KO' ? '더 보기' : uiLanguage === 'JA' ? 'もっと見る' : 'More options'}
+                                className={`flex h-9 w-8 items-center justify-center rounded hover:text-white focus-visible:text-white transition-colors cursor-pointer ${
+                                  openPlaylistTrackMenuId === track.id ? 'text-white' : 'text-outline'
                                 }`}
                               >
                                 <MoreHorizontal className="w-4 h-4" />
@@ -1216,7 +1116,7 @@ export function LibraryClient({
                               {/* Dropdown Menu */}
                               {openPlaylistTrackMenuId === track.id && (
                                 <div 
-                                  className="absolute right-0 top-8 w-48 bg-[#121212] border border-emerald-950/40 rounded-xl shadow-xl py-1.5 z-50 overflow-hidden text-left animate-dropdown-in"
+                                  className="absolute right-0 top-8 w-48 bg-[#121212] border border-emerald-950/40 rounded-xl shadow-xl py-1.5 z-30 overflow-hidden text-left animate-dropdown-in"
                                   onClick={(e) => e.stopPropagation()}
                                 >
                                   {!activePlaylist.isSystem && (
@@ -1265,13 +1165,8 @@ export function LibraryClient({
                                 </div>
                               )}
                             </>
-                          )}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
+                )}
+              />
             )}
           </div>
         )

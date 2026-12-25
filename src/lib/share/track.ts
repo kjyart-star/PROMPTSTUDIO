@@ -44,6 +44,22 @@ export async function shareTrack(track: Track, onDone?: (msg: string) => void): 
   onDone?.(ok ? '링크를 복사했어요' : '링크를 복사하지 못했어요')
 }
 
+/** 앨범·플레이리스트 공유 — path 는 `/music` 아래 경로(보통 로그인 없이 듣는 `/m/a/{id}`) */
+export async function shareAlbum(album: { path: string; title: string; artist?: string | null }, onDone?: (msg: string) => void): Promise<void> {
+  const url = `${window.location.origin}${BASE_PATH}${album.path}`
+  const title = album.artist ? `${album.title} - ${album.artist}` : album.title
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title, text: '쿠키뮤직에서 들어보세요', url })
+      return
+    } catch (e: any) {
+      if (e?.name === 'AbortError') return
+    }
+  }
+  const ok = await copyText(url)
+  onDone?.(ok ? '링크를 복사했어요' : '링크를 복사하지 못했어요')
+}
+
 /** 쿠키뮤직 사이트 공유 — 링크 정본은 로그인 없이 바로 듣는 라이트 첫 화면 `/music/m` */
 export function siteShareUrl(): string {
   return `${window.location.origin}${BASE_PATH}/m`

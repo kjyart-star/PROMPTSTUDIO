@@ -6,6 +6,8 @@ import Link from 'next/link'
 import { withBase } from '@/lib/basePath'
 import { parsePlaylistDescription } from '@/lib/utils'
 import { channelForPlaylist } from '@/lib/channels/channelForPlaylist'
+import { loadLikedIds } from '@/lib/lite/data'
+import { albumCredits, orderSongs, otherAlbums, songDuration, visibleSongs, yearOf } from '@/lib/albums/albumPage'
 
 interface PageProps {
   params: Promise<{
@@ -25,14 +27,7 @@ export default async function PublicAlbumDetailPage({ params, searchParams }: Pa
 
   // 1. 로그인 사용자 좋아요 목록 로드
   const { data: { user } } = await supabase.auth.getUser()
-  let initialUserLikes: string[] = []
-  if (user) {
-    const { data: likesData } = await supabase
-      .from('likes')
-      .select('track_id')
-      .eq('user_id', user.id)
-    initialUserLikes = likesData?.map((l) => l.track_id) || []
-  }
+  const initialUserLikes = user ? await loadLikedIds(supabase, user.id) : []
 
   const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
 
@@ -54,40 +49,50 @@ export default async function PublicAlbumDetailPage({ params, searchParams }: Pa
         return notFound()
       }
 
-      // 3. 앨범 제작자 (아티스트) 정보 로드
-      const { data: profileData } = await supabase
-        .from('public_profiles')
-        .select('*')
-        .eq('id', playlistData.user_id)
-        .single()
-        
-      const { data: channelsData } = await supabase
-        .from('artists')
-        .select('*')
-        .eq('owner_user_id', playlistData.user_id)
-      const mainChannel: any = channelForPlaylist<any>(
-        channelsData || [],
-        parsePlaylistDescription(playlistData.description).channelId,
-        playlistData.user_id
-      )
-      const artistName = mainChannel?.name || profileData?.display_name || 'Unknown Artist'
-      const artistSlug = mainChannel?.slug || profileData?.username || 'user'
-      const artistAvatar = mainChannel?.avatar_url || profileData?.avatar_url || withBase('/default-album.png')
+      // 비공개 앨범은 주인만 연다(DB 규칙과 같은 조건을 화면에서도 한 번 더 확인)
+      const isOwner = !!user && user.id === playlistData.user_id
+      if (!playlistData.is_published && !isOwner) {
+        return notFound()
+      }
+
+      // 3. 제작자·채널·수록곡·같은 주인의 공개 앨범을 한꺼번에 로드
+      const [{ data: profileData }, { data: channelsData }, { data: songsData }, { data: ownerLists }] = await Promise.all([
+        supabase.from('public_profiles').select('*').eq('id', playlistData.user_id).single(),
+        supabase.from('artists').select('*').eq('owner_user_id', playlistData.user_id),
+        supabase
+          .from('song_history')
+          .select('*')
+          .eq('playlist_id', playlistData.id)
+          .order('created_at', { ascending: true }),
+        supabase
+          .from('user_playlists')
+          .select('id, title, cover_url, description, is_published, created_at')
+          .eq('user_id', playlistData.user_id)
+          .eq('is_published', true)
+          .order('created_at', { ascending: false })
+          .limit(200)
+      ])
+
+      const desc = parsePlaylistDescription(playlistData.description)
+      const mainChannel: any = channelForPlaylist<any>(channelsData || [], desc.channelId, playlistData.user_id)
+      const artistName = mainChannel?.name || profileData?.display_name || profileData?.handle || '이름 없는 아티스트'
+      const artistSlug = mainChannel?.slug || profileData?.handle || ''
+      const artistAvatar = mainChannel?.avatar_url || profileData?.avatar_url || null
 
       const album: Album = {
         id: playlistData.id,
         slug: playlistData.id,
         artist_id: playlistData.user_id,
         title: playlistData.title,
-        release_type: 'playlist',
+        release_type: desc.type === 'playlist' ? 'playlist' : 'lp',
         cover_url: playlistData.cover_url || withBase('/default-album.png'),
         release_date: playlistData.created_at,
         genres: playlistData.genre ? [playlistData.genre] : [],
         moods: [],
-        description: playlistData.description || `${playlistData.title} 플레이리스트입니다.`,
+        description: playlistData.description,
         status: 'published',
-        generation_tool: 'Suno AI',
-        total_plays: playlistData.plays || 0,
+        generation_tool: null,
+        total_plays: 0,
         total_likes: 0,
         created_at: playlistData.created_at,
         updated_at: playlistData.created_at,
@@ -107,19 +112,15 @@ export default async function PublicAlbumDetailPage({ params, searchParams }: Pa
         }
       }
 
-      // 4. 수록 트랙 목록 로드 (song_history에서 playlist_id로 매칭)
-      const { data: tracksData } = await supabase
-        .from('song_history')
-        .select('*')
-        .eq('playlist_id', playlistData.id)
-        .order('created_at', { ascending: true })
+      // 4. 수록곡 (주인이 아니면 공개된 곡만)
+      const songs: any[] = orderSongs(visibleSongs<any>(songsData || [], isOwner))
 
-      const initialTracks: Track[] = (tracksData || []).map((song: any) => ({
+      const initialTracks: Track[] = songs.map((song: any, idx: number) => ({
         id: song.id,
         album_id: playlistData.id,
-        track_number: 1,
+        track_number: idx + 1,
         title: song.title,
-        duration_sec: song.duration_sec || 180,
+        duration_sec: songDuration(song.form),
         file_url: song.audio_url || '',
         file_size: null,
         waveform_data: null,
@@ -131,8 +132,8 @@ export default async function PublicAlbumDetailPage({ params, searchParams }: Pa
         lyricist: song.form?.lyricist || '',
         composer: song.form?.composer || '',
         arranger: song.form?.arranger || '',
-        play_count: song.like_count || 0, // Fallback
-        like_count: song.like_count || 0,
+        play_count: Number(song.form?.play_count || 0),
+        like_count: Number(song.form?.like_count || (song.liked ? 1 : 0)),
         status: 'published',
         created_at: song.created_at,
         updated_at: song.created_at,
@@ -145,6 +146,13 @@ export default async function PublicAlbumDetailPage({ params, searchParams }: Pa
           album={album}
           initialTracks={initialTracks}
           initialUserLikes={initialUserLikes}
+          sharePath={playlistData.is_published ? `/m/a/${playlistData.id}` : null}
+          otherAlbums={otherAlbums(ownerLists || [], channelsData || [], {
+            id: playlistData.id,
+            ownerId: playlistData.user_id,
+            channelId: mainChannel?.id
+          })}
+          credits={albumCredits(songs)}
         />
       )
   }
@@ -186,23 +194,35 @@ export default async function PublicAlbumDetailPage({ params, searchParams }: Pa
     artist: albumData.artists
   }
 
-  // 3. 수록 트랙 목록 로드
-  const { data: tracksData } = await supabase
-    .from('tracks')
-    .select('*')
-    .eq('album_id', album.id)
-    .order('track_number')
+  // 3. 수록 트랙과 같은 채널의 다른 공개 앨범 로드
+  const [{ data: tracksData }, { data: siblings }] = await Promise.all([
+    supabase.from('tracks').select('*').eq('album_id', album.id).order('track_number'),
+    supabase
+      .from('albums')
+      .select('id, slug, title, cover_url, release_date')
+      .eq('artist_id', album.artist_id)
+      .eq('status', 'published')
+      .neq('id', album.id)
+      .order('release_date', { ascending: false })
+      .limit(10)
+  ])
 
   const initialTracks: Track[] = (tracksData || []).map((t: any) => ({
     ...t,
     album: { ...album }
   }))
+  const credits = albumCredits((tracksData || []).map((t: any) => ({ form: t })))
 
   return (
     <AlbumClient
       album={album}
       initialTracks={initialTracks}
       initialUserLikes={initialUserLikes}
+      sharePath={album.status === 'published' ? `/albums/${album.slug}` : null}
+      otherAlbums={(siblings || []).map((a: any) => ({
+        id: a.id, slug: a.slug, title: a.title, coverUrl: a.cover_url, year: yearOf(a.release_date)
+      }))}
+      credits={{ ...credits, tools: album.generation_tool ? [album.generation_tool] : credits.tools }}
     />
   )
 }
