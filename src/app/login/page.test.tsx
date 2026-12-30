@@ -19,10 +19,40 @@ const openEmail = () => fireEvent.click(screen.getByRole('button', { name: '또�
 const thisYear = new Date().getFullYear()
 
 describe('로그인·가입 한 화면 (생년월일 스위치 꺼짐 = 기본)', () => {
-  it('3D 쿠키 캐릭터를 쓴다', () => {
+  it('드래곤 배경 — 정지 그림이 두 칸에 깔린다', () => {
     const { container } = render(<LoginPage />)
     const srcs = Array.from(container.querySelectorAll('img')).map((i) => i.getAttribute('src') || '')
-    expect(srcs.filter((s) => s.endsWith('/images/auth-cookie-3d.webp')).length).toBe(2)
+    expect(srcs.filter((s) => s.endsWith('/images/auth-dragon.webp')).length).toBe(2)
+  })
+
+  it('데스크톱 칸만 맞으면 드래곤 영상 하나가 음소거·반복으로 나오고, 동작 줄이기면 영상이 없다', () => {
+    const original = window.matchMedia
+    const fakeMatchMedia = (matching: string[]) => (query: string) => ({
+      matches: matching.includes(query),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })
+    try {
+      window.matchMedia = fakeMatchMedia(['(min-width: 1024px)']) as unknown as typeof window.matchMedia
+      const { container, unmount } = render(<LoginPage />)
+      const videos = Array.from(container.querySelectorAll('video'))
+      expect(videos).toHaveLength(1)
+      expect(videos[0].getAttribute('src') || '').toMatch(/\/images\/auth-dragon\.mp4$/)
+      expect(videos[0].muted).toBe(true)
+      expect(videos[0].loop).toBe(true)
+      unmount()
+
+      window.matchMedia = fakeMatchMedia(['(min-width: 1024px)', '(prefers-reduced-motion: reduce)']) as unknown as typeof window.matchMedia
+      const reduced = render(<LoginPage />)
+      expect(reduced.container.querySelectorAll('video')).toHaveLength(0)
+    } finally {
+      window.matchMedia = original
+    }
   })
 
   it('맨 위에 「Google로 시작하기」가 처음부터 열려 있고 체크박스·생년월일 칸이 없다', () => {

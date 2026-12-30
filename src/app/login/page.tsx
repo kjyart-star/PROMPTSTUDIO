@@ -4,7 +4,7 @@ import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { AlertCircle, ArrowRight, MailCheck } from 'lucide-react'
-import Image from 'next/image'
+import { AuthBackdrop } from '@/components/auth/AuthBackdrop'
 import { readRedirectParam } from '@/lib/auth/redirectTarget'
 import { suiteHref, withBase } from '@/lib/basePath'
 import {
@@ -241,22 +241,13 @@ function LoginContent() {
   return (
     <div className="min-h-screen bg-[#0d0d0d] flex flex-col lg:flex-row font-sans selection:bg-[var(--suite-primary)] selection:text-[var(--suite-primary-foreground)]">
 
-      {/* 왼쪽 — 쿠키플레이 브랜드 패널. 캐릭터는 쿠키플레이 메인 히어로 첫 장의 3D 쿠키 그대로
-          (COOKIELAB public/landing/hero-play-cookie-3d.jpg 를 webp 로만 옮김 — 새로 만들지 않았다). */}
+      {/* 왼쪽 — 쿠키플레이 브랜드 패널. 배경은 쿠키플레이 메인 첫 화면과 같은 드래곤 영상(대표 2026-12-31) */}
       {/* 표시용 브랜드 패널 — I빔·드래그 선택이 뜨면 제품스럽지 않다(대표 2026-08-28, 윈도우 실측) */}
       <div className="hidden lg:flex flex-col w-1/2 p-12 xl:p-16 justify-between relative overflow-hidden select-none cursor-default">
 
         <div className="absolute inset-0 z-0">
-          {/* 소개 문구를 뺐으니 그림이 패널을 끝까지 채운다 — 캐릭터가 가운데 오도록 가로 위치만 맞춘다(대표 2026-12-24) */}
-          <Image
-            src={withBase('/images/auth-cookie-3d.webp')}
-            alt=""
-            aria-hidden="true"
-            fill
-            className="object-cover [object-position:65%_50%]"
-            priority
-            unoptimized={true}
-          />
+          {/* 소개 문구를 뺐으니 영상이 패널을 끝까지 채운다 — 드래곤이 가운데 오도록 가로 위치만 맞춘다 */}
+          <AuthBackdrop video="/images/auth-dragon.mp4" media="(min-width: 1024px)" className="[object-position:52%_50%]" />
           {/* 로고가 읽힐 만큼만 위쪽을 살짝 누른다 */}
           <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-[#0d0d0d]/60 to-transparent" />
         </div>
@@ -266,17 +257,9 @@ function LoginContent() {
         </div>
       </div>
 
-      {/* 모바일·태블릿 — 같은 캐릭터를 위쪽 작은 배너로 */}
+      {/* 모바일·태블릿 — 같은 영상을 위쪽 작은 배너로 */}
       <div className="lg:hidden relative h-44 sm:h-56 w-full overflow-hidden select-none cursor-default shrink-0">
-        <Image
-          src={withBase('/images/auth-cookie-3d.webp')}
-          alt=""
-          aria-hidden="true"
-          fill
-          className="object-cover [object-position:60%_35%]"
-          priority
-          unoptimized={true}
-        />
+        <AuthBackdrop video="/images/auth-dragon-m.mp4" media="(max-width: 1023.98px)" className="[object-position:50%_35%]" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#0d0d0d]/75 via-transparent to-[#0d0d0d]" />
         <div className="absolute top-0 left-0 p-5">
           <Wordmark compact />
